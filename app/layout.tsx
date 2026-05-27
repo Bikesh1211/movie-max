@@ -2,11 +2,13 @@ import "@mantine/core/styles.css";
 import "./globals.css";
 
 import { ColorSchemeScript, MantineProvider } from "@mantine/core";
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Geist_Mono, Instrument_Serif, Inter } from "next/font/google";
 
 import { theme } from "@/lib/theme";
 import { AppShellLayout } from "@/components/layout/AppShell";
+import { QueryProvider } from "@/components/providers/QueryProvider";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -39,18 +41,22 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${inter.variable} ${instrumentSerif.variable} ${geistMono.variable}`}
-    >
-      <head>
-        <ColorSchemeScript defaultColorScheme="dark" />
-      </head>
-      <body>
-        <MantineProvider theme={theme} defaultColorScheme="dark">
-          <AppShellLayout>{children}</AppShellLayout>
-        </MantineProvider>
-      </body>
-    </html>
+    <ClerkProvider>
+      <html
+        lang="en"
+        className={`${inter.variable} ${instrumentSerif.variable} ${geistMono.variable}`}
+      >
+        <head>
+          <ColorSchemeScript defaultColorScheme="dark" />
+        </head>
+        <body>
+          <MantineProvider theme={theme} defaultColorScheme="dark">
+            <QueryProvider>
+              <AppShellLayout>{children}</AppShellLayout>
+            </QueryProvider>
+          </MantineProvider>
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }

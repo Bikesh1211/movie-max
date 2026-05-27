@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { FeedContainer } from "@/components/feed/FeedContainer";
 import type { FeedTab } from "@/components/feed/FeedTabs";
@@ -10,78 +10,54 @@ import { DiscussionCard } from "@/components/feed/DiscussionCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Compass, Users } from "lucide-react";
 
-const MOCK_FOLLOWING_FEED = [
-  {
-    type: "review" as const,
-    id: "1",
-    username: "cinephile42",
-    displayName: "Alex Chen",
-    movieTitle: "Inception",
-    rating: 5,
-    excerpt:
-      "Still holds up after all these years. The dream sequences are visually stunning and the emotional core hits harder on rewatch...",
-    likes: 124,
-    comments: 18,
-    shares: 7,
-    timestamp: "2h ago",
-  },
-  {
-    type: "reel" as const,
-    id: "2",
-    username: "film_edits",
-    displayName: "Film Edits",
-    thumbnailUrl: "https://picsum.photos/seed/reel1/640/360",
-    movieTitle: "Dune: Part Two",
-    likes: 892,
-    comments: 45,
-    shares: 123,
-    timestamp: "4h ago",
-    duration: "0:32",
-  },
-  {
-    type: "discussion" as const,
-    id: "3",
-    username: "movie_takes",
-    displayName: "Movie Takes",
-    topic: "Hot take: Interstellar is overrated",
-    preview:
-      "I know this might be unpopular, but let me explain why I think Interstellar doesn't deserve its spot in the top 10...",
-    likes: 67,
-    comments: 89,
-    shares: 12,
-    timestamp: "6h ago",
-  },
-  {
-    type: "review" as const,
-    id: "4",
-    username: "sarah_watches",
-    displayName: "Sarah Kim",
-    movieTitle: "Everything Everywhere All At Once",
-    rating: 4,
-    excerpt:
-      "A wild, beautiful mess in the best possible way. Michelle Yeoh delivers a career-defining performance...",
-    likes: 56,
-    comments: 8,
-    shares: 3,
-    timestamp: "8h ago",
-  },
-];
+function formatTimeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<FeedTab>("for-you");
-  const [isLoading, _setIsLoading] = useState(false);
+  const [reviews, setReviews] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const showEmpty = !isLoading && activeTab === "following" && MOCK_FOLLOWING_FEED.length === 0;
+  useEffect(() => {
+    fetch("/api/reviews?limit=20")
+      .then((r) => r.json())
+      .then((json) => { setReviews(json.data || []); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, []);
 
-  const feedItems = activeTab === "following" ? MOCK_FOLLOWING_FEED : MOCK_FOLLOWING_FEED;
+  const feedItems = reviews.map((r) => ({
+    type: "review" as const,
+    id: r.id,
+    username: r.user?.username || "user",
+    displayName: r.user?.displayName || "User",
+    movieTitle: r.movie?.title || "Movie",
+    rating: r.rating,
+    excerpt: r.content,
+    likes: r.likes || 0,
+    comments: 0,
+    shares: 0,
+    timestamp: formatTimeAgo(r.createdAt),
+  }));
+
+  const showEmpty = !loading && activeTab === "following" && feedItems.length === 0;
 
   return (
     <FeedContainer
       activeTab={activeTab}
       onTabChange={setActiveTab}
-      isLoading={isLoading}
+      isLoading={loading}
     >
-      {showEmpty ? (
+      {loading ? (
+        <div style={{ padding: 24, textAlign: "center", color: "var(--mantine-color-dimmed)" }}>
+          Loading feed...
+        </div>
+      ) : showEmpty ? (
         <EmptyState
           icon={Users}
           title="Your feed is empty"
@@ -89,60 +65,29 @@ export default function HomePage() {
           actionLabel="Explore Trending"
           actionHref="/explore"
         />
+      ) : feedItems.length > 0 ? (
+        feedItems.map((item) => (
+          <ReviewCardCompact
+            key={item.id}
+            username={item.username}
+            displayName={item.displayName}
+            movieTitle={item.movieTitle}
+            rating={item.rating}
+            excerpt={item.excerpt}
+            likes={item.likes}
+            comments={item.comments}
+            shares={item.shares}
+            timestamp={item.timestamp}
+          />
+        ))
       ) : (
-        feedItems.map((item) => {
-          if (item.type === "review") {
-            return (
-              <ReviewCardCompact
-                key={item.id}
-                username={item.username}
-                displayName={item.displayName}
-                movieTitle={item.movieTitle}
-                rating={item.rating}
-                excerpt={item.excerpt}
-                likes={item.likes}
-                comments={item.comments}
-                shares={item.shares}
-                timestamp={item.timestamp}
-              />
-            );
-          }
-
-          if (item.type === "reel") {
-            return (
-              <ReelPreviewCard
-                key={item.id}
-                username={item.username}
-                displayName={item.displayName}
-                thumbnailUrl={item.thumbnailUrl}
-                movieTitle={item.movieTitle}
-                likes={item.likes}
-                comments={item.comments}
-                shares={item.shares}
-                timestamp={item.timestamp}
-                duration={item.duration}
-              />
-            );
-          }
-
-          if (item.type === "discussion") {
-            return (
-              <DiscussionCard
-                key={item.id}
-                username={item.username}
-                displayName={item.displayName}
-                topic={item.topic}
-                preview={item.preview}
-                likes={item.likes}
-                comments={item.comments}
-                shares={item.shares}
-                timestamp={item.timestamp}
-              />
-            );
-          }
-
-          return null;
-        })
+        <EmptyState
+          icon={Compass}
+          title="No content yet"
+          message="Be the first to write a review!"
+          actionLabel="Browse Movies"
+          actionHref="/movies"
+        />
       )}
     </FeedContainer>
   );

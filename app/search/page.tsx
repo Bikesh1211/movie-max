@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Anchor,
   Box,
+  Card,
   Grid,
   Group,
   Image,
@@ -14,8 +14,10 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { Clock, Film, Search as SearchIcon, TrendingUp, User } from "lucide-react";
+import { Clock, Film, Search as SearchIcon, TrendingUp } from "lucide-react";
 import Link from "next/link";
+
+import { tmdbImage } from "@/lib/tmdb/client";
 
 const SEARCH_TABS = [
   { label: "Movies", value: "movies" },
@@ -24,15 +26,28 @@ const SEARCH_TABS = [
   { label: "Reels", value: "reels" },
 ];
 
-const MOCK_TRENDING = [
-  { id: 1, title: "Dune: Part Three", year: "2027", type: "Movie" },
-  { id: 2, title: "The Batman II", year: "2027", type: "Movie" },
-  { id: 3, title: "Oppenheimer", year: "2023", type: "Movie" },
-];
-
 export default function SearchPage() {
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState("movies");
+  const [results, setResults] = useState<any[] | null>(null);
+  const [trending, setTrending] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/movies?category=trending")
+      .then((r) => r.json())
+      .then((json) => setTrending(json.data || []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!query || tab !== "movies") return;
+    setLoading(true);
+    fetch(`/api/movies?query=${encodeURIComponent(query)}`)
+      .then((r) => r.json())
+      .then((json) => { setResults(json.data || []); setLoading(false); })
+      .catch(() => setLoading(false));
+  }, [query, tab]);
 
   return (
     <Box maw={720} mx="auto" py="md" px="md">
@@ -42,7 +57,7 @@ export default function SearchPage() {
         size="lg"
         radius="xl"
         value={query}
-        onChange={(e) => setQuery(e.currentTarget.value)}
+        onChange={(e) => { setQuery(e.currentTarget.value); setResults(null); }}
         autoFocus
         styles={{
           input: {
@@ -58,7 +73,7 @@ export default function SearchPage() {
             <Clock size={18} />
             <Title order={5}>Recent Searches</Title>
           </Group>
-          {["Inception", "Christopher Nolan", "Dune"].map((item) => (
+          {["Inception", "Dune", "Oppenheimer"].map((item) => (
             <Text
               key={item}
               size="sm"
@@ -75,15 +90,29 @@ export default function SearchPage() {
             <Title order={5}>Trending</Title>
           </Group>
           <Grid>
-            {MOCK_TRENDING.map((item) => (
+            {(trending || []).slice(0, 6).map((item: any) => (
               <Grid.Col key={item.id} span={{ base: 12, sm: 6 }}>
-                <Paper p="sm" radius="md" withBorder>
+                <Paper
+                  p="sm"
+                  radius="md"
+                  withBorder
+                  component={Link}
+                  href={`/movies/${item.id}`}
+                  style={{ textDecoration: "none" }}
+                >
                   <Group>
-                    <Film size={20} />
+                    <Image
+                      src={tmdbImage.poster(item.poster_path, "w92") ?? ""}
+                      alt={item.title}
+                      w={40}
+                      h={60}
+                      radius="sm"
+                      fit="cover"
+                    />
                     <div>
-                      <Text fw={500}>{item.title}</Text>
+                      <Text fw={500} size="sm">{item.title}</Text>
                       <Text size="xs" c="dimmed">
-                        {item.year} · {item.type}
+                        {item.release_date?.slice(0, 4) || "—"} · ★ {item.vote_average?.toFixed(1)}
                       </Text>
                     </div>
                   </Group>
@@ -114,15 +143,49 @@ export default function SearchPage() {
             />
           </Box>
 
-          <Box ta="center" py="xl">
-            <SearchIcon size={48} style={{ opacity: 0.3 }} />
-            <Text c="dimmed" mt="md">
-              {tab === "movies" && "Search for movies by title, genre, or year."}
-              {tab === "people" && "Find actors, directors, and users."}
-              {tab === "reviews" && "Browse reviews by movie or user."}
-              {tab === "reels" && "Discover reels tagged with your search."}
-            </Text>
-          </Box>
+          {loading ? (
+            <Box ta="center" py="xl">
+              <Text c="dimmed">Searching...</Text>
+            </Box>
+          ) : tab === "movies" && results ? (
+            <Grid>
+              {(results || []).map((movie: any) => (
+                <Grid.Col key={movie.id} span={{ base: 6, sm: 4 }}>
+                  <Card padding={0} radius="lg" style={{ overflow: "hidden" }} component={Link} href={`/movies/${movie.id}`}>
+                    <Card.Section>
+                      <Image
+                        src={tmdbImage.poster(movie.poster_path, "w342") ?? ""}
+                        alt={movie.title}
+                        height={200}
+                        fit="cover"
+                      />
+                    </Card.Section>
+                    <Box p="xs">
+                      <Text size="sm" fw={500} lineClamp={1}>{movie.title}</Text>
+                      <Text size="xs" c="dimmed">{movie.release_date?.slice(0, 4)} · ★ {movie.vote_average?.toFixed(1)}</Text>
+                    </Box>
+                  </Card>
+                </Grid.Col>
+              ))}
+              {results?.length === 0 && (
+                <Grid.Col span={12}>
+                  <Box ta="center" py="xl">
+                    <SearchIcon size={48} style={{ opacity: 0.3 }} />
+                    <Text c="dimmed" mt="md">No movies found for &ldquo;{query}&rdquo;</Text>
+                  </Box>
+                </Grid.Col>
+              )}
+            </Grid>
+          ) : (
+            <Box ta="center" py="xl">
+              <SearchIcon size={48} style={{ opacity: 0.3 }} />
+              <Text c="dimmed" mt="md">
+                {tab === "people" && "Search for users by username or display name."}
+                {tab === "reviews" && "Browse reviews by movie or user."}
+                {tab === "reels" && "Reels search coming soon."}
+              </Text>
+            </Box>
+          )}
         </>
       )}
     </Box>

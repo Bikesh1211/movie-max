@@ -1,0 +1,183 @@
+import { sql } from "drizzle-orm";
+import {
+  pgTable,
+  text,
+  integer,
+  real,
+  boolean,
+  timestamp,
+  jsonb,
+  uniqueIndex,
+  primaryKey,
+} from "drizzle-orm/pg-core";
+import { createId } from "@paralleldrive/cuid2";
+
+// ─── Helpers ───
+const timestamps = {
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at")
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+// ─── Users (synced from Clerk) ───
+export const users = pgTable("users", {
+  id: text("id").primaryKey(),
+  clerkId: text("clerk_id").unique().notNull(),
+  username: text("username").unique().notNull(),
+  displayName: text("display_name").notNull(),
+  bio: text("bio"),
+  avatarUrl: text("avatar_url"),
+  bannerUrl: text("banner_url"),
+  isCreator: boolean("is_creator").notNull().default(false),
+  email: text("email").notNull(),
+  ...timestamps,
+});
+
+// ─── Movies (cached from TMDB) ───
+export const movies = pgTable("movies", {
+  id: integer("id").primaryKey(),
+  title: text("title").notNull(),
+  overview: text("overview"),
+  posterPath: text("poster_path"),
+  backdropPath: text("backdrop_path"),
+  releaseDate: text("release_date"),
+  voteAverage: real("vote_average").notNull().default(0),
+  runtime: integer("runtime"),
+  genres: jsonb("genres").$type<{ id: number; name: string }[]>(),
+  ...timestamps,
+});
+
+// ─── Reviews ───
+export const reviews = pgTable("reviews", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  movieId: integer("movie_id")
+    .notNull()
+    .references(() => movies.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  rating: integer("rating").notNull(),
+  likes: integer("likes").notNull().default(0),
+  ...timestamps,
+});
+
+// ─── Watchlist Items ───
+export const watchlistItems = pgTable(
+  "watchlist_items",
+  {
+    id: text("id")
+      .primaryKey()
+      .$default(() => createId()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    movieId: integer("movie_id")
+      .notNull()
+      .references(() => movies.id, { onDelete: "cascade" }),
+    notes: text("notes"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    userMovieIdx: uniqueIndex("watchlist_user_movie_idx").on(
+      table.userId,
+      table.movieId,
+    ),
+  }),
+);
+
+// ─── Diary Entries ───
+export const diaryEntries = pgTable("diary_entries", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  movieId: integer("movie_id")
+    .notNull()
+    .references(() => movies.id, { onDelete: "cascade" }),
+  rating: integer("rating"),
+  review: text("review"),
+  watchedAt: timestamp("watched_at").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ─── Follows ───
+export const follows = pgTable(
+  "follows",
+  {
+    followerId: text("follower_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    followingId: text("following_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.followerId, table.followingId] }),
+  }),
+);
+
+// ─── Likes (polymorphic) ───
+export const likes = pgTable(
+  "likes",
+  {
+    id: text("id")
+      .primaryKey()
+      .$default(() => createId()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    targetType: text("target_type", { enum: ["review", "comment"] }).notNull(),
+    targetId: text("target_id").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    userTargetIdx: uniqueIndex("likes_user_target_idx").on(
+      table.userId,
+      table.targetType,
+      table.targetId,
+    ),
+  }),
+);
+
+// ─── Comments ───
+export const comments = pgTable("comments", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  reviewId: text("review_id").references(() => reviews.id, {
+    onDelete: "cascade",
+  }),
+  parentId: text("parent_id"),
+  content: text("content").notNull(),
+  ...timestamps,
+});
+
+// ─── Notifications ───
+export const notifications = pgTable("notifications", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  senderId: text("sender_id").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  type: text("type").notNull(),
+  title: text("title").notNull(),
+  message: text("message"),
+  link: text("link"),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});

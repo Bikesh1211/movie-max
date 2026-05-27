@@ -1,0 +1,36 @@
+import { auth, clerkClient } from "@clerk/nextjs/server";
+import { Webhook } from "svix";
+import { headers } from "next/headers";
+
+export async function getAuth() {
+  const session = await auth();
+  return {
+    userId: session.userId,
+    isSignedIn: !!session.userId,
+  };
+}
+
+export async function requireAuth() {
+  const { userId } = await getAuth();
+  if (!userId) {
+    return null;
+  }
+  return userId;
+}
+
+export async function verifyClerkWebhook() {
+  const headerPayload = await headers();
+  const svixId = headerPayload.get("svix-id");
+  const svixTimestamp = headerPayload.get("svix-timestamp");
+  const svixSignature = headerPayload.get("svix-signature");
+
+  if (!svixId || !svixTimestamp || !svixSignature) {
+    return null;
+  }
+
+  const secret = process.env.CLERK_WEBHOOK_SECRET;
+  if (!secret) return null;
+
+  const webhook = new Webhook(secret);
+  return { webhook, svixId, svixTimestamp, svixSignature };
+}
