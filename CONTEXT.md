@@ -1,0 +1,123 @@
+# CineSphere — Domain Glossary
+
+## Brand
+
+- **Visual Identity**: Hybrid — dark-first foundation with vibrant gradient accents (purple → pink → orange). Cinema gravity + social energy. Dark mode primary, light mode secondary.
+- **Primary Color**: Purple-forward palette. Interactive elements, links, active states use violet range.
+- **Typography**: Serif display (headings, titles) + Inter sans-serif (body, UI).
+
+## Navigation
+
+- **Primary Navigation (mobile)**: Bottom tab bar — Home | Search | Create (+) | Notifications | Profile.
+- **Create (+)**: Central, prominent action for posting reviews, reels, and content.
+- **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Hybrid — bottom tabs on mobile, sidebar on desktop.
+
+## Notifications
+
+- **UI**: Simple feed grouped by time (Today, This Week, Earlier). Each item: icon/avatar + message + timestamp.
+- **Navigation**: Tapping a notification navigates to the relevant content (review, reel, profile, etc.).
+- **Badge**: Count on the Notifications tab icon.
+- **No sub-tabs** — single chronological stream.
+
+## Onboarding & Auth
+
+- **Browse-first**: No auth required for browsing. Users land on Home Feed (For You tab) with trending content immediately.
+- **Auth wall**: Only for interactive actions (like, comment, review, follow, watchlist, create). Sign-up triggered via a modal on interaction.
+- **Post-auth personalization**: Lightweight genre/critic preference screen after sign-up.
+
+## Motion & Animation
+
+- **Page transitions**: Cinematic crossfades/slides — content transitions feel like a film reel turning.
+- **Micro-interactions**: Expressive spring animations on like, bookmark, rate, review post actions.
+- **Loading states**: Skeleton screens with shimmer for content loading.
+- **Accessibility**: Respects `prefers-reduced-motion`.
+
+## Theme
+
+- **Default**: Dark mode (dark-first identity).
+- **Light mode**: Supported via system-follow with manual override.
+- **Toggle location**: Bottom of left sidebar (desktop) / Profile tab settings (mobile).
+
+## Communities
+
+- **No dedicated tab**. Communities are discoverable via: search, recommendations in the Home Feed's "For You" tab, and contextual suggestions on Movie Details pages.
+- **Pinned communities**: Users can pin favorite communities to their Profile for quick access.
+
+## Library (Watchlist & Diary)
+
+- **Single page, tabbed**: "My Library" with tabs — Watchlist | Diary | Collections.
+- **Watchlist**: Saved movies in grid/collection view. Default "Want to Watch" folder.
+- **Diary**: Chronological log of watched movies with date, rating, mood, rewatch count.
+- **Collections**: User-created themed folders (e.g., "Best of Nolan", "Horror Marathon").
+
+## Reviews
+
+- **Display**: Split format — short reviews (<200 chars) get compact cards with star rating + excerpt; long-form reviews get rich cards with backdrop background and inline media.
+- **Interaction**: Inline expand — any review can be expanded in-feed without navigating away.
+
+## Content Creation
+
+- **Trigger**: Central "+" button in bottom tab bar (mobile) / sidebar (desktop).
+- **Flow**: Action sheet with options: Write Review | Upload Reel | Create Post | Start Discussion.
+
+## Search
+
+- **Primary UI**: Dedicated Search page (tab in bottom nav) with categorized tabbed results: Movies | People | Reviews | Reels.
+- **Desktop Quick Access**: Search bar in the left sidebar for instant access without navigating to the Search tab.
+- **Features**: Recent searches, trending searches, advanced filters per category.
+
+## Profile Page
+
+- **Layout**: Grid-first with tabs. Banner image → avatar + stats (followers, reviews, watched, following) → bio/links → tabbed content (Posts | Reviews | Watchlist | Likes | [Analytics for creators]).
+- **Verification**: Badge on creator/critic/studio profiles.
+
+## Reels
+
+- **Dual presence**: Reels appear inline in Home Feed (as preview cards) + have a dedicated full-screen immersive player (swipe-up-to-next, auto-play).
+- **Full-screen player**: Vertical, immersive, TikTok-style navigation. Accessible via route and via tapping a reel in the feed.
+
+## Movie Details Page
+
+- **Layout**: Staggered immersive. Full-bleed backdrop hero with parallax → floating poster + gradient overlay + title/metadata → horizontal carousel sections (Cast, Reviews, Similar Movies, Reels About This Movie) → collapsible to vertical sections on mobile.
+
+## Home Feed
+
+- **Feed Tabs**: "Following" | "For You" at the top level.
+- **Content**: Mixed feed blending reels, reviews, posts, discussions — not siloed by content type.
+- **Content Units**: Hybrid layout — each content type has its own visual format (reels = immersive preview, reviews = compact cards, discussions = text-forward) flowing together in a unified scroll.
+
+## Technology
+
+- **Framework**: Next.js 16 + React 19
+- **Styling**: Tailwind CSS v4 + Mantine UI v9 (via `tailwind-preset-mantine`)
+- **Language**: TypeScript (strict mode)
+- **Package Manager**: pnpm
+
+## Product
+
+- **CineSphere**: A movie-focused social media platform combining Instagram-style engagement with Letterboxd-style movie tracking and TikTok-style short-form video. Users discover, review, rate, and discuss movies within a social ecosystem.
+
+## Core Concepts
+
+- **Movie**: A film entity with TMDB-backed metadata (title, description, release date, runtime, genres, cast, crew, ratings, posters, backdrops, trailers, streaming availability).
+- **Reel**: A short-form vertical video (TikTok/Instagram Reels style) — can be movie clips, trailer edits, reviews, reactions, memes, or analysis.
+- **Review**: User-generated critique of a movie, supports ratings (star/point/like-dislike scales), spoiler tags, media embeds, and multiple review types (short, full, video, critic).
+- **Feed**: Algorithmically or socially curated stream of content — supports Following, Explore, and Trending variants.
+- **Watchlist**: User-curated collection of saved movies with optional folders/collections, shareable URLs, and diary integration.
+- **Movie Diary**: Personal tracking of watched movies with date, rating, mood, rewatch count, theater flag, and notes.
+- **Community**: User-created themed groups (genre, director, franchise, anime, discussion) with feed, moderators, pinned posts, events, and live discussions.
+- **Creator**: A user with a verified/public profile who produces content (reviews, reels, posts) and may access analytics, monetization, and brand collaboration features.
+
+## User Types
+
+- **User**: Any registered person on the platform.
+- **Creator**: Public-facing user with verification and content-production focus.
+- **Critic**: Specialized creator focused on reviews and analysis.
+- **Studio/Brand**: Organizational profile for studios, distributors, or brands.
+
+## Relationships
+
+- **Follow**: Directed relationship between two users enabling feed curation.
+- **Like**: Positive reaction to content (reel, review, post, comment).
+- **Comment**: Textual response attached to content, supports nesting.
+- **Share**: Repost or forward content to followers or external platforms.

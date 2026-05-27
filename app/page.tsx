@@ -1,65 +1,149 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState } from "react";
+
+import { FeedContainer } from "@/components/feed/FeedContainer";
+import type { FeedTab } from "@/components/feed/FeedTabs";
+import { ReviewCardCompact } from "@/components/feed/ReviewCardCompact";
+import { ReelPreviewCard } from "@/components/feed/ReelPreviewCard";
+import { DiscussionCard } from "@/components/feed/DiscussionCard";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Compass, Users } from "lucide-react";
+
+const MOCK_FOLLOWING_FEED = [
+  {
+    type: "review" as const,
+    id: "1",
+    username: "cinephile42",
+    displayName: "Alex Chen",
+    movieTitle: "Inception",
+    rating: 5,
+    excerpt:
+      "Still holds up after all these years. The dream sequences are visually stunning and the emotional core hits harder on rewatch...",
+    likes: 124,
+    comments: 18,
+    shares: 7,
+    timestamp: "2h ago",
+  },
+  {
+    type: "reel" as const,
+    id: "2",
+    username: "film_edits",
+    displayName: "Film Edits",
+    thumbnailUrl: "https://picsum.photos/seed/reel1/640/360",
+    movieTitle: "Dune: Part Two",
+    likes: 892,
+    comments: 45,
+    shares: 123,
+    timestamp: "4h ago",
+    duration: "0:32",
+  },
+  {
+    type: "discussion" as const,
+    id: "3",
+    username: "movie_takes",
+    displayName: "Movie Takes",
+    topic: "Hot take: Interstellar is overrated",
+    preview:
+      "I know this might be unpopular, but let me explain why I think Interstellar doesn't deserve its spot in the top 10...",
+    likes: 67,
+    comments: 89,
+    shares: 12,
+    timestamp: "6h ago",
+  },
+  {
+    type: "review" as const,
+    id: "4",
+    username: "sarah_watches",
+    displayName: "Sarah Kim",
+    movieTitle: "Everything Everywhere All At Once",
+    rating: 4,
+    excerpt:
+      "A wild, beautiful mess in the best possible way. Michelle Yeoh delivers a career-defining performance...",
+    likes: 56,
+    comments: 8,
+    shares: 3,
+    timestamp: "8h ago",
+  },
+];
+
+export default function HomePage() {
+  const [activeTab, setActiveTab] = useState<FeedTab>("for-you");
+  const [isLoading, _setIsLoading] = useState(false);
+
+  const showEmpty = !isLoading && activeTab === "following" && MOCK_FOLLOWING_FEED.length === 0;
+
+  const feedItems = activeTab === "following" ? MOCK_FOLLOWING_FEED : MOCK_FOLLOWING_FEED;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <FeedContainer
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      isLoading={isLoading}
+    >
+      {showEmpty ? (
+        <EmptyState
+          icon={Users}
+          title="Your feed is empty"
+          message="Follow some movie lovers to see their content here, or switch to 'For You' to discover trending content."
+          actionLabel="Explore Trending"
+          actionHref="/explore"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      ) : (
+        feedItems.map((item) => {
+          if (item.type === "review") {
+            return (
+              <ReviewCardCompact
+                key={item.id}
+                username={item.username}
+                displayName={item.displayName}
+                movieTitle={item.movieTitle}
+                rating={item.rating}
+                excerpt={item.excerpt}
+                likes={item.likes}
+                comments={item.comments}
+                shares={item.shares}
+                timestamp={item.timestamp}
+              />
+            );
+          }
+
+          if (item.type === "reel") {
+            return (
+              <ReelPreviewCard
+                key={item.id}
+                username={item.username}
+                displayName={item.displayName}
+                thumbnailUrl={item.thumbnailUrl}
+                movieTitle={item.movieTitle}
+                likes={item.likes}
+                comments={item.comments}
+                shares={item.shares}
+                timestamp={item.timestamp}
+                duration={item.duration}
+              />
+            );
+          }
+
+          if (item.type === "discussion") {
+            return (
+              <DiscussionCard
+                key={item.id}
+                username={item.username}
+                displayName={item.displayName}
+                topic={item.topic}
+                preview={item.preview}
+                likes={item.likes}
+                comments={item.comments}
+                shares={item.shares}
+                timestamp={item.timestamp}
+              />
+            );
+          }
+
+          return null;
+        })
+      )}
+    </FeedContainer>
   );
 }

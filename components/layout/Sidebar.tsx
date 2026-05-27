@@ -1,0 +1,141 @@
+"use client";
+
+import {
+  ActionIcon,
+  Box,
+  Divider,
+  NavLink,
+  Stack,
+  Text,
+  Tooltip,
+  useMantineColorScheme,
+} from "@mantine/core";
+import {
+  Bell,
+  Bookmark,
+  Compass,
+  Home,
+  LogOut,
+  Moon,
+  Plus,
+  Search,
+  Sidebar,
+  Sun,
+  User,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+interface SidebarProps {
+  desktopOpened: boolean;
+  onToggleDesktop: () => void;
+  mobileOpened: boolean;
+  onToggleMobile: () => void;
+}
+
+const navItems = [
+  { label: "Home", icon: Home, href: "/" },
+  { label: "Search", icon: Search, href: "/search" },
+  { label: "Create", icon: Plus, href: "/create" },
+  { label: "Notifications", icon: Bell, href: "/notifications" },
+  { label: "Profile", icon: User, href: "/profile" },
+  { label: "Library", icon: Bookmark, href: "/library" },
+  { label: "Explore", icon: Compass, href: "/explore" },
+];
+
+export function AppSidebar({
+  desktopOpened,
+  onToggleDesktop,
+}: SidebarProps) {
+  const pathname = usePathname();
+  const { colorScheme, toggleColorScheme } = useMantineColorScheme();
+  const isDark = colorScheme === "dark";
+
+  return (
+    <Stack h="100%" justify="space-between" gap={0}>
+      <Box>
+        <Box
+          px={desktopOpened ? "md" : "xs"}
+          py="md"
+          style={{ display: "flex", alignItems: "center", gap: 12 }}
+        >
+          <ActionIcon
+            variant="subtle"
+            onClick={onToggleDesktop}
+            size="lg"
+            hiddenFrom="lg"
+          >
+            <Sidebar size={20} />
+          </ActionIcon>
+          {desktopOpened && (
+            <Text
+              fw={700}
+              size="lg"
+              style={{ fontFamily: "var(--font-display)" }}
+              variant="gradient"
+              gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+            >
+              CineSphere
+            </Text>
+          )}
+        </Box>
+
+        <Divider mb="sm" />
+
+        <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
+          {navItems.map((item) => {
+            const isActive = pathname === item.href;
+            const link = (
+              <NavLink
+                key={item.href}
+                component={Link}
+                href={item.href}
+                label={desktopOpened ? item.label : undefined}
+                leftSection={<item.icon size={20} />}
+                active={isActive}
+                variant="filled"
+                color={isActive ? "cineSphereViolet" : undefined}
+                style={{ borderRadius: "var(--mantine-radius-md)" }}
+                p="sm"
+              />
+            );
+
+            if (!desktopOpened) {
+              return (
+                <Tooltip
+                  key={item.href}
+                  label={item.label}
+                  position="right"
+                  offset={8}
+                >
+                  {link}
+                </Tooltip>
+              );
+            }
+            return link;
+          })}
+        </Stack>
+      </Box>
+
+      <Box px={desktopOpened ? "sm" : "xs"} pb="md">
+        <Divider mb="sm" />
+        <NavLink
+          label={desktopOpened ? (isDark ? "Light Mode" : "Dark Mode") : undefined}
+          leftSection={
+            isDark ? <Sun size={20} /> : <Moon size={20} />
+          }
+          onClick={() => toggleColorScheme()}
+          style={{ borderRadius: "var(--mantine-radius-md)" }}
+          p="sm"
+        />
+        <NavLink
+          label={desktopOpened ? "Sign Out" : undefined}
+          leftSection={<LogOut size={20} />}
+          style={{ borderRadius: "var(--mantine-radius-md)" }}
+          p="sm"
+          c="dimmed"
+        />
+      </Box>
+    </Stack>
+  );
+}
