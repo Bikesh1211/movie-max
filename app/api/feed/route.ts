@@ -2,7 +2,47 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { reviews, users, movies, posts } from "@/lib/db/schema";
 import { successResponse } from "@/lib/api/response";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
+
+const TMDB_BASE = "https://api.themoviedb.org/3";
+const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+
+interface TMDBVideosResponse {
+  results: { key: string; name: string; site: string; type: string }[];
+}
+
+async function ensureMovieTrailer(
+  movieId: number,
+  cachedKey: string | null,
+  cachedName: string | null,
+): Promise<{ trailerKey: string | null; trailerName: string | null }> {
+  if (cachedKey) return { trailerKey: cachedKey, trailerName: cachedName };
+
+  try {
+    const url = `${TMDB_BASE}/movie/${movieId}/videos?api_key=${API_KEY}&language=en-US`;
+    const res = await fetch(url);
+    if (!res.ok) return { trailerKey: null, trailerName: null };
+    const data: TMDBVideosResponse = await res.json();
+    const trailer = data.results.find(
+      (v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"),
+    );
+    if (trailer) {
+      await db
+        .update(movies)
+        .set({ trailerKey: trailer.key, trailerName: trailer.name })
+        .where(eq(movies.id, movieId));
+      return { trailerKey: trailer.key, trailerName: trailer.name };
+    }
+    // Mark as checked so we don't re-fetch — store empty string
+    await db
+      .update(movies)
+      .set({ trailerKey: "__none__", trailerName: null })
+      .where(eq(movies.id, movieId));
+    return { trailerKey: null, trailerName: null };
+  } catch {
+    return { trailerKey: null, trailerName: null };
+  }
+}
 
 interface FeedRow {
   id: string;
@@ -55,27 +95,37 @@ export async function GET(request: NextRequest) {
     .limit(limit)
     .offset(offset);
 
-  const reviewsData: FeedRow[] = rawReviews.map((r) => ({
-    id: r.id,
-    type: "review",
-    content: r.content,
-    rating: r.rating,
-    likes: r.likes,
-    createdAt: r.createdAt,
-    videoUrl: null,
-    thumbnailUrl: null,
-    title: null,
-    trailerKey: r.trailerKey,
-    trailerName: r.trailerName,
-    caption: null,
-    movieId: r.movieId,
-    movieTitle: r.movieTitle,
-    moviePoster: r.moviePoster,
-    movieBackdrop: r.movieBackdrop,
-    username: r.username,
-    displayName: r.displayName,
-    avatarUrl: r.avatarUrl,
-  }));
+  const reviewsData: FeedRow[] = await Promise.all(
+    rawReviews.map(async (r) => {
+      const cached = r.trailerKey === "__none__" ? null : r.trailerKey;
+      const { trailerKey, trailerName } = await ensureMovieTrailer(
+        r.movieId,
+        cached,
+        r.trailerName,
+      );
+      return {
+        id: r.id,
+        type: "review",
+        content: r.content,
+        rating: r.rating,
+        likes: r.likes,
+        createdAt: r.createdAt,
+        videoUrl: null,
+        thumbnailUrl: null,
+        title: null,
+        trailerKey,
+        trailerName,
+        caption: null,
+        movieId: r.movieId,
+        movieTitle: r.movieTitle,
+        moviePoster: r.moviePoster,
+        movieBackdrop: r.movieBackdrop,
+        username: r.username,
+        displayName: r.displayName,
+        avatarUrl: r.avatarUrl,
+      };
+    }),
+  );
 
   const rawPosts = await db
     .select({
