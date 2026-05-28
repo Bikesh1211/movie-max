@@ -84,8 +84,11 @@
 ## Home Feed
 
 - **Feed Tabs**: "Following" | "For You" at the top level.
-- **Content**: Mixed feed blending reels, reviews, posts, discussions — not siloed by content type.
-- **Content Units**: Hybrid layout — each content type has its own visual format (reels = immersive preview, reviews = compact cards, discussions = text-forward) flowing together in a unified scroll.
+- **Content**: Mixed feed blending reels, reviews, trailer posts, discussions — not siloed by content type.
+- **Content Units**: Hybrid layout — each content type has its own visual format (reels = immersive preview with auto-play video, reviews = compact cards with trailer thumbnail auto-play, trailer posts = YouTube embed auto-play, discussions = text-forward) flowing together in a unified scroll.
+- **Video auto-play**: When a card enters the viewport, its video auto-plays muted. Tap to unmute. Pauses on scroll away.
+- **Comment action**: Opens a bottom sheet / modal overlay with the comment thread and input.
+- **Share action**: Invokes the native OS share sheet via Web Share API.
 
 ## Technology
 
@@ -101,8 +104,11 @@
 ## Core Concepts
 
 - **Movie**: A film entity with TMDB-backed metadata (title, description, release date, runtime, genres, cast, crew, ratings, posters, backdrops, trailers, streaming availability).
-- **Reel**: A short-form vertical video (TikTok/Instagram Reels style) — can be movie clips, trailer edits, reviews, reactions, memes, or analysis.
-- **Review**: User-generated critique of a movie, supports ratings (star/point/like-dislike scales), spoiler tags, media embeds, and multiple review types (short, full, video, critic).
+- **Reel**: A short-form vertical video (TikTok/Instagram Reels style) — can be movie clips, trailer edits, reviews, reactions, memes, or analysis. Uploaded by users via UploadThing.
+- **Review**: User-generated critique of a movie, supports ratings (1-5 star), text content. Auto-attaches the reviewed movie's YouTube trailer from TMDB.
+- **Feed Item**: A unified content unit in the home feed. Can be a Review, Reel, Trailer Post, or Discussion.
+- **Trailer Post**: A standalone post type where a user selects a movie and picks a YouTube trailer (teaser, official, clip) to share with the community. Does not require a written review.
+- **Discussion**: A text-forward community question or poll about movies. No rating. Encourages threaded commentary.
 - **Feed**: Algorithmically or socially curated stream of content — supports Following, Explore, and Trending variants.
 - **Watchlist**: User-curated collection of saved movies with optional folders/collections, shareable URLs, and diary integration.
 - **Movie Diary**: Personal tracking of watched movies with date, rating, mood, rewatch count, theater flag, and notes.

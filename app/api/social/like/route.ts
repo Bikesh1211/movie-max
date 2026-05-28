@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { likes, reviews } from "@/lib/db/schema";
+import { likes, reviews, posts } from "@/lib/db/schema";
 import {
   successResponse,
   createdResponse,
@@ -19,9 +19,9 @@ export async function POST(request: NextRequest) {
   const { targetType: rawType, targetId } = body as { targetType: string; targetId: string };
 
   if (!rawType || !targetId) return badRequest("targetType and targetId are required");
-  if (rawType !== "review" && rawType !== "comment")
-    return badRequest("targetType must be 'review' or 'comment'");
-  const targetType: "review" | "comment" = rawType;
+  if (rawType !== "review" && rawType !== "comment" && rawType !== "post")
+    return badRequest("targetType must be 'review', 'comment', or 'post'");
+  const targetType: "review" | "comment" | "post" = rawType;
 
   const existing = await db
     .select()
@@ -44,6 +44,11 @@ export async function POST(request: NextRequest) {
       .update(reviews)
       .set({ likes: sql`${reviews.likes} + 1` })
       .where(eq(reviews.id, targetId));
+  } else if (targetType === "post") {
+    await db
+      .update(posts)
+      .set({ likes: sql`${posts.likes} + 1` })
+      .where(eq(posts.id, targetId));
   }
 
   return createdResponse({ liked: true });
@@ -58,9 +63,9 @@ export async function DELETE(request: NextRequest) {
   const targetId = searchParams.get("targetId");
 
   if (!rawType || !targetId) return badRequest("targetType and targetId are required");
-  if (rawType !== "review" && rawType !== "comment")
-    return badRequest("targetType must be 'review' or 'comment'");
-  const targetType: "review" | "comment" = rawType;
+  if (rawType !== "review" && rawType !== "comment" && rawType !== "post")
+    return badRequest("targetType must be 'review', 'comment', or 'post'");
+  const targetType: "review" | "comment" | "post" = rawType;
 
   await db
     .delete(likes)
@@ -77,6 +82,11 @@ export async function DELETE(request: NextRequest) {
       .update(reviews)
       .set({ likes: sql`GREATEST(${reviews.likes} - 1, 0)` })
       .where(eq(reviews.id, targetId));
+  } else if (targetType === "post") {
+    await db
+      .update(posts)
+      .set({ likes: sql`GREATEST(${posts.likes} - 1, 0)` })
+      .where(eq(posts.id, targetId));
   }
 
   return successResponse({ liked: false });

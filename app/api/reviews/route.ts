@@ -50,6 +50,8 @@ export async function GET(request: NextRequest) {
         id: movies.id,
         title: movies.title,
         posterPath: movies.posterPath,
+        trailerKey: movies.trailerKey,
+        trailerName: movies.trailerName,
       },
     })
     .from(reviews)

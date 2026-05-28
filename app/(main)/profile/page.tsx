@@ -168,16 +168,16 @@ export default function ProfilePage() {
         setEditUsername(json.data.username);
         setEditBio(json.data.bio || "");
         setLoading(false);
-        loadTab("reviews");
+        loadTab("reviews", json.data.username);
       })
       .catch(() => setLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function loadTab(tab: string) {
+  function loadTab(tab: string, username?: string) {
     if (tab === "reviews" && !reviews.length && !reviewsLoading) {
       setReviewsLoading(true);
-      fetch(`/api/reviews?limit=20`)
+      fetch(`/api/reviews?username=${username}&limit=20`)
         .then((r) => r.json())
         .then((json) => { setReviews(json.data || []); setReviewsLoading(false); })
         .catch(() => setReviewsLoading(false));

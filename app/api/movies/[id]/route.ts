@@ -38,6 +38,10 @@ export async function GET(
       fetchFromTMDB<TMDBProvidersResponse>(`movie/${movieId}/watch/providers`),
     ]);
 
+    const trailer = videos.results.find(
+      (v) => v.site === "YouTube" && v.type === "Trailer",
+    );
+
     await db
       .insert(movies)
       .values({
@@ -49,6 +53,8 @@ export async function GET(
         releaseDate: movie.release_date,
         voteAverage: movie.vote_average,
         genres: movie.genres,
+        trailerKey: trailer?.key ?? null,
+        trailerName: trailer?.name ?? null,
       })
       .onConflictDoUpdate({
         target: movies.id,
@@ -60,6 +66,8 @@ export async function GET(
           releaseDate: movie.release_date,
           voteAverage: movie.vote_average,
           genres: movie.genres,
+          trailerKey: trailer?.key ?? null,
+          trailerName: trailer?.name ?? null,
         },
       });
 

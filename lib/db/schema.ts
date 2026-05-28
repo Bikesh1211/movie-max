@@ -45,6 +45,8 @@ export const movies = pgTable("movies", {
   voteAverage: real("vote_average").notNull().default(0),
   runtime: integer("runtime"),
   genres: jsonb("genres").$type<{ id: number; name: string }[]>(),
+  trailerKey: text("trailer_key"),
+  trailerName: text("trailer_name"),
   ...timestamps,
 });
 
@@ -61,6 +63,33 @@ export const reviews = pgTable("reviews", {
     .references(() => movies.id, { onDelete: "cascade" }),
   content: text("content").notNull(),
   rating: integer("rating").notNull(),
+  likes: integer("likes").notNull().default(0),
+  ...timestamps,
+});
+
+// ─── Posts (reels, discussions, trailers) ───
+export const posts = pgTable("posts", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  type: text("type", { enum: ["reel", "discussion", "trailer"] }).notNull(),
+  // Reel fields
+  videoUrl: text("video_url"),
+  thumbnailUrl: text("thumbnail_url"),
+  // Discussion fields
+  title: text("title"),
+  // Trailer fields
+  trailerKey: text("trailer_key"),
+  trailerName: text("trailer_name"),
+  trailerSite: text("trailer_site").notNull().default("YouTube"),
+  // Shared
+  caption: text("caption"),
+  movieId: integer("movie_id").references(() => movies.id, {
+    onDelete: "set null",
+  }),
   likes: integer("likes").notNull().default(0),
   ...timestamps,
 });
@@ -133,7 +162,7 @@ export const likes = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    targetType: text("target_type", { enum: ["review", "comment"] }).notNull(),
+    targetType: text("target_type", { enum: ["review", "comment", "post"] }).notNull(),
     targetId: text("target_id").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -146,7 +175,7 @@ export const likes = pgTable(
   }),
 );
 
-// ─── Comments ───
+// ─── Comments (polymorphic) ───
 export const comments = pgTable("comments", {
   id: text("id")
     .primaryKey()
@@ -154,9 +183,8 @@ export const comments = pgTable("comments", {
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  reviewId: text("review_id").references(() => reviews.id, {
-    onDelete: "cascade",
-  }),
+  targetType: text("target_type", { enum: ["review", "post"] }).notNull(),
+  targetId: text("target_id").notNull(),
   parentId: text("parent_id"),
   content: text("content").notNull(),
   ...timestamps,
