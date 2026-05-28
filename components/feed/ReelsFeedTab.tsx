@@ -31,6 +31,8 @@ import {
   Maximize,
 } from "lucide-react";
 import Link from "next/link";
+import { useSidebar } from "@/components/layout/SidebarContext";
+import { loadYouTubeAPI } from "@/lib/youtube/player";
 
 /* ───────── Types ───────── */
 
@@ -97,29 +99,113 @@ export function ReelsFeedTab() {
   } | null>(null);
   const [similarMovies, setSimilarMovies] = useState<any[]>([]);
   const [similarLoading, setSimilarLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [overlayVisible, setOverlayVisible] = useState(true);
+  const overlayTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const theme = useMantineTheme();
   const isDesktop = useMediaQuery(`(min-width: ${theme.breakpoints?.lg ?? "62em"})`);
   const playerContainerRef = useRef<HTMLDivElement>(null);
+  const reelsContainerRef = useRef<HTMLDivElement>(null);
+
+  const { desktopOpened } = useSidebar();
+  const overlayOpacity = isDesktop && !overlayVisible ? 0 : 1;
+  const overlayTrans = "opacity 0.35s ease";
 
   // Slide height — accounts for mobile footer via Mantine CSS var
   const ch = "calc(100dvh - var(--app-shell-footer-height, 0px))";
 
   const touchStartY = useRef(0);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const playerOpenTimeRef = useRef(0);
+  const reelPlayerRef = useRef<YT.Player | null>(null);
+  const reelPlayerContainerRef = useRef<HTMLDivElement>(null);
+  const modalPlayerContainerRef = useRef<HTMLDivElement>(null);
+  const seedRef = useRef(Math.floor(Math.random() * 100));
+  const currentIndexRef = useRef(currentIndex);
+  currentIndexRef.current = currentIndex;
+  const [apiReady, setApiReady] = useState(false);
 
-  /* ── Load reels ── */
+  /* ── Load reels (page 1) ── */
 
   useEffect(() => {
     setLoading(true);
-    fetch("/api/reels")
+    fetch(`/api/reels?page=1&seed=${seedRef.current}`)
       .then((r) => r.json())
       .then((json) => {
         setReels(json.data || []);
+        setHasMore(json.meta?.hasMore ?? false);
+        setPage(1);
         setLoading(false);
       })
       .catch(() => setLoading(false));
   }, []);
+
+  /* ── Load YouTube IFrame API ── */
+
+  useEffect(() => {
+    loadYouTubeAPI()
+      .then(() => setApiReady(true))
+      .catch(() => {});
+  }, []);
+
+  /* ── Prefetch next page when near end ── */
+
+  useEffect(() => {
+    if (!hasMore || loadingMore || loading || reels.length === 0) return;
+    if (currentIndex < reels.length - 3) return;
+
+    setLoadingMore(true);
+    const nextPage = page + 1;
+    fetch(`/api/reels?page=${nextPage}&seed=${seedRef.current}`)
+      .then((r) => r.json())
+      .then((json) => {
+        const newReels = json.data || [];
+        if (newReels.length === 0) {
+          setHasMore(false);
+        } else {
+          setReels((prev) => {
+            const combined = [...prev, ...newReels];
+            if (combined.length <= 12) return combined;
+            const toRemove = combined.length - 12;
+            setCurrentIndex((ci) => Math.max(0, ci - toRemove));
+            return combined.slice(toRemove);
+          });
+          setHasMore(json.meta?.hasMore ?? false);
+          setPage(nextPage);
+        }
+        setLoadingMore(false);
+      })
+      .catch(() => setLoadingMore(false));
+  }, [currentIndex, reels.length, hasMore, loadingMore, loading]);
+
+  /* ── Overlay fade on idle (desktop) ── */
+
+  useEffect(() => {
+    if (!isDesktop) {
+      setOverlayVisible(true);
+      return;
+    }
+
+    const resetTimer = () => {
+      setOverlayVisible(true);
+      if (overlayTimer.current) clearTimeout(overlayTimer.current);
+      overlayTimer.current = setTimeout(() => {
+        setOverlayVisible(false);
+      }, 2000);
+    };
+
+    resetTimer();
+    window.addEventListener("mousemove", resetTimer);
+    window.addEventListener("mousedown", resetTimer);
+
+    return () => {
+      if (overlayTimer.current) clearTimeout(overlayTimer.current);
+      window.removeEventListener("mousemove", resetTimer);
+      window.removeEventListener("mousedown", resetTimer);
+    };
+  }, [currentIndex, isDesktop]);
 
   /* ── Fetch credits when slide changes ── */
 
@@ -150,12 +236,10 @@ export function ReelsFeedTab() {
   /* ── Mute / Unmute via YouTube postMessage ── */
 
   const toggleMute = useCallback(() => {
-    if (!iframeRef.current) return;
-    const command = muted ? "unMute" : "mute";
-    iframeRef.current.contentWindow?.postMessage(
-      JSON.stringify({ event: "command", func: command, args: "" }),
-      "*",
-    );
+    const player = reelPlayerRef.current;
+    if (!player) return;
+    if (muted) player.unMute();
+    else player.mute();
     setMuted(!muted);
   }, [muted]);
 
@@ -163,6 +247,18 @@ export function ReelsFeedTab() {
 
   const togglePlayerFullscreen = useCallback(() => {
     const el = playerContainerRef.current;
+    if (!el) return;
+    if (!document.fullscreenElement) {
+      el.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  }, []);
+
+  /* ── Fullscreen toggle for reels view ── */
+
+  const toggleReelFullscreen = useCallback(() => {
+    const el = reelsContainerRef.current;
     if (!el) return;
     if (!document.fullscreenElement) {
       el.requestFullscreen().catch(() => {});
@@ -201,13 +297,13 @@ export function ReelsFeedTab() {
     const handler = (e: WheelEvent) => {
       if (Math.abs(e.deltaY) > 30) {
         e.preventDefault();
-        if (e.deltaY > 0) goTo(currentIndex + 1);
-        else goTo(currentIndex - 1);
+        if (e.deltaY > 0) goTo(currentIndexRef.current + 1);
+        else goTo(currentIndexRef.current - 1);
       }
     };
     window.addEventListener("wheel", handler, { passive: false });
     return () => window.removeEventListener("wheel", handler);
-  }, [currentIndex, goTo]);
+  }, [goTo]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -259,6 +355,109 @@ export function ReelsFeedTab() {
       .catch(() => setSimilarLoading(false));
   }, [playerOpen?.movieId]);
 
+  /* ── Create / destroy reel YouTube Player ── */
+
+  useEffect(() => {
+    if (!apiReady || playerOpen) return;
+
+    const container = reelPlayerContainerRef.current;
+    if (!container) return;
+
+    const reel = reels[currentIndex];
+    if (!reel?.trailerKey) return;
+
+    const player = new YT.Player(container, {
+      videoId: reel.trailerKey,
+      height: "100%",
+      width: "100%",
+      playerVars: {
+        autoplay: 1,
+        mute: muted ? 1 : 0,
+        controls: 0,
+        modestbranding: 1,
+        rel: 0,
+        iv_load_policy: 3,
+        fs: 0,
+        playsinline: 1,
+      },
+      events: {
+        onReady: (e: YT.PlayerEvent) => {
+          e.target.playVideo();
+        },
+        onStateChange: (e: YT.PlayerEvent) => {
+          if (e.target.getPlayerState() === 0) {
+            goTo(currentIndex + 1);
+          }
+        },
+      },
+    });
+
+    reelPlayerRef.current = player;
+
+    return () => {
+      player.destroy();
+      reelPlayerRef.current = null;
+    };
+  }, [apiReady, currentIndex, playerOpen]);
+
+  /* ── Sync mute state to reel player ── */
+
+  useEffect(() => {
+    const player = reelPlayerRef.current;
+    if (!player) return;
+    if (muted) player.mute();
+    else player.unMute();
+  }, [muted]);
+
+  /* ── Create / destroy modal YouTube Player ── */
+
+  useEffect(() => {
+    if (!apiReady || !playerOpen) return;
+
+    const container = modalPlayerContainerRef.current;
+    if (!container) return;
+
+    const player = new YT.Player(container, {
+      videoId: playerOpen.videoKey,
+      height: "100%",
+      width: "100%",
+      playerVars: {
+        autoplay: 1,
+        mute: 0,
+        controls: 1,
+        modestbranding: 1,
+        rel: 0,
+        iv_load_policy: 3,
+        fs: 1,
+        playsinline: 1,
+        start: playerOpenTimeRef.current,
+      },
+      events: {
+        onReady: (e: YT.PlayerEvent) => {
+          e.target.playVideo();
+        },
+        onStateChange: (e: YT.PlayerEvent) => {
+          if (e.target.getPlayerState() === 0) {
+            setPlayerOpen(null);
+          }
+        },
+      },
+    });
+
+    return () => {
+      player.destroy();
+    };
+  }, [apiReady, playerOpen]);
+
+  /* ── Cleanup on unmount ── */
+
+  useEffect(() => {
+    return () => {
+      reelPlayerRef.current?.destroy();
+      reelPlayerRef.current = null;
+    };
+  }, []);
+
   /* ── Loading / Empty ── */
 
   if (loading) {
@@ -302,6 +501,7 @@ export function ReelsFeedTab() {
 
   return (
     <Box
+      ref={reelsContainerRef}
       style={{
         height: ch,
         width: "100%",
@@ -352,8 +552,8 @@ export function ReelsFeedTab() {
                 />
               )}
 
-              {/* ── YouTube iframe (active only) — fills entire slide ── */}
-              {isActive && reel.trailerKey && (
+              {/* ── YouTube Player (active only) — fills entire slide ── */}
+              {isActive && reel.trailerKey && !playerOpen && (
                 <Box
                   style={{
                     position: "absolute",
@@ -363,24 +563,24 @@ export function ReelsFeedTab() {
                     justifyContent: "center",
                     zIndex: 2,
                   }}
-                  onClick={() =>
+                  onClick={() => {
+                    const player = reelPlayerRef.current;
+                    if (player) {
+                      playerOpenTimeRef.current = player.getCurrentTime();
+                      player.pauseVideo();
+                    }
                     setPlayerOpen({
                       videoKey: reel.trailerKey,
                       movieId: reel.movieId,
                       movieTitle: reel.movieTitle,
-                    })
-                  }
+                    });
+                  }}
                 >
-                  <iframe
-                    ref={iframeRef}
-                    src={`https://www.youtube.com/embed/${reel.trailerKey}?autoplay=1&${muted ? "mute=1" : "mute=0"}&controls=0&modestbranding=1&rel=0&iv_load_policy=3&fs=0&playsinline=1&loop=1&playlist=${reel.trailerKey}&enablejsapi=1`}
-                    title={reel.trailerName || "Trailer"}
-                    allow="autoplay; encrypted-media; fullscreen"
+                  <Box
+                    ref={reelPlayerContainerRef}
                     style={{
                       width: "100%",
                       height: "100%",
-                      border: 0,
-                      pointerEvents: "none",
                     }}
                   />
                   {/* Light tap hint overlay */}
@@ -426,6 +626,8 @@ export function ReelsFeedTab() {
                     "linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 100%)",
                   pointerEvents: "none",
                   zIndex: 3,
+                  opacity: overlayOpacity,
+                  transition: overlayTrans,
                 }}
               />
 
@@ -458,6 +660,8 @@ export function ReelsFeedTab() {
                   left: 16,
                   right: 80,
                   zIndex: 10,
+                  opacity: overlayOpacity,
+                  transition: overlayTrans,
                 }}
               >
                 {/* Movie title */}
@@ -600,6 +804,8 @@ export function ReelsFeedTab() {
                   alignItems: "center",
                   gap: 18,
                   zIndex: 10,
+                  opacity: overlayOpacity,
+                  transition: overlayTrans,
                 }}
               >
                 <Tooltip label="Like" position="left" withArrow>
@@ -693,6 +899,8 @@ export function ReelsFeedTab() {
                   flexDirection: "column",
                   gap: 4,
                   zIndex: 10,
+                  opacity: overlayOpacity,
+                  transition: overlayTrans,
                 }}
               >
                 {reels.slice(0, 20).map((_, di) => (
@@ -713,6 +921,46 @@ export function ReelsFeedTab() {
           );
         })}
       </Box>
+
+      {/* ── Fullscreen toggle (top-right, always visible) ── */}
+      <ActionIcon
+        variant="filled"
+        size="lg"
+        c="white"
+        style={{
+          position: "absolute",
+          top: 16,
+          right: 16,
+          zIndex: 20,
+          background: "rgba(0,0,0,0.5)",
+        }}
+        onClick={toggleReelFullscreen}
+      >
+        <Maximize size={22} />
+      </ActionIcon>
+
+      {/* ── Loading more indicator ── */}
+      {loadingMore && (
+        <Box
+          style={{
+            position: "absolute",
+            bottom: 90,
+            left: 0,
+            right: 0,
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            gap: 8,
+            zIndex: 15,
+            pointerEvents: "none",
+          }}
+        >
+          <Loader color="violet" size="sm" />
+          <Text size="xs" c="gray.5">
+            Loading more trailers...
+          </Text>
+        </Box>
+      )}
 
       {/* ═══════════════════════════════════════ */}
       {/* ── Credits bottom sheet ── */}
@@ -1168,14 +1416,11 @@ export function ReelsFeedTab() {
               position: "relative",
             }}
           >
-            <iframe
-              src={`https://www.youtube.com/embed/${playerOpen.videoKey}?autoplay=1&mute=0&controls=1&modestbranding=1&rel=0&iv_load_policy=3&fs=1&playsinline=1&enablejsapi=1`}
-              title={playerOpen.movieTitle}
-              allow="autoplay; encrypted-media; fullscreen"
+            <Box
+              ref={modalPlayerContainerRef}
               style={{
                 width: "100%",
                 height: "100%",
-                border: 0,
               }}
             />
           </Box>

@@ -14,6 +14,8 @@ import {
 import {
   Bell,
   Bookmark,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   Home,
   LogIn,
@@ -21,7 +23,6 @@ import {
   Moon,
   Plus,
   Search,
-  Sidebar,
   Sun,
   User,
 } from "lucide-react";
@@ -67,9 +68,8 @@ export function AppSidebar({
             variant="subtle"
             onClick={onToggleDesktop}
             size="lg"
-            hiddenFrom="lg"
           >
-            <Sidebar size={20} />
+            {desktopOpened ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
           </ActionIcon>
           {desktopOpened && (
             <Text
@@ -123,6 +123,19 @@ export function AppSidebar({
 
       <Box px={desktopOpened ? "sm" : "xs"} pb="md">
         <Divider mb="sm" />
+
+        {/* Collapse toggle */}
+        <NavLink
+          label={desktopOpened ? "Collapse" : undefined}
+          leftSection={
+            desktopOpened ? <ChevronLeft size={20} /> : <ChevronRight size={20} />
+          }
+          onClick={onToggleDesktop}
+          style={{ borderRadius: "var(--mantine-radius-md)" }}
+          p="sm"
+          c="dimmed"
+        />
+
         <NavLink
           label={desktopOpened ? (isDark ? "Light Mode" : "Dark Mode") : undefined}
           leftSection={

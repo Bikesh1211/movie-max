@@ -74,8 +74,11 @@
 
 ## Reels
 
-- **Dual presence**: Reels appear inline in Home Feed (as preview cards) + have a dedicated full-screen immersive player (swipe-up-to-next, auto-play).
-- **Full-screen player**: Vertical, immersive, TikTok-style navigation. Accessible via route and via tapping a reel in the feed.
+- **Immersive vertical feed**: Full-viewport slides with auto-playing YouTube trailers. Touch-swipe, mouse wheel, and keyboard (arrow up/down) navigation.
+- **Auto-advance**: When a trailer finishes playing, the feed automatically scrolls to the next reel. No manual looping — each trailer plays once then advances.
+- **Session freshness**: Each page load uses a random seed to offset the TMDB window, ensuring different trailers on every visit/refresh.
+- **Infinite scroll with eviction**: Old reels are trimmed as new ones load (max 12 kept). Previously fetched data is removed — each scroll gives fresh content.
+- **Full-screen player**: Tap any reel to open a full-screen modal player with related movies panel. Trailer resumes from where it was in the reel view. Modal auto-closes when its trailer ends.
 
 ## Movie Details Page
 
