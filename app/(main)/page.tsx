@@ -1,7 +1,33 @@
 "use client";
 
-import { ReelsFeed } from "@/components/feed/ReelsFeed";
+import { useState } from "react";
+import { Box } from "@mantine/core";
+
+import { FeedTabs, type FeedTab } from "@/components/feed/FeedTabs";
+import { ReelsFeedTab } from "@/components/feed/ReelsFeedTab";
+import { ReviewsFeedTab } from "@/components/feed/ReviewsFeedTab";
 
 export default function HomePage() {
-  return <ReelsFeed />;
+  const [activeTab, setActiveTab] = useState<FeedTab>("reels");
+
+  return (
+    <Box>
+      {/* Tabs header — fixed over reels, normal on reviews */}
+      <Box
+        style={{
+          position: activeTab === "reels" ? "absolute" : "relative",
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 20,
+          background: activeTab === "reels" ? "rgba(0,0,0,0.6)" : "transparent",
+          backdropFilter: activeTab === "reels" ? "blur(8px)" : "none",
+        }}
+      >
+        <FeedTabs activeTab={activeTab} onTabChange={setActiveTab} />
+      </Box>
+
+      {activeTab === "reels" ? <ReelsFeedTab /> : <ReviewsFeedTab />}
+    </Box>
+  );
 }

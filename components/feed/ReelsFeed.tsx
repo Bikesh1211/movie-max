@@ -62,7 +62,7 @@ function formatCount(count: number): string {
 }
 
 export function ReelsFeed() {
-  const [activeTab, setActiveTab] = useState<FeedTab>("for-you");
+  const [activeTab, setActiveTab] = useState<FeedTab>("reels");
   const [items, setItems] = useState<FeedItemData[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
