@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { follows, notifications } from "@/lib/db/schema";
+import { follows, users, notifications } from "@/lib/db/schema";
 import {
   successResponse,
   createdResponse,
@@ -10,6 +10,7 @@ import {
 } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/clerk";
 import { eq, and } from "drizzle-orm";
+import { logActivity } from "@/lib/activity";
 
 export async function POST(request: NextRequest) {
   const userId = await requireAuth();
@@ -34,6 +35,19 @@ export async function POST(request: NextRequest) {
   await db.insert(follows).values({
     followerId: userId,
     followingId,
+  });
+
+  const followedUser = await db
+    .select({ username: users.username, displayName: users.displayName })
+    .from(users)
+    .where(eq(users.id, followingId))
+    .limit(1)
+    .then((r) => r[0]);
+
+  logActivity(userId, "follow", {
+    targetUserId: followingId,
+    targetUsername: followedUser?.username || null,
+    targetDisplayName: followedUser?.displayName || null,
   });
 
   await db.insert(notifications).values({

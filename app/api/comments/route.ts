@@ -9,6 +9,7 @@ import {
 } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/clerk";
 import { eq, desc, sql } from "drizzle-orm";
+import { logActivity } from "@/lib/activity";
 
 const VALID_TARGETS = ["review", "post"] as const;
 
@@ -77,6 +78,13 @@ export async function POST(request: NextRequest) {
       parentId: parentId || null,
     })
     .returning();
+
+  logActivity(userId, "comment", {
+    commentId: comment[0].id,
+    targetType,
+    targetId,
+    commentPreview: content.slice(0, 200),
+  });
 
   return createdResponse(comment[0]);
 }

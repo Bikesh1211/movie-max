@@ -9,6 +9,7 @@ import {
 } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/clerk";
 import { eq, desc, sql } from "drizzle-orm";
+import { logActivity } from "@/lib/activity";
 
 const VALID_TYPES = ["reel", "discussion", "trailer"] as const;
 
@@ -92,6 +93,13 @@ export async function POST(request: NextRequest) {
       movieId: movieId ? Number(movieId) : null,
     })
     .returning();
+
+  logActivity(userId, "post", {
+    postId: post[0].id,
+    postTitle: title || null,
+    postType: type,
+    movieId: movieId ? Number(movieId) : null,
+  });
 
   return createdResponse(post[0]);
 }

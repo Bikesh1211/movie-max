@@ -74,8 +74,11 @@
 
 ## Reels
 
-- **Dual presence**: Reels appear inline in Home Feed (as preview cards) + have a dedicated full-screen immersive player (swipe-up-to-next, auto-play).
-- **Full-screen player**: Vertical, immersive, TikTok-style navigation. Accessible via route and via tapping a reel in the feed.
+- **Immersive vertical feed**: Full-viewport slides with auto-playing YouTube trailers. Touch-swipe, mouse wheel, and keyboard (arrow up/down) navigation.
+- **Auto-advance**: When a trailer finishes playing, the feed automatically scrolls to the next reel. No manual looping — each trailer plays once then advances.
+- **Session freshness**: Each page load uses a random seed to offset the TMDB window, ensuring different trailers on every visit/refresh.
+- **Infinite scroll with eviction**: Old reels are trimmed as new ones load (max 12 kept). Previously fetched data is removed — each scroll gives fresh content.
+- **Full-screen player**: Tap any reel to open a full-screen modal player with related movies panel. Trailer resumes from where it was in the reel view. Modal auto-closes when its trailer ends.
 
 ## Movie Details Page
 
@@ -83,9 +86,10 @@
 
 ## Home Feed
 
-- **Feed Tabs**: "Reels" | "Reviews" | "Upcoming" at the top level.
-- **Content**: Mixed feed blending reels, reviews, trailer posts, discussions — not siloed by content type.
-- **Content Units**: Hybrid layout — each content type has its own visual format (reels = immersive preview with auto-play video, reviews = compact cards with trailer thumbnail auto-play, trailer posts = YouTube embed auto-play, discussions = text-forward) flowing together in a unified scroll.
+- **Feed Tabs**: "For You" | "Reels" | "Reviews" | "Upcoming". "For You" is the default tab.
+- **For You feed**: A personalized social activity feed showing actions from followed users — reviews, ratings, watchlist additions, posts, follows, likes, and comments. Each activity card shows the user avatar, action type, movie info (poster + title), and interaction buttons (like, comment, share, save).
+- **Content**: Mixed feed blending reels, reviews, trailer posts, discussions, and social activity — structured as a unified vertical scroll.
+- **Activity tracking**: User actions are logged to an `activity_events` table and queried by following-relationship. Activities include `review`, `watchlist_add`, `rating`, `post`, `follow`, `like_review`, `like_post`, and `comment`.
 - **Video auto-play**: When a card enters the viewport, its video auto-plays muted. Tap to unmute. Pauses on scroll away.
 - **Comment action**: Opens a bottom sheet / modal overlay with the comment thread and input.
 - **Share action**: Invokes the native OS share sheet via Web Share API.
@@ -107,7 +111,10 @@
 - **Reel**: A short-form vertical video (TikTok/Instagram Reels style) — can be movie clips, trailer edits, reviews, reactions, memes, or analysis. Uploaded by users via UploadThing.
 - **Upcoming**: A feed tab showing soon-to-be-released movies (via TMDB upcoming endpoint), enriched with full details (genres, runtime, status, countdown badge). Cards are horizontal layout with poster left and details right. Top 10 sorted by release date, with a "View All" link to the full `/movies` catalog.
 - **Review**: User-generated critique of a movie, supports ratings (1-5 star), text content. Auto-attaches the reviewed movie's YouTube trailer from TMDB.
-- **Feed Item**: A unified content unit in the home feed. Can be a Review, Reel, Trailer Post, or Discussion.
+- **Feed Item**: A unified content unit in the home feed. Can be a Review, Reel, Trailer Post, Discussion, or Activity Event.
+- **Activity Event**: A logged user action (review, rating, watchlist_add, post, follow, like, comment) that appears in the For You feed of followers. Stored in `activity_events` table with type, metadata JSON, and timestamp.
+- **Popular Right Now**: Top section of the For You feed. Ranked list (1-5) of movies with the most user activity (reviews, diary entries, watchlist adds, ratings) in the past 24 hours. Each row shows rank badge, movie poster, title, and activity count.
+- **For You feed**: Default homepage tab. Sections stacked vertically: Popular Right Now (rank list) → Trending Reviews (backdrop cards) → Continue Watching → Because You Watched → Trending Among Friends → Recent Activity (infinite scroll feed).
 - **Trailer Post**: A standalone post type where a user selects a movie and picks a YouTube trailer (teaser, official, clip) to share with the community. Does not require a written review.
 - **Discussion**: A text-forward community question or poll about movies. No rating. Encourages threaded commentary.
 - **Feed**: Algorithmically or socially curated stream of content — supports Following, Explore, and Trending variants.

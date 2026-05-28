@@ -2,7 +2,7 @@
 
 import { Group, SegmentedControl } from "@mantine/core";
 
-export type FeedTab = "reels" | "reviews" | "upcoming";
+export type FeedTab = "home" | "reels" | "reviews" | "upcoming";
 
 interface FeedTabsProps {
   activeTab: FeedTab;
@@ -16,6 +16,7 @@ export function FeedTabs({ activeTab, onTabChange }: FeedTabsProps) {
         value={activeTab}
         onChange={(val) => onTabChange(val as FeedTab)}
         data={[
+          { label: "For You", value: "home" },
           { label: "Reels", value: "reels" },
           { label: "Reviews", value: "reviews" },
           { label: "Upcoming", value: "upcoming" },
