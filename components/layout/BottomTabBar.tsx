@@ -5,7 +5,6 @@ import { ActionIcon, Box, Paper } from "@mantine/core";
 import { Bell, Home, LogIn, Plus, Search, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuthModal } from "@/components/auth/useAuthModal";
 
 const tabItems = [
   { label: "Home", icon: Home, href: "/" },
@@ -18,7 +17,6 @@ const tabItems = [
 export function BottomTabBar() {
   const pathname = usePathname();
   const { isSignedIn } = useAuth();
-  const { open } = useAuthModal();
 
   return (
     <Paper
@@ -39,10 +37,11 @@ export function BottomTabBar() {
           return (
             <ActionIcon
               key={item.href}
+              component={Link}
+              href="/auth/login"
               variant="subtle"
               color="gray"
               size="lg"
-              onClick={open}
             >
               <LogIn size={22} />
             </ActionIcon>

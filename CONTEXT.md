@@ -21,9 +21,10 @@
 
 ## Onboarding & Auth
 
-- **Browse-first**: No auth required for browsing. Users land on Home Feed (For You tab) with trending content immediately.
-- **Auth wall**: Only for interactive actions (like, comment, review, follow, watchlist, create). Sign-up triggered via a modal on interaction.
-- **Post-auth personalization**: Lightweight genre/critic preference screen after sign-up.
+- **Auth-required**: All routes require authentication. Unauthenticated users are redirected to `/auth/login`.
+- **Public routes**: Only `/auth/login`, `/auth/register`, `/auth/forgot-password`, and Clerk webhook/TMDB image proxy are publicly accessible.
+- **Post-auth redirect**: After login, users are returned to the page they originally requested via `?redirect_url` parameter.
+- **Registration**: Available at `/auth/register`, links back to login for existing users.
 
 ## Motion & Animation
 

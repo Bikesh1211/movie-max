@@ -2,8 +2,12 @@
 
 import { Box, Center, Paper, Text, Title } from "@mantine/core";
 import { SignUp } from "@clerk/nextjs";
+import { useSearchParams } from "next/navigation";
 
 export default function RegisterPage() {
+  const searchParams = useSearchParams();
+  const redirectUrl = searchParams.get("redirect_url") || "/";
+
   return (
     <Box maw={480} mx="auto" py="xl" px="md">
       <Center mb="xl">
@@ -19,7 +23,7 @@ export default function RegisterPage() {
         <SignUp
           path="/auth/register"
           signInUrl="/auth/login"
-          forceRedirectUrl="/"
+          forceRedirectUrl={redirectUrl}
           appearance={{
             variables: {
               colorPrimary: "#7c3aed",

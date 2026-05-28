@@ -27,7 +27,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuthModal } from "@/components/auth/useAuthModal";
 
 interface SidebarProps {
   desktopOpened: boolean;
@@ -53,7 +52,6 @@ export function AppSidebar({
   const pathname = usePathname();
   const { isSignedIn } = useAuth();
   const clerk = useClerk();
-  const { open: openAuthModal } = useAuthModal();
   const { colorScheme, toggleColorScheme } = useMantineColorScheme();
   const isDark = colorScheme === "dark";
 
@@ -147,7 +145,8 @@ export function AppSidebar({
           <NavLink
             label={desktopOpened ? "Sign In" : undefined}
             leftSection={<LogIn size={20} />}
-            onClick={openAuthModal}
+            component={Link}
+            href="/auth/login"
             style={{ borderRadius: "var(--mantine-radius-md)" }}
             p="sm"
           />
