@@ -23,6 +23,7 @@ const TABS = [
   { label: "Popular", value: "popular" },
   { label: "Now Playing", value: "now_playing" },
   { label: "Top Rated", value: "top_rated" },
+  { label: "Upcoming", value: "upcoming" },
 ];
 
 function MovieGrid({ movies }: { movies: TMDBMovieListItem[] }) {
@@ -77,6 +78,15 @@ export default function MoviesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [results, setResults] = useState<TMDBMovieListItem[] | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // read initial tab from URL
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get("tab");
+    if (tabParam && TABS.some((t) => t.value === tabParam)) {
+      setTab(tabParam);
+    }
+  }, []);
 
   return (
     <Box maw={1200} mx="auto" py="md" px="md">

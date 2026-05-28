@@ -15,7 +15,9 @@ import {
   SimpleGrid,
   Anchor,
   Badge,
+  useMantineTheme,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import {
   Heart,
   MessageCircle,
@@ -96,6 +98,13 @@ export function ReelsFeedTab() {
   const [similarMovies, setSimilarMovies] = useState<any[]>([]);
   const [similarLoading, setSimilarLoading] = useState(false);
 
+  const theme = useMantineTheme();
+  const isDesktop = useMediaQuery(`(min-width: ${theme.breakpoints?.lg ?? "62em"})`);
+  const playerContainerRef = useRef<HTMLDivElement>(null);
+
+  // Slide height — accounts for mobile footer via Mantine CSS var
+  const ch = "calc(100dvh - var(--app-shell-footer-height, 0px))";
+
   const touchStartY = useRef(0);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -149,6 +158,18 @@ export function ReelsFeedTab() {
     );
     setMuted(!muted);
   }, [muted]);
+
+  /* ── Fullscreen toggle for player modal ── */
+
+  const togglePlayerFullscreen = useCallback(() => {
+    const el = playerContainerRef.current;
+    if (!el) return;
+    if (!document.fullscreenElement) {
+      el.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  }, []);
 
   /* ── Navigation ── */
 
@@ -244,7 +265,7 @@ export function ReelsFeedTab() {
     return (
       <Box
         style={{
-          height: "100dvh",
+          height: ch,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -260,7 +281,7 @@ export function ReelsFeedTab() {
     return (
       <Box
         style={{
-          height: "100dvh",
+          height: ch,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -282,7 +303,8 @@ export function ReelsFeedTab() {
   return (
     <Box
       style={{
-        height: "100dvh",
+        height: ch,
+        width: "100%",
         overflow: "hidden",
         position: "relative",
         background: "#000",
@@ -297,7 +319,7 @@ export function ReelsFeedTab() {
           display: "flex",
           flexDirection: "column",
           transition: "transform 0.35s cubic-bezier(0.2, 0, 0, 1)",
-          transform: `translateY(-${currentIndex * 100}vh)`,
+          transform: `translateY(calc(-${currentIndex} * (100dvh - var(--app-shell-footer-height, 0px))))`,
           willChange: "transform",
         }}
       >
@@ -308,8 +330,8 @@ export function ReelsFeedTab() {
             <Box
               key={reel.id}
               style={{
-                height: "100dvh",
-                width: "100vw",
+                height: ch,
+                width: "100%",
                 position: "relative",
                 overflow: "hidden",
                 flexShrink: 0,
@@ -1091,38 +1113,54 @@ export function ReelsFeedTab() {
       {/* ═══════════════════════════════════════ */}
       {playerOpen && (
         <Box
+          ref={playerContainerRef}
           style={{
             position: "fixed",
             inset: 0,
             zIndex: 300,
             background: "#000",
             display: "flex",
-            flexDirection: "column",
+            flexDirection: isDesktop ? "row" : "column",
           }}
         >
-          {/* Close button */}
+          {/* Top bar: Close + Fullscreen buttons */}
           <Box
             style={{
               position: "absolute",
-              top: 48,
+              top: 16,
               left: 16,
+              right: 16,
+              display: "flex",
+              justifyContent: "space-between",
               zIndex: 10,
+              pointerEvents: "none",
             }}
           >
             <ActionIcon
-              variant="transparent"
+              variant="filled"
               size="lg"
               c="white"
+              style={{ pointerEvents: "auto", background: "rgba(0,0,0,0.5)" }}
               onClick={() => setPlayerOpen(null)}
             >
-              <X size={28} />
+              <X size={24} />
+            </ActionIcon>
+            <ActionIcon
+              variant="filled"
+              size="lg"
+              c="white"
+              style={{ pointerEvents: "auto", background: "rgba(0,0,0,0.5)" }}
+              onClick={togglePlayerFullscreen}
+            >
+              <Maximize size={22} />
             </ActionIcon>
           </Box>
 
-          {/* Video area — centered 16:9 */}
+          {/* ── Video area ── */}
           <Box
             style={{
-              flex: 1,
+              flex: isDesktop ? 1 : undefined,
+              height: isDesktop ? "100%" : "60%",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -1130,34 +1168,33 @@ export function ReelsFeedTab() {
               position: "relative",
             }}
           >
-            <Box
+            <iframe
+              src={`https://www.youtube.com/embed/${playerOpen.videoKey}?autoplay=1&mute=0&controls=1&modestbranding=1&rel=0&iv_load_policy=3&fs=1&playsinline=1&enablejsapi=1`}
+              title={playerOpen.movieTitle}
+              allow="autoplay; encrypted-media; fullscreen"
               style={{
-                position: "relative",
                 width: "100%",
-                maxWidth: 900,
-                aspectRatio: "16 / 9",
+                height: "100%",
+                border: 0,
               }}
-            >
-              <iframe
-                src={`https://www.youtube.com/embed/${playerOpen.videoKey}?autoplay=1&mute=0&controls=1&modestbranding=1&rel=0&iv_load_policy=3&fs=1&playsinline=1&enablejsapi=1`}
-                title={playerOpen.movieTitle}
-                allow="autoplay; encrypted-media; fullscreen"
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  width: "100%",
-                  height: "100%",
-                  border: 0,
-                }}
-              />
-            </Box>
+            />
           </Box>
 
-          {/* Related movies section */}
+          {/* ── Related movies panel ── */}
           <Box
             style={{
+              width: isDesktop ? 300 : "100%",
+              height: isDesktop ? "100%" : "40%",
               background: "var(--mantine-color-cineSphereDark-1)",
-              borderTop: "1px solid var(--mantine-color-default-border)",
+              borderLeft: isDesktop
+                ? "1px solid var(--mantine-color-default-border)"
+                : "none",
+              borderTop: isDesktop
+                ? "none"
+                : "1px solid var(--mantine-color-default-border)",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
             }}
           >
             <Box px="md" pt="md" pb="sm">
@@ -1165,25 +1202,49 @@ export function ReelsFeedTab() {
                 Related Movies
               </Text>
             </Box>
-            <ScrollArea
-              scrollbarSize={0}
-              style={{ paddingBottom: 16 }}
-              offsetScrollbars={false}
+            <Box
+              style={{
+                flex: 1,
+                overflowY: isDesktop ? "auto" : "hidden",
+                overflowX: isDesktop ? "hidden" : "auto",
+                padding: "0 12px 12px",
+              }}
             >
-              <Group gap="sm" wrap="nowrap" px="md">
-                {similarLoading && (
-                  <Loader color="violet" size="sm" ml="md" />
-                )}
-                {!similarLoading &&
-                  similarMovies.map((m: any) => (
+              {similarLoading && (
+                <Box ta="center" py="xl">
+                  <Loader color="violet" size="sm" />
+                </Box>
+              )}
+              {!similarLoading && similarMovies.length === 0 && (
+                <Text size="xs" c="dimmed" ta="center" py="xl">
+                  No related movies found
+                </Text>
+              )}
+              {!similarLoading && (
+                <Group gap="sm" wrap={isDesktop ? "wrap" : "nowrap"}>
+                  {similarMovies.map((m: any) => (
                     <Anchor
                       key={m.id}
                       component={Link}
                       href={`/movies/${m.id}`}
                       underline="never"
                       onClick={() => setPlayerOpen(null)}
+                      style={{
+                        flexShrink: 0,
+                        width: isDesktop ? "100%" : 120,
+                      }}
                     >
-                      <Box style={{ width: 100 }}>
+                      <Box
+                        style={{
+                          display: "flex",
+                          flexDirection: isDesktop ? "row" : "column",
+                          gap: 10,
+                          alignItems: isDesktop ? "center" : undefined,
+                          padding: "8px 4px",
+                          borderRadius: 8,
+                          transition: "background 0.15s",
+                        }}
+                      >
                         <Image
                           src={
                             m.poster_path
@@ -1191,37 +1252,30 @@ export function ReelsFeedTab() {
                               : null
                           }
                           alt={m.title}
-                          w={100}
-                          h={150}
-                          radius={8}
+                          w={isDesktop ? 48 : 80}
+                          h={isDesktop ? 72 : 120}
+                          radius={6}
                           fit="cover"
                           style={{
+                            flexShrink: 0,
                             background: "rgba(255,255,255,0.06)",
                             display: "block",
                           }}
                         />
-                        <Text
-                          size="xs"
-                          c="white"
-                          lineClamp={1}
-                          mt={4}
-                          fw={500}
-                        >
-                          {m.title}
-                        </Text>
-                        <Text size="xs" c="dimmed">
-                          {m.release_date?.slice(0, 4) || ""}
-                        </Text>
+                        <Box style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
+                          <Text size="sm" c="white" lineClamp={1} fw={500}>
+                            {m.title}
+                          </Text>
+                          <Text size="xs" c="dimmed">
+                            {m.release_date?.slice(0, 4) || ""}
+                          </Text>
+                        </Box>
                       </Box>
                     </Anchor>
                   ))}
-                {!similarLoading && similarMovies.length === 0 && (
-                  <Text size="xs" c="dimmed" px="md">
-                    No related movies found
-                  </Text>
-                )}
-              </Group>
-            </ScrollArea>
+                </Group>
+              )}
+            </Box>
           </Box>
         </Box>
       )}
