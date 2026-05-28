@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionIcon, Box, Center, Paper } from "@mantine/core";
+import { ActionIcon, Box, Paper } from "@mantine/core";
 import { Bell, Home, Plus, Search, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";

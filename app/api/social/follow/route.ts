@@ -6,7 +6,6 @@ import {
   createdResponse,
   badRequest,
   unauthorized,
-  notFound,
   conflict,
 } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/clerk";

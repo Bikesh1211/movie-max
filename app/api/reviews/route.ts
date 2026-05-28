@@ -4,7 +4,6 @@ import { reviews, users, movies } from "@/lib/db/schema";
 import {
   successResponse,
   createdResponse,
-  errorResponse,
   badRequest,
   unauthorized,
 } from "@/lib/api/response";

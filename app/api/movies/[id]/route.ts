@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse, notFound } from "@/lib/api/response";
+import type { TMDBMovie, TMDBCredits } from "@/lib/tmdb/types";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
@@ -9,6 +10,14 @@ async function fetchFromTMDB<T>(endpoint: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`TMDB error: ${res.status}`);
   return res.json();
+}
+
+interface TMDBVideosResponse {
+  results: { key: string; name: string; site: string; type: string }[];
+}
+
+interface TMDBProvidersResponse {
+  results: Record<string, { flatrate?: { provider_name: string; logo_path: string }[] }>;
 }
 
 export async function GET(
@@ -21,10 +30,10 @@ export async function GET(
 
   try {
     const [movie, credits, videos, providers] = await Promise.all([
-      fetchFromTMDB<any>(`movie/${movieId}`),
-      fetchFromTMDB<any>(`movie/${movieId}/credits`),
-      fetchFromTMDB<any>(`movie/${movieId}/videos`),
-      fetchFromTMDB<any>(`movie/${movieId}/watch/providers`),
+      fetchFromTMDB<TMDBMovie>(`movie/${movieId}`),
+      fetchFromTMDB<TMDBCredits>(`movie/${movieId}/credits`),
+      fetchFromTMDB<TMDBVideosResponse>(`movie/${movieId}/videos`),
+      fetchFromTMDB<TMDBProvidersResponse>(`movie/${movieId}/watch/providers`),
     ]);
 
     return successResponse({

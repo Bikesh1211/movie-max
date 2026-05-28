@@ -27,8 +27,18 @@ const NOTIFICATION_COLORS: Record<string, string> = {
   comment: "blue",
 };
 
+interface Notification {
+  id: number;
+  type: string;
+  title: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+  sender: { username: string } | null;
+}
+
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -52,7 +62,7 @@ export default function NotificationsPage() {
         <>
           <Text size="sm" c="dimmed" mb="sm">Recent</Text>
           <Stack gap="sm">
-            {notifications.map((n: any) => {
+            {notifications.map((n) => {
               const Icon = NOTIFICATION_ICONS[n.type] || Bell;
               const color = NOTIFICATION_COLORS[n.type] || "gray";
 

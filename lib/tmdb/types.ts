@@ -26,6 +26,9 @@ export interface TMDBMovie {
   credits: TMDBCredits;
   videos: TMDBVideo[];
   watchProviders: TMDBWatchProviders;
+  adult: boolean;
+  original_language: string;
+  status: string;
 }
 
 export interface TMDBCastMember {

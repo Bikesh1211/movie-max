@@ -1,10 +1,8 @@
 "use client";
 
 import { Avatar, Box, Button, Group, Paper, Stack, Text, Title } from "@mantine/core";
-import { MessageCircle, Share2, Users } from "lucide-react";
+import { Share2, Users } from "lucide-react";
 
-import { EmptyState } from "@/components/ui/EmptyState";
-import { ActionBar } from "@/components/shared/ActionBar";
 
 const MOCK_COMMUNITY = {
   id: 1,
@@ -31,6 +29,12 @@ const MOCK_DISCUSSIONS = [
     preview: "Let's break down the tesseract scene and what it really means...",
   },
 ];
+
+function formatCount(count: number): string {
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
+  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
+  return count.toString();
+}
 
 export default function CommunityPage() {
   return (
@@ -113,10 +117,4 @@ export default function CommunityPage() {
       </Stack>
     </Box>
   );
-}
-
-function formatCount(count: number): string {
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
-  return count.toString();
 }

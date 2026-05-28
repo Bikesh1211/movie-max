@@ -16,6 +16,7 @@ import { Film, Search } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import type { TMDBMovieListItem } from "@/lib/tmdb/types";
 
 const TABS = [
   { label: "Trending", value: "trending" },
@@ -24,7 +25,7 @@ const TABS = [
   { label: "Top Rated", value: "top_rated" },
 ];
 
-function MovieGrid({ movies }: { movies: any[] }) {
+function MovieGrid({ movies }: { movies: TMDBMovieListItem[] }) {
   if (!movies?.length) {
     return (
       <Box ta="center" py="xl">
@@ -36,7 +37,7 @@ function MovieGrid({ movies }: { movies: any[] }) {
 
   return (
     <SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5 }} spacing="md">
-      {movies.map((movie: any) => (
+      {movies.map((movie) => (
         <Card
           key={movie.id}
           component={Link}
@@ -74,7 +75,7 @@ function MovieGrid({ movies }: { movies: any[] }) {
 export default function MoviesPage() {
   const [tab, setTab] = useState("trending");
   const [searchQuery, setSearchQuery] = useState("");
-  const [results, setResults] = useState<any[] | null>(null);
+  const [results, setResults] = useState<TMDBMovieListItem[] | null>(null);
   const [loading, setLoading] = useState(false);
 
   return (
@@ -140,7 +141,7 @@ export default function MoviesPage() {
 }
 
 function MovieGridTab({ tab }: { tab: string }) {
-  const [movies, setMovies] = useState<any[] | null>(null);
+  const [movies, setMovies] = useState<TMDBMovieListItem[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   useState(() => {

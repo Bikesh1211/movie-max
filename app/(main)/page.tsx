@@ -5,8 +5,6 @@ import { useEffect, useState } from "react";
 import { FeedContainer } from "@/components/feed/FeedContainer";
 import type { FeedTab } from "@/components/feed/FeedTabs";
 import { ReviewCardCompact } from "@/components/feed/ReviewCardCompact";
-import { ReelPreviewCard } from "@/components/feed/ReelPreviewCard";
-import { DiscussionCard } from "@/components/feed/DiscussionCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Compass, Users } from "lucide-react";
 
@@ -19,9 +17,19 @@ function formatTimeAgo(dateStr: string): string {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
+interface ReviewItem {
+  id: number;
+  user: { username: string; displayName: string } | null;
+  movie: { title: string } | null;
+  rating: number;
+  content: string;
+  likes: number;
+  createdAt: string;
+}
+
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<FeedTab>("for-you");
-  const [reviews, setReviews] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

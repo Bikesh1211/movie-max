@@ -9,15 +9,15 @@ import {
   Image,
   Paper,
   SegmentedControl,
-  Stack,
   Text,
   TextInput,
   Title,
 } from "@mantine/core";
-import { Clock, Film, Search as SearchIcon, TrendingUp } from "lucide-react";
+import { Clock, Search as SearchIcon, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import type { TMDBMovieListItem } from "@/lib/tmdb/types";
 
 const SEARCH_TABS = [
   { label: "Movies", value: "movies" },
@@ -29,8 +29,8 @@ const SEARCH_TABS = [
 export default function SearchPage() {
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState("movies");
-  const [results, setResults] = useState<any[] | null>(null);
-  const [trending, setTrending] = useState<any[]>([]);
+  const [results, setResults] = useState<TMDBMovieListItem[] | null>(null);
+  const [trending, setTrending] = useState<TMDBMovieListItem[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -41,7 +41,13 @@ export default function SearchPage() {
   }, []);
 
   useEffect(() => {
-    if (!query || tab !== "movies") return;
+    if (!query || tab !== "movies") {
+      if (!query) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setResults(null);
+      }
+      return;
+    }
     setLoading(true);
     fetch(`/api/movies?query=${encodeURIComponent(query)}`)
       .then((r) => r.json())
@@ -90,7 +96,7 @@ export default function SearchPage() {
             <Title order={5}>Trending</Title>
           </Group>
           <Grid>
-            {(trending || []).slice(0, 6).map((item: any) => (
+            {(trending || []).slice(0, 6).map((item) => (
               <Grid.Col key={item.id} span={{ base: 12, sm: 6 }}>
                 <Paper
                   p="sm"
@@ -149,7 +155,7 @@ export default function SearchPage() {
             </Box>
           ) : tab === "movies" && results ? (
             <Grid>
-              {(results || []).map((movie: any) => (
+              {(results || []).map((movie) => (
                 <Grid.Col key={movie.id} span={{ base: 6, sm: 4 }}>
                   <Card padding={0} radius="lg" style={{ overflow: "hidden" }} component={Link} href={`/movies/${movie.id}`}>
                     <Card.Section>

@@ -15,16 +15,11 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
-  Camera,
   Clapperboard,
   Film,
   Image,
   MessageCircle,
-  Sparkles,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
-
-import { EmptyState } from "@/components/ui/EmptyState";
 
 const CREATE_OPTIONS = [
   { label: "Write a Review", icon: Film, description: "Share your thoughts on a movie", color: "cineSphereViolet" },
@@ -120,6 +115,7 @@ export default function CreatePage() {
             onChange={(e) => setReviewText(e.currentTarget.value)}
           />
           <Group justify="space-between">
+            {/* eslint-disable-next-line jsx-a11y/alt-text */}
             <Button variant="subtle" leftSection={<Image size={16} />}>
               Add Images
             </Button>

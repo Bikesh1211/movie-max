@@ -2,14 +2,23 @@
 
 import { useEffect, useState } from "react";
 import { Box, Grid, Image, Paper, Tabs, Text, Title } from "@mantine/core";
-import { Bookmark, Calendar, Edit3, FolderHeart } from "lucide-react";
+import { Bookmark, Calendar, FolderHeart } from "lucide-react";
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { tmdbImage } from "@/lib/tmdb/client";
 
+interface WatchlistItem {
+  id: number;
+  movie: { title: string; posterPath: string | null; releaseDate: string } | null;
+}
+
+interface DiaryEntry {
+  id: number;
+}
+
 export default function LibraryPage() {
-  const [watchlist, setWatchlist] = useState<any[]>([]);
-  const [diary, setDiary] = useState<any[]>([]);
+  const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
+  const [diary, setDiary] = useState<DiaryEntry[]>([]);
   const [loading, setLoading] = useState({ watchlist: true, diary: true });
 
   useEffect(() => {
@@ -46,12 +55,12 @@ export default function LibraryPage() {
             <>
               <Box mb="md"><Text size="sm" c="dimmed">{watchlist.length} movies</Text></Box>
               <Grid>
-                {watchlist.map((item: any) => (
+                {watchlist.map((item) => (
                   <Grid.Col key={item.id} span={{ base: 6, sm: 4, md: 3 }}>
                     <Paper radius="md" style={{ overflow: "hidden" }}>
                       <Image
-                        src={tmdbImage.poster(item.movie?.posterPath, "w342") ?? ""}
-                        alt={item.movie?.title}
+                        src={tmdbImage.poster(item.movie?.posterPath ?? null, "w342") ?? ""}
+                        alt={item.movie?.title ?? ""}
                         height={240}
                         fit="cover"
                       />

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { likes, notifications, reviews } from "@/lib/db/schema";
+import { likes, reviews } from "@/lib/db/schema";
 import {
   successResponse,
   createdResponse,

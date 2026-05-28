@@ -14,15 +14,25 @@ export async function GET() {
   if (!userId) return unauthorized();
 
   const user = await db
-    .select()
+    .select({
+      id: users.id,
+      username: users.username,
+      displayName: users.displayName,
+      bio: users.bio,
+      avatarUrl: users.avatarUrl,
+      bannerUrl: users.bannerUrl,
+      isCreator: users.isCreator,
+      email: users.email,
+      createdAt: users.createdAt,
+      updatedAt: users.updatedAt,
+    })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
 
   if (!user.length) return unauthorized();
 
-  const { clerkId, ...profile } = user[0];
-  return successResponse(profile);
+  return successResponse(user[0]);
 }
 
 export async function PATCH(request: NextRequest) {
@@ -54,8 +64,18 @@ export async function PATCH(request: NextRequest) {
     .update(users)
     .set(updates)
     .where(eq(users.id, userId))
-    .returning();
+    .returning({
+      id: users.id,
+      username: users.username,
+      displayName: users.displayName,
+      bio: users.bio,
+      avatarUrl: users.avatarUrl,
+      bannerUrl: users.bannerUrl,
+      isCreator: users.isCreator,
+      email: users.email,
+      createdAt: users.createdAt,
+      updatedAt: users.updatedAt,
+    });
 
-  const { clerkId, ...profile } = updated[0];
-  return successResponse(profile);
+  return successResponse(updated[0]);
 }

@@ -6,7 +6,6 @@ import {
   Avatar,
   Box,
   Button,
-  Grid,
   Group,
   Image,
   Paper,
@@ -26,14 +25,30 @@ import {
 import { VerifiedBadge } from "@/components/shared/VerifiedBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 
-function formatCount(count: number): string {
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
-  return count.toString();
+interface UserProfile {
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  bannerUrl: string | null;
+  bio: string | null;
+  isCreator: boolean;
+}
+
+function SkeletonBar({ width }: { width: number }) {
+  return (
+    <Box
+      style={{
+        height: 20,
+        width: `${width}%`,
+        borderRadius: 4,
+        background: "var(--mantine-color-cineSphereDark-2)",
+      }}
+    />
+  );
 }
 
 export default function ProfilePage() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -50,8 +65,8 @@ export default function ProfilePage() {
         <Box px="md" style={{ marginTop: -60 }}>
           <Paper p="lg" radius="lg" style={{ background: "var(--mantine-color-cineSphereDark-1)" }}>
             <Stack gap="md">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Box key={i} style={{ height: 20, width: `${60 + Math.random() * 40}%`, borderRadius: 4, background: "var(--mantine-color-cineSphereDark-2)" }} />
+              {[60, 80, 40].map((w, i) => (
+                <SkeletonBar key={i} width={w} />
               ))}
             </Stack>
           </Paper>

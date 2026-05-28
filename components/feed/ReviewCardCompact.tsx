@@ -51,6 +51,7 @@ export function ReviewCardCompact({
 
         <div style={{ display: "flex", gap: 12 }}>
           {moviePosterUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={moviePosterUrl}
               alt={movieTitle}

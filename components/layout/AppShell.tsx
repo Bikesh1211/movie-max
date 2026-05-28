@@ -2,9 +2,6 @@
 
 import {
   AppShell,
-  Burger,
-  Group,
-  useMantineColorScheme,
   useMantineTheme,
 } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";

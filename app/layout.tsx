@@ -7,7 +7,6 @@ import type { Metadata } from "next";
 import { Geist_Mono, Instrument_Serif, Inter } from "next/font/google";
 
 import { theme } from "@/lib/theme";
-import { AppShellLayout } from "@/components/layout/AppShell";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 
 const inter = Inter({
@@ -41,22 +40,23 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ClerkProvider>
-      <html
-        lang="en"
-        className={`${inter.variable} ${instrumentSerif.variable} ${geistMono.variable}`}
-      >
-        <head>
-          <ColorSchemeScript defaultColorScheme="dark" />
-        </head>
-        <body>
+    <html
+      lang="en"
+      className={`${inter.variable} ${instrumentSerif.variable} ${geistMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <ColorSchemeScript defaultColorScheme="dark" />
+      </head>
+      <body>
+        <ClerkProvider>
           <MantineProvider theme={theme} defaultColorScheme="dark">
             <QueryProvider>
-              <AppShellLayout>{children}</AppShellLayout>
+              {children}
             </QueryProvider>
           </MantineProvider>
-        </body>
-      </html>
-    </ClerkProvider>
+        </ClerkProvider>
+      </body>
+    </html>
   );
 }

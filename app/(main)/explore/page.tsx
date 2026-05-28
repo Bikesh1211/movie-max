@@ -6,6 +6,7 @@ import { Compass, TrendingUp, Flame, Film } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import type { TMDBMovieListItem } from "@/lib/tmdb/types";
 
 const CATEGORIES = [
   { label: "Trending", icon: Flame, key: "trending" },
@@ -16,11 +17,10 @@ const CATEGORIES = [
 
 export default function ExplorePage() {
   const [activeCategory, setActiveCategory] = useState("trending");
-  const [movies, setMovies] = useState<any[]>([]);
+  const [movies, setMovies] = useState<TMDBMovieListItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
     fetch(`/api/movies?category=${activeCategory}`)
       .then((r) => r.json())
       .then((json) => { setMovies(json.data || []); setLoading(false); })
@@ -70,7 +70,7 @@ export default function ExplorePage() {
         </Grid>
       ) : (
         <Grid>
-          {(movies || []).slice(0, 12).map((movie: any) => (
+          {(movies || []).slice(0, 12).map((movie) => (
             <Grid.Col key={movie.id} span={{ base: 6, sm: 4, md: 3 }}>
               <Card padding={0} radius="lg" style={{ overflow: "hidden" }} component={Link} href={`/movies/${movie.id}`}>
                 <Card.Section>
