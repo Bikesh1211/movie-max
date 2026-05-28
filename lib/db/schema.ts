@@ -190,6 +190,21 @@ export const comments = pgTable("comments", {
   ...timestamps,
 });
 
+// ─── Activity Events (social feed) ───
+export const activityEvents = pgTable("activity_events", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  targetType: text("target_type"),
+  targetId: text("target_id"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // ─── Notifications ───
 export const notifications = pgTable("notifications", {
   id: text("id")

@@ -9,6 +9,7 @@ import {
 } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/clerk";
 import { eq, desc, sql } from "drizzle-orm";
+import { logActivity } from "@/lib/activity";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -88,6 +89,21 @@ export async function POST(request: NextRequest) {
       rating,
     })
     .returning();
+
+  const movie = await db
+    .select({ title: movies.title, posterPath: movies.posterPath })
+    .from(movies)
+    .where(eq(movies.id, Number(movieId)))
+    .limit(1)
+    .then((r) => r[0]);
+
+  logActivity(userId, "review", {
+    movieId: Number(movieId),
+    movieTitle: movie?.title || null,
+    moviePoster: movie?.posterPath || null,
+    rating,
+    reviewPreview: content.slice(0, 200),
+  });
 
   return createdResponse(review[0]);
 }

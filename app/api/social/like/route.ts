@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { likes, reviews, posts } from "@/lib/db/schema";
+import { likes, reviews, posts, users } from "@/lib/db/schema";
 import {
   successResponse,
   createdResponse,
@@ -10,6 +10,7 @@ import {
 } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/clerk";
 import { eq, and, sql } from "drizzle-orm";
+import { logActivity } from "@/lib/activity";
 
 export async function POST(request: NextRequest) {
   const userId = await requireAuth();
@@ -44,11 +45,36 @@ export async function POST(request: NextRequest) {
       .update(reviews)
       .set({ likes: sql`${reviews.likes} + 1` })
       .where(eq(reviews.id, targetId));
+
+    const review = await db
+      .select({ content: reviews.content, movieId: reviews.movieId })
+      .from(reviews)
+      .where(eq(reviews.id, targetId))
+      .limit(1)
+      .then((r) => r[0]);
+
+    logActivity(userId, "like_review", {
+      reviewId: targetId,
+      reviewPreview: review?.content?.slice(0, 200) || null,
+      movieId: review?.movieId || null,
+    });
   } else if (targetType === "post") {
     await db
       .update(posts)
       .set({ likes: sql`${posts.likes} + 1` })
       .where(eq(posts.id, targetId));
+
+    const post = await db
+      .select({ title: posts.title })
+      .from(posts)
+      .where(eq(posts.id, targetId))
+      .limit(1)
+      .then((r) => r[0]);
+
+    logActivity(userId, "like_post", {
+      postId: targetId,
+      postTitle: post?.title || null,
+    });
   }
 
   return createdResponse({ liked: true });
