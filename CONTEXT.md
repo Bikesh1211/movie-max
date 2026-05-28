@@ -113,7 +113,8 @@
 - **Review**: User-generated critique of a movie, supports ratings (1-5 star), text content. Auto-attaches the reviewed movie's YouTube trailer from TMDB.
 - **Feed Item**: A unified content unit in the home feed. Can be a Review, Reel, Trailer Post, Discussion, or Activity Event.
 - **Activity Event**: A logged user action (review, rating, watchlist_add, post, follow, like, comment) that appears in the For You feed of followers. Stored in `activity_events` table with type, metadata JSON, and timestamp.
-- **For You feed**: Default homepage tab. Top section contains personalized recommendation rows (Trending Reviews, Continue Watching, Because You Watched, Trending Among Friends) in horizontal scrollable cards, followed by a chronological social activity feed from followed users. Supports infinite scroll.
+- **Popular Right Now**: Top section of the For You feed. Ranked list (1-5) of movies with the most user activity (reviews, diary entries, watchlist adds, ratings) in the past 24 hours. Each row shows rank badge, movie poster, title, and activity count.
+- **For You feed**: Default homepage tab. Sections stacked vertically: Popular Right Now (rank list) → Trending Reviews (backdrop cards) → Continue Watching → Because You Watched → Trending Among Friends → Recent Activity (infinite scroll feed).
 - **Trailer Post**: A standalone post type where a user selects a movie and picks a YouTube trailer (teaser, official, clip) to share with the community. Does not require a written review.
 - **Discussion**: A text-forward community question or poll about movies. No rating. Encourages threaded commentary.
 - **Feed**: Algorithmically or socially curated stream of content — supports Following, Explore, and Trending variants.

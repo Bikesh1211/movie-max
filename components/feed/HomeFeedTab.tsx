@@ -23,19 +23,26 @@ import {
   Star,
   MessageSquare,
   UserPlus,
-  TrendingUp,
   TrendingUp as TrendingIcon,
   Clock,
-  Play,
   Film,
   Users,
+  Flame,
 } from "lucide-react";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 
 const IMG_BASE = "https://image.tmdb.org/t/p";
 
-// ─── Types ───
+interface PopularMovieItem {
+  id: number;
+  title: string;
+  posterPath: string | null;
+  backdropPath: string | null;
+  releaseDate: string;
+  voteAverage: number;
+  eventCount: number;
+}
 
 interface ActivityItem {
   id: string;
@@ -63,6 +70,7 @@ interface TrendingReviewItem {
   movieId: number;
   movieTitle: string;
   moviePoster: string | null;
+  movieBackdrop: string | null;
 }
 
 interface MovieItem {
@@ -84,12 +92,11 @@ interface DiaryMovieItem {
 
 interface SectionsData {
   trendingReviews: TrendingReviewItem[];
+  popularRightNow: PopularMovieItem[];
   continueWatching: DiaryMovieItem[];
   becauseYouWatched: MovieItem[];
   trendingAmongFriends: MovieItem[];
 }
-
-// ─── Constants ───
 
 const ACTIVITY_LABELS: Record<string, string> = {
   review: "reviewed",
@@ -103,13 +110,12 @@ const ACTIVITY_LABELS: Record<string, string> = {
 };
 
 const SECTION_ICONS: Record<string, React.ReactNode> = {
+  popularRightNow: <Flame size={18} />,
   trendingReviews: <TrendingIcon size={18} />,
   continueWatching: <Clock size={18} />,
   becauseYouWatched: <Film size={18} />,
   trendingAmongFriends: <Users size={18} />,
 };
-
-// ─── Sub-components ───
 
 function SectionHeader({
   icon,
@@ -268,95 +274,179 @@ function DiaryMovieCard({ item }: { item: DiaryMovieItem }) {
 }
 
 function TrendingReviewCard({ item }: { item: TrendingReviewItem }) {
+  const backdrop = item.movieBackdrop
+    ? `${IMG_BASE}/w500${item.movieBackdrop}`
+    : null;
+  const poster = item.moviePoster
+    ? `${IMG_BASE}/w92${item.moviePoster}`
+    : null;
+
   return (
-    <Paper
-      radius="lg"
-      p="sm"
-      style={{
-        minWidth: 280,
-        maxWidth: 320,
-        background: "var(--mantine-color-cineSphereDark-1)",
-        border: "1px solid var(--mantine-color-default-border)",
-        flexShrink: 0,
-      }}
+    <Anchor
+      component={Link}
+      href={`/movies/${item.movieId}`}
+      underline="never"
+      style={{ flexShrink: 0 }}
     >
-      <Group gap="sm" align="flex-start" wrap="nowrap">
-        <Anchor
-          component={Link}
-          href={`/movies/${item.movieId}`}
-          underline="never"
-          style={{ flexShrink: 0 }}
-        >
+      <Paper
+        radius="lg"
+        style={{
+          width: 280,
+          height: 180,
+          overflow: "hidden",
+          position: "relative",
+          background: "var(--mantine-color-cineSphereDark-3)",
+          border: "1px solid var(--mantine-color-default-border)",
+        }}
+      >
+        {backdrop && (
           <Image
-            src={
-              item.moviePoster
-                ? `${IMG_BASE}/w92${item.moviePoster}`
-                : "/placeholder-poster.svg"
-            }
-            alt={item.movieTitle}
-            w={40}
-            h={60}
-            radius="sm"
+            src={backdrop}
+            alt=""
+            w={280}
+            h={180}
             fit="cover"
-            fallbackSrc="/placeholder-poster.svg"
+            style={{ position: "absolute", inset: 0 }}
           />
-        </Anchor>
-        <Box style={{ flex: 1, minWidth: 0 }}>
-          <Anchor
-            component={Link}
-            href={`/movies/${item.movieId}`}
-            underline="never"
-            size="xs"
-            fw={600}
-            c="white"
-            lineClamp={1}
-          >
-            {item.movieTitle}
-          </Anchor>
-          <Group gap={2} mt={2}>
+        )}
+        <Box
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.3) 60%, rgba(0,0,0,0.1) 100%)",
+          }}
+        />
+        <Box
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            padding: 12,
+          }}
+        >
+          <Group gap={2} mb={4}>
             {Array.from({ length: 5 }, (_, i) => (
               <Star
                 key={i}
-                size={10}
-                fill={
-                  i < item.rating
-                    ? "var(--mantine-color-yellow-6)"
-                    : "none"
-                }
-                color={
-                  i < item.rating
-                    ? "var(--mantine-color-yellow-6)"
-                    : "var(--mantine-color-gray-6)"
-                }
+                size={12}
+                fill={i < item.rating ? "var(--mantine-color-yellow-6)" : "none"}
+                color={i < item.rating ? "var(--mantine-color-yellow-6)" : "var(--mantine-color-gray-6)"}
               />
             ))}
           </Group>
-          <Text size="xs" c="gray.5" lineClamp={2} mt={2}>
-            {item.content}
+          <Text
+            size="xs"
+            c="gray.3"
+            lineClamp={2}
+            mb={6}
+            style={{ lineHeight: 1.4 }}
+          >
+            &ldquo;{item.content.slice(0, 120)}{item.content.length > 120 ? "&hellip;" : ""}&rdquo;
           </Text>
-          <Group gap={4} mt={4} align="center">
+          <Group gap={6} align="center">
             <Avatar
               src={item.userAvatarUrl}
               alt={item.userDisplayName}
-              size={16}
+              size={18}
               radius="xl"
               color="violet"
             >
               {item.userDisplayName.charAt(0)}
             </Avatar>
-            <Text size="xs" c="dimmed">
+            <Text size="xs" c="gray.4" fw={500}>
               {item.userDisplayName}
             </Text>
             <Group gap={2} ml="auto" align="center">
-              <Heart size={10} />
-              <Text size="xs" c="dimmed">
+              <Heart size={10} fill="var(--mantine-color-red-6)" color="var(--mantine-color-red-6)" />
+              <Text size="xs" c="gray.4">
                 {item.likes}
               </Text>
             </Group>
           </Group>
         </Box>
-      </Group>
-    </Paper>
+      </Paper>
+    </Anchor>
+  );
+}
+
+function PopularRightNowCard({
+  item,
+  rank,
+}: {
+  item: PopularMovieItem;
+  rank: number;
+}) {
+  const rankColors = ["#ffd700", "#c0c0c0", "#cd7f32", "transparent", "transparent"];
+  const rankColor = rankColors[rank - 1];
+
+  return (
+    <Anchor
+      component={Link}
+      href={`/movies/${item.id}`}
+      underline="never"
+      style={{ display: "block" }}
+    >
+      <Paper
+        p="sm"
+        radius="lg"
+        style={{
+          background: "var(--mantine-color-cineSphereDark-1)",
+          border: "1px solid var(--mantine-color-default-border)",
+        }}
+      >
+        <Group gap="sm" align="center" wrap="nowrap">
+          <Box
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: "50%",
+              background: rank <= 3
+                ? `linear-gradient(135deg, ${rankColor}, rgba(255,255,255,0.1))`
+                : "rgba(255,255,255,0.06)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+              fontWeight: 700,
+              fontSize: rank <= 3 ? 15 : 13,
+              color: rank <= 3 ? "#000" : "var(--mantine-color-gray-5)",
+            }}
+          >
+            {rank}
+          </Box>
+          <Image
+            src={
+              item.posterPath
+                ? `${IMG_BASE}/w92${item.posterPath}`
+                : "/placeholder-poster.svg"
+            }
+            alt={item.title}
+            w={36}
+            h={54}
+            radius="sm"
+            fit="cover"
+            style={{ flexShrink: 0 }}
+            fallbackSrc="/placeholder-poster.svg"
+          />
+          <Box style={{ flex: 1, minWidth: 0 }}>
+            <Text size="sm" fw={600} c="white" lineClamp={1}>
+              {item.title}
+            </Text>
+            <Group gap={4} mt={2} align="center">
+              <Flame
+                size={12}
+                fill="var(--mantine-color-orange-6)"
+                color="var(--mantine-color-orange-6)"
+              />
+              <Text size="xs" c="orange.5" fw={600}>
+                {item.eventCount} {item.eventCount === 1 ? "activity" : "activities"}
+              </Text>
+            </Group>
+          </Box>
+        </Group>
+      </Paper>
+    </Anchor>
   );
 }
 
@@ -379,8 +469,6 @@ function HorizontalScroll({ children }: { children: React.ReactNode }) {
     </Box>
   );
 }
-
-// ─── Activity Card ───
 
 function ActivityCard({ item }: { item: ActivityItem }) {
   const meta = item.metadata;
@@ -540,8 +628,6 @@ function ActivityCard({ item }: { item: ActivityItem }) {
   );
 }
 
-// ─── Section loader ───
-
 function SectionSkeleton() {
   return (
     <Box px="md" py="sm">
@@ -566,7 +652,26 @@ function SectionSkeleton() {
   );
 }
 
-// ─── Main Component ───
+function RankListSkeleton() {
+  return (
+    <Box px="md" py="sm">
+      <Box
+        style={{ height: 20, width: "40%", borderRadius: 4, background: "rgba(255,255,255,0.06)", mb: 10 }}
+      />
+      {Array.from({ length: 5 }, (_, i) => (
+        <Box
+          key={i}
+          mb={8}
+          style={{
+            height: 64,
+            borderRadius: 12,
+            background: "rgba(255,255,255,0.04)",
+          }}
+        />
+      ))}
+    </Box>
+  );
+}
 
 export function HomeFeedTab() {
   const [sections, setSections] = useState<SectionsData | null>(null);
@@ -575,7 +680,6 @@ export function HomeFeedTab() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [offset, setOffset] = useState(0);
-  const [sectionsError, setSectionsError] = useState(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -584,10 +688,7 @@ export function HomeFeedTab() {
       fetch("/api/feed/home?limit=20").then((r) => r.json()),
       fetch("/api/feed/sections")
         .then((r) => r.json())
-        .catch(() => {
-          setSectionsError(true);
-          return { data: null };
-        }),
+        .catch(() => ({ data: null })),
     ])
       .then(([feedJson, sectionsJson]) => {
         setItems(feedJson.data || []);
@@ -637,6 +738,7 @@ export function HomeFeedTab() {
   if (loading) {
     return (
       <Box p="md">
+        <RankListSkeleton />
         <SectionSkeleton />
         <SectionSkeleton />
         <Stack gap="md" mt="md">
@@ -687,7 +789,14 @@ export function HomeFeedTab() {
     );
   }
 
-  if (items.length === 0 && !sections?.trendingReviews?.length && !sections?.continueWatching?.length && !sections?.becauseYouWatched?.length && !sections?.trendingAmongFriends?.length) {
+  const hasSections =
+    sections?.popularRightNow?.length ||
+    sections?.trendingReviews?.length ||
+    sections?.continueWatching?.length ||
+    sections?.becauseYouWatched?.length ||
+    sections?.trendingAmongFriends?.length;
+
+  if (!hasSections && items.length === 0) {
     return (
       <Box
         p="xl"
@@ -700,7 +809,7 @@ export function HomeFeedTab() {
           textAlign: "center",
         }}
       >
-        <TrendingUp size={48} color="var(--mantine-color-gray-6)" />
+        <TrendingIcon size={48} color="var(--mantine-color-gray-6)" />
         <Text size="lg" fw={600} mt="md" c="gray.3">
           Your feed is empty
         </Text>
@@ -722,18 +831,24 @@ export function HomeFeedTab() {
     );
   }
 
-  const hasSections =
-    sections?.trendingReviews?.length ||
-    sections?.continueWatching?.length ||
-    sections?.becauseYouWatched?.length ||
-    sections?.trendingAmongFriends?.length;
-
   return (
     <Box p="md">
-      {/* ─── Recommendation Sections ─── */}
       {hasSections && (
         <Stack gap={0} mb="md">
-          {/* Trending Reviews */}
+          {sections?.popularRightNow?.length > 0 && (
+            <Box>
+              <SectionHeader
+                icon={SECTION_ICONS.popularRightNow}
+                title="Popular Right Now"
+              />
+              <Stack gap={6} px="md" pb="md">
+                {sections.popularRightNow.map((m, i) => (
+                  <PopularRightNowCard key={`prn-${m.id}`} item={m} rank={i + 1} />
+                ))}
+              </Stack>
+            </Box>
+          )}
+
           {sections?.trendingReviews?.length > 0 && (
             <Box>
               <SectionHeader
@@ -748,7 +863,6 @@ export function HomeFeedTab() {
             </Box>
           )}
 
-          {/* Continue Watching */}
           {sections?.continueWatching?.length > 0 && (
             <Box>
               <SectionHeader
@@ -764,7 +878,6 @@ export function HomeFeedTab() {
             </Box>
           )}
 
-          {/* Because You Watched */}
           {sections?.becauseYouWatched?.length > 0 && (
             <Box>
               <SectionHeader
@@ -779,7 +892,6 @@ export function HomeFeedTab() {
             </Box>
           )}
 
-          {/* Trending Among Friends */}
           {sections?.trendingAmongFriends?.length > 0 && (
             <Box>
               <SectionHeader
@@ -796,7 +908,6 @@ export function HomeFeedTab() {
         </Stack>
       )}
 
-      {/* ─── Activity Feed Divider ─── */}
       {items.length > 0 && (
         <Group gap={8} px="md" py="sm">
           <Box style={{ flex: 1, height: 1, background: "var(--mantine-color-default-border)" }} />
@@ -807,14 +918,12 @@ export function HomeFeedTab() {
         </Group>
       )}
 
-      {/* ─── Activity Feed ─── */}
       <Stack gap="md">
         {items.map((item) => (
           <ActivityCard key={item.id} item={item} />
         ))}
       </Stack>
 
-      {/* Sentinel for infinite scroll */}
       <Box ref={sentinelRef} py="lg" ta="center">
         {loadingMore && <Loader color="violet" size="sm" />}
         {!hasMore && items.length > 0 && (

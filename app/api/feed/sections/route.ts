@@ -18,6 +18,7 @@ const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
 export async function GET(_request: NextRequest) {
   const userId = await requireAuth();
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
   const trendingReviews = await db
     .select({
@@ -33,13 +34,59 @@ export async function GET(_request: NextRequest) {
       movieId: movies.id,
       movieTitle: movies.title,
       moviePoster: movies.posterPath,
+      movieBackdrop: movies.backdropPath,
     })
     .from(reviews)
     .innerJoin(users, eq(reviews.userId, users.id))
     .innerJoin(movies, eq(reviews.movieId, movies.id))
     .where(gte(reviews.createdAt, thirtyDaysAgo))
-    .orderBy(desc(reviews.likes))
+    .orderBy(
+      desc(
+        sql`${reviews.likes}::float / (EXTRACT(EPOCH FROM (NOW() - ${reviews.createdAt})) / 86400.0 + 1)`,
+      ),
+    )
     .limit(6);
+
+  let popularRightNow: unknown[] = [];
+  if (API_KEY) {
+    const raw = await db
+      .select({
+        movieId: sql<number>`(activity_events.metadata->>'movieId')::int`,
+        eventCount: count(),
+      })
+      .from(activityEvents)
+      .where(
+        and(
+          gte(activityEvents.createdAt, twentyFourHoursAgo),
+          sql`activity_events.metadata->>'movieId' IS NOT NULL`,
+        ),
+      )
+      .groupBy(sql`activity_events.metadata->>'movieId'`)
+      .orderBy(desc(count()))
+      .limit(5);
+
+    const ids = raw.map((r) => r.movieId).filter(Boolean);
+    if (ids.length > 0) {
+      const movieRows = await db
+        .select({
+          id: movies.id,
+          title: movies.title,
+          posterPath: movies.posterPath,
+          backdropPath: movies.backdropPath,
+          releaseDate: movies.releaseDate,
+          voteAverage: movies.voteAverage,
+        })
+        .from(movies)
+        .where(inArray(movies.id, ids));
+
+      const movieMap = new Map(movieRows.map((m) => [m.id, m]));
+      popularRightNow = ids.map((id) => {
+        const movie = movieMap.get(id);
+        const count = raw.find((r) => r.movieId === id)?.eventCount ?? 0;
+        return movie ? { ...movie, eventCount: Number(count) } : null;
+      }).filter(Boolean);
+    }
+  }
 
   let continueWatching: unknown[] = [];
   if (userId) {
@@ -160,6 +207,7 @@ export async function GET(_request: NextRequest) {
 
   return successResponse({
     trendingReviews,
+    popularRightNow,
     continueWatching,
     becauseYouWatched,
     trendingAmongFriends,
