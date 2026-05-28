@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth, useClerk } from "@clerk/nextjs";
 import {
   ActionIcon,
   Box,
@@ -15,6 +16,7 @@ import {
   Bookmark,
   Compass,
   Home,
+  LogIn,
   LogOut,
   Moon,
   Plus,
@@ -25,6 +27,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAuthModal } from "@/components/auth/useAuthModal";
 
 interface SidebarProps {
   desktopOpened: boolean;
@@ -48,6 +51,9 @@ export function AppSidebar({
   onToggleDesktop,
 }: SidebarProps) {
   const pathname = usePathname();
+  const { isSignedIn } = useAuth();
+  const clerk = useClerk();
+  const { open: openAuthModal } = useAuthModal();
   const { colorScheme, toggleColorScheme } = useMantineColorScheme();
   const isDark = colorScheme === "dark";
 
@@ -128,13 +134,24 @@ export function AppSidebar({
           style={{ borderRadius: "var(--mantine-radius-md)" }}
           p="sm"
         />
-        <NavLink
-          label={desktopOpened ? "Sign Out" : undefined}
-          leftSection={<LogOut size={20} />}
-          style={{ borderRadius: "var(--mantine-radius-md)" }}
-          p="sm"
-          c="dimmed"
-        />
+        {isSignedIn ? (
+          <NavLink
+            label={desktopOpened ? "Sign Out" : undefined}
+            leftSection={<LogOut size={20} />}
+            onClick={() => clerk.signOut()}
+            style={{ borderRadius: "var(--mantine-radius-md)" }}
+            p="sm"
+            c="dimmed"
+          />
+        ) : (
+          <NavLink
+            label={desktopOpened ? "Sign In" : undefined}
+            leftSection={<LogIn size={20} />}
+            onClick={openAuthModal}
+            style={{ borderRadius: "var(--mantine-radius-md)" }}
+            p="sm"
+          />
+        )}
       </Box>
     </Stack>
   );
