@@ -8,6 +8,8 @@ const isPublicRoute = createRouteMatcher([
   "/api/auth/webhooks/clerk(.*)",
   "/api/tmdb/image(.*)",
   "/api/movies(.*)",
+  "/api/reels(.*)",
+  "/api/person(.*)",
 ]);
 
 export default clerkMiddleware(async (auth, req) => {

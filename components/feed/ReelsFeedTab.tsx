@@ -1,10 +1,36 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { ActionIcon, Box, Text, Image, Loader, Tooltip } from "@mantine/core";
-import { Heart, MessageCircle, Share2, Info } from "lucide-react";
+import {
+  ActionIcon,
+  Box,
+  Text,
+  Image,
+  Loader,
+  Tooltip,
+  Paper,
+  Group,
+  Stack,
+  ScrollArea,
+  SimpleGrid,
+  Anchor,
+  Badge,
+} from "@mantine/core";
+import {
+  Heart,
+  MessageCircle,
+  Share2,
+  Info,
+  Volume2,
+  VolumeX,
+  ChevronRight,
+  X,
+  Clapperboard,
+  Maximize,
+} from "lucide-react";
+import Link from "next/link";
 
-import { VideoPlayer } from "@/components/shared/VideoPlayer";
+/* ───────── Types ───────── */
 
 interface ReelItem {
   id: string;
@@ -18,93 +44,122 @@ interface ReelItem {
   likes: number;
 }
 
+interface CastMember {
+  id: number;
+  name: string;
+  character: string;
+  profile_path: string | null;
+}
+
+interface CrewMember {
+  id: number;
+  name: string;
+  job: string;
+}
+
+interface CreditsData {
+  cast: CastMember[];
+  crew: CrewMember[];
+}
+
+/* ───────── Helpers ───────── */
+
+const IMG_BASE = "https://image.tmdb.org/t/p";
+
+function profileImg(path: string | null, size = "w185") {
+  return path ? `${IMG_BASE}/${size}${path}` : null;
+}
+
+function posterImg(path: string | null, size = "w185") {
+  return path ? `${IMG_BASE}/${size}${path}` : null;
+}
+
+/* ───────── Component ───────── */
+
 export function ReelsFeedTab() {
   const [reels, setReels] = useState<ReelItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [showInfo, setShowInfo] = useState(false);
-  const touchStartY = useRef(0);
+  const [muted, setMuted] = useState(true);
+  const [creditsMap, setCreditsMap] = useState<Record<number, CreditsData>>({});
+  const [creditsSheetOpen, setCreditsSheetOpen] = useState(false);
+  const [personSheetOpen, setPersonSheetOpen] = useState(false);
+  const [personData, setPersonData] = useState<any>(null);
+  const [fetchedMovies, setFetchedMovies] = useState<Set<number>>(new Set());
+  const [personLoading, setPersonLoading] = useState(false);
+  const [playerOpen, setPlayerOpen] = useState<{
+    videoKey: string;
+    movieId: number;
+    movieTitle: string;
+  } | null>(null);
+  const [similarMovies, setSimilarMovies] = useState<any[]>([]);
+  const [similarLoading, setSimilarLoading] = useState(false);
 
-  const fetchReels = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/feed?limit=25`);
-      if (!res.ok) throw new Error("Failed");
-      const json = await res.json();
-      const items: ReelItem[] = (json.data || []).filter(
-        (d: { trailerKey: unknown; movieTitle: unknown }) =>
-          d.trailerKey && d.movieTitle,
-      );
-      if (items.length > 0) {
-        setReels(items);
-      } else {
-        throw new Error("No trailers");
-      }
-    } catch {
-      try {
-        const key = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-        const tmdbRes = await fetch(
-          `https://api.themoviedb.org/3/trending/movie/week?api_key=${key}&language=en-US`,
-        );
-        const tmdbJson = await tmdbRes.json();
-        const results = (tmdbJson.results || []).slice(0, 15);
-        const fallback: ReelItem[] = results.map(
-          (m: {
-            id: number;
-            title: string;
-            poster_path: string | null;
-            backdrop_path: string | null;
-            overview: string;
-          }) => ({
-            id: `trending-${m.id}`,
-            trailerKey: "",
-            trailerName: null,
-            movieId: m.id,
-            movieTitle: m.title || "Movie",
-            moviePoster: m.poster_path,
-            movieBackdrop: m.backdrop_path,
-            caption: m.overview || null,
-            likes: 0,
-          }),
-        );
-        setReels(fallback);
-        fallback.forEach((item) => {
-          fetch(`/api/movies/${item.movieId}`)
-            .then((r) => r.json())
-            .then((d) => {
-              const videos = d.data?.videos || [];
-              const t = videos.find(
-                (v: { site: string; type: string; key: string }) =>
-                  v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"),
-              );
-              if (t) {
-                setReels((prev) =>
-                  prev.map((r) =>
-                    r.movieId === item.movieId
-                      ? { ...r, trailerKey: t.key, trailerName: t.name }
-                      : r,
-                  ),
-                );
-              }
-            })
-            .catch(() => {});
-        });
-      } catch {
-        // empty
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const touchStartY = useRef(0);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  /* ── Load reels ── */
 
   useEffect(() => {
-    fetchReels();
-  }, [fetchReels]);
+    setLoading(true);
+    fetch("/api/reels")
+      .then((r) => r.json())
+      .then((json) => {
+        setReels(json.data || []);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, []);
 
-  const goTo = useCallback((index: number) => {
-    if (index < 0 || index >= reels.length) return;
-    setCurrentIndex(index);
-    setShowInfo(false);
-  }, [reels.length]);
+  /* ── Fetch credits when slide changes ── */
+
+  useEffect(() => {
+    const reel = reels[currentIndex];
+    if (!reel || fetchedMovies.has(reel.movieId)) return;
+
+    fetchedMovies.add(reel.movieId);
+    setFetchedMovies(new Set(fetchedMovies));
+
+    fetch(`/api/movies/${reel.movieId}`)
+      .then((r) => r.json())
+      .then((json) => {
+        const data = json.data;
+        if (data?.credits) {
+          setCreditsMap((prev) => ({
+            ...prev,
+            [reel.movieId]: {
+              cast: (data.credits.cast || []).slice(0, 20),
+              crew: data.credits.crew || [],
+            },
+          }));
+        }
+      })
+      .catch(() => {});
+  }, [currentIndex, reels, fetchedMovies]);
+
+  /* ── Mute / Unmute via YouTube postMessage ── */
+
+  const toggleMute = useCallback(() => {
+    if (!iframeRef.current) return;
+    const command = muted ? "unMute" : "mute";
+    iframeRef.current.contentWindow?.postMessage(
+      JSON.stringify({ event: "command", func: command, args: "" }),
+      "*",
+    );
+    setMuted(!muted);
+  }, [muted]);
+
+  /* ── Navigation ── */
+
+  const goTo = useCallback(
+    (index: number) => {
+      if (index < 0 || index >= reels.length) return;
+      setCurrentIndex(index);
+      setShowInfo(false);
+    },
+    [reels.length],
+  );
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     touchStartY.current = e.touches[0].clientY;
@@ -124,11 +179,12 @@ export function ReelsFeedTab() {
   useEffect(() => {
     const handler = (e: WheelEvent) => {
       if (Math.abs(e.deltaY) > 30) {
+        e.preventDefault();
         if (e.deltaY > 0) goTo(currentIndex + 1);
         else goTo(currentIndex - 1);
       }
     };
-    window.addEventListener("wheel", handler, { passive: true });
+    window.addEventListener("wheel", handler, { passive: false });
     return () => window.removeEventListener("wheel", handler);
   }, [currentIndex, goTo]);
 
@@ -140,6 +196,49 @@ export function ReelsFeedTab() {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [currentIndex, goTo]);
+
+  /* ── Person Sheet ── */
+
+  const openPersonSheet = useCallback(
+    (person: { id: number; name: string }) => {
+      setPersonLoading(true);
+      setPersonSheetOpen(true);
+      fetch(`/api/person/${person.id}`)
+        .then((r) => r.json())
+        .then((json) => {
+          setPersonData(json.data || null);
+          setPersonLoading(false);
+        })
+        .catch(() => {
+          setPersonLoading(false);
+        });
+    },
+    [],
+  );
+
+  const closePersonSheet = useCallback(() => {
+    setPersonSheetOpen(false);
+    setTimeout(() => setPersonData(null), 300);
+  }, []);
+
+  /* ── Fetch similar movies when player opens ── */
+
+  useEffect(() => {
+    if (!playerOpen) {
+      setSimilarMovies([]);
+      return;
+    }
+    setSimilarLoading(true);
+    fetch(`/api/movies/${playerOpen.movieId}/similar`)
+      .then((r) => r.json())
+      .then((json) => {
+        setSimilarMovies(json.data || []);
+        setSimilarLoading(false);
+      })
+      .catch(() => setSimilarLoading(false));
+  }, [playerOpen?.movieId]);
+
+  /* ── Loading / Empty ── */
 
   if (loading) {
     return (
@@ -173,6 +272,13 @@ export function ReelsFeedTab() {
     );
   }
 
+  const currentReel = reels[currentIndex];
+  const credits = creditsMap[currentReel?.movieId];
+  const director = credits?.crew?.find((c) => c.job === "Director");
+  const topCast = credits?.cast?.slice(0, 5) || [];
+
+  /* ════════════ RENDER ════════════ */
+
   return (
     <Box
       style={{
@@ -180,10 +286,12 @@ export function ReelsFeedTab() {
         overflow: "hidden",
         position: "relative",
         background: "#000",
+        userSelect: "none",
       }}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
+      {/* ── Slide strip ── */}
       <Box
         style={{
           display: "flex",
@@ -193,212 +301,930 @@ export function ReelsFeedTab() {
           willChange: "transform",
         }}
       >
-        {reels.map((reel, i) => (
+        {reels.map((reel, i) => {
+          const isActive = i === currentIndex;
+
+          return (
+            <Box
+              key={reel.id}
+              style={{
+                height: "100dvh",
+                width: "100vw",
+                position: "relative",
+                overflow: "hidden",
+                flexShrink: 0,
+              }}
+            >
+              {/* Backdrop */}
+              {reel.movieBackdrop && (
+                <Image
+                  src={`https://image.tmdb.org/t/p/w1280${reel.movieBackdrop}`}
+                  alt=""
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                  }}
+                />
+              )}
+
+              {/* ── YouTube iframe (active only) — fills entire slide ── */}
+              {isActive && reel.trailerKey && (
+                <Box
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    zIndex: 2,
+                  }}
+                  onClick={() =>
+                    setPlayerOpen({
+                      videoKey: reel.trailerKey,
+                      movieId: reel.movieId,
+                      movieTitle: reel.movieTitle,
+                    })
+                  }
+                >
+                  <iframe
+                    ref={iframeRef}
+                    src={`https://www.youtube.com/embed/${reel.trailerKey}?autoplay=1&${muted ? "mute=1" : "mute=0"}&controls=0&modestbranding=1&rel=0&iv_load_policy=3&fs=0&playsinline=1&loop=1&playlist=${reel.trailerKey}&enablejsapi=1`}
+                    title={reel.trailerName || "Trailer"}
+                    allow="autoplay; encrypted-media; fullscreen"
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      border: 0,
+                      pointerEvents: "none",
+                    }}
+                  />
+                  {/* Light tap hint overlay */}
+                  <Box
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      pointerEvents: "none",
+                    }}
+                  >
+                    <Box
+                      style={{
+                        width: 48,
+                        height: 48,
+                        borderRadius: "50%",
+                        background: "rgba(255,255,255,0.12)",
+                        backdropFilter: "blur(4px)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        opacity: 0,
+                        transition: "opacity 0.2s",
+                      }}
+                    >
+                      <Maximize size={22} color="white" />
+                    </Box>
+                  </Box>
+                </Box>
+              )}
+
+              {/* Bottom edge dark gradient (for text readability) */}
+              <Box
+                style={{
+                  position: "absolute",
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  height: "30%",
+                  background:
+                    "linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 100%)",
+                  pointerEvents: "none",
+                  zIndex: 3,
+                }}
+              />
+
+              {/* ── Caption overlay (toggle) ── */}
+              {showInfo && reel.caption && (
+                <Box
+                  style={{
+                    position: "absolute",
+                    top: 80,
+                    left: 16,
+                    right: 16,
+                    zIndex: 12,
+                    background: "rgba(0,0,0,0.75)",
+                    backdropFilter: "blur(8px)",
+                    padding: 16,
+                    borderRadius: 12,
+                  }}
+                >
+                  <Text size="sm" c="gray.3">
+                    {reel.caption}
+                  </Text>
+                </Box>
+              )}
+
+              {/* ── Bottom section (title + poster + credits) ── */}
+              <Box
+                style={{
+                  position: "absolute",
+                  bottom: 24,
+                  left: 16,
+                  right: 80,
+                  zIndex: 10,
+                }}
+              >
+                {/* Movie title */}
+                <Text
+                  size="xl"
+                  fw={700}
+                  c="white"
+                  style={{
+                    fontFamily: "var(--font-display)",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {reel.movieTitle}
+                </Text>
+
+                {reel.trailerName && (
+                  <Text size="xs" c="gray.4" mt={2}>
+                    {reel.trailerName}
+                  </Text>
+                )}
+
+                {/* Credits strip */}
+                {isActive && credits && (
+                  <Box mt={12}>
+                    {/* Director */}
+                    {director && (
+                      <Text size="xs" c="gray.4" mb={8}>
+                        <Text
+                          component="span"
+                          c="gray.2"
+                          fw={500}
+                          style={{ cursor: "pointer" }}
+                          onClick={() =>
+                            openPersonSheet({
+                              id: director.id,
+                              name: director.name,
+                            })
+                          }
+                        >
+                          {director.name}
+                        </Text>
+                        <Text component="span" c="dimmed">
+                          {" "}
+                          · Director
+                        </Text>
+                      </Text>
+                    )}
+
+                    {/* Cast faces row */}
+                    {topCast.length > 0 && (
+                      <Group gap="xs" wrap="nowrap">
+                        <ScrollArea scrollbarSize={0} style={{ flex: 1 }}>
+                          <Group gap="sm" wrap="nowrap">
+                            {topCast.map((actor) => (
+                              <Box
+                                key={actor.id}
+                                ta="center"
+                                style={{
+                                  minWidth: 64,
+                                  cursor: "pointer",
+                                }}
+                                onClick={() =>
+                                  openPersonSheet({
+                                    id: actor.id,
+                                    name: actor.name,
+                                  })
+                                }
+                              >
+                                <Image
+                                  src={profileImg(actor.profile_path, "w185")}
+                                  alt={actor.name}
+                                  w={48}
+                                  h={48}
+                                  radius="50%"
+                                  fit="cover"
+                                  style={{
+                                    border: "2px solid rgba(255,255,255,0.15)",
+                                    objectFit: "cover",
+                                    background: "rgba(255,255,255,0.1)",
+                                    display: "block",
+                                    margin: "0 auto",
+                                  }}
+                                  fallbackSrc="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22 viewBox=%220 0 24 24%22 fill=%22%23666%22%3E%3Cpath d=%22M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z%22/%3E%3C/svg%3E"
+                                />
+                                <Text
+                                  size="xs"
+                                  c="gray.4"
+                                  lineClamp={1}
+                                  mt={4}
+                                  style={{ fontSize: 10 }}
+                                >
+                                  {actor.name.split(" ").pop()}
+                                </Text>
+                              </Box>
+                            ))}
+
+                            {/* View All */}
+                            <Box
+                              ta="center"
+                              style={{ minWidth: 48, cursor: "pointer" }}
+                              onClick={() => setCreditsSheetOpen(true)}
+                            >
+                              <Box
+                                style={{
+                                  width: 48,
+                                  height: 48,
+                                  borderRadius: "50%",
+                                  background: "rgba(255,255,255,0.1)",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                }}
+                              >
+                                <ChevronRight size={20} color="white" />
+                              </Box>
+                              <Text
+                                size="xs"
+                                c="gray.4"
+                                style={{ fontSize: 10 }}
+                              >
+                                All
+                              </Text>
+                            </Box>
+                          </Group>
+                        </ScrollArea>
+                      </Group>
+                    )}
+                  </Box>
+                )}
+              </Box>
+
+              {/* ── Right action column ── */}
+              <Box
+                style={{
+                  position: "absolute",
+                  right: 12,
+                  bottom: 100,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 18,
+                  zIndex: 10,
+                }}
+              >
+                <Tooltip label="Like" position="left" withArrow>
+                  <ActionIcon variant="transparent" size="xl" c="white">
+                    <Heart size={28} />
+                  </ActionIcon>
+                </Tooltip>
+                <Text size="xs" c="white" style={{ marginTop: -14 }}>
+                  {reel.likes || 0}
+                </Text>
+
+                <Tooltip label="Comments" position="left" withArrow>
+                  <ActionIcon variant="transparent" size="xl" c="white">
+                    <MessageCircle size={28} />
+                  </ActionIcon>
+                </Tooltip>
+                <Text size="xs" c="white" style={{ marginTop: -14 }}>
+                  0
+                </Text>
+
+                <Tooltip label="Share" position="left" withArrow>
+                  <ActionIcon variant="transparent" size="xl" c="white">
+                    <Share2 size={28} />
+                  </ActionIcon>
+                </Tooltip>
+
+                {/* Mute / Unmute */}
+                <Tooltip
+                  label={muted ? "Unmute" : "Mute"}
+                  position="left"
+                  withArrow
+                >
+                  <ActionIcon
+                    variant="transparent"
+                    size="xl"
+                    c="white"
+                    onClick={toggleMute}
+                  >
+                    {muted ? <VolumeX size={26} /> : <Volume2 size={26} />}
+                  </ActionIcon>
+                </Tooltip>
+
+                {/* Info toggle */}
+                <Tooltip
+                  label={showInfo ? "Hide info" : "Show info"}
+                  position="left"
+                  withArrow
+                >
+                  <ActionIcon
+                    variant="transparent"
+                    size="xl"
+                    c={showInfo ? "violet" : "white"}
+                    onClick={() => setShowInfo(!showInfo)}
+                  >
+                    <Info size={24} />
+                  </ActionIcon>
+                </Tooltip>
+              </Box>
+
+              {/* ── Poster inset ── */}
+              <Box
+                style={{
+                  position: "absolute",
+                  bottom: 24,
+                  left: 16,
+                  zIndex: 11,
+                  display: "none",
+                }}
+              >
+                {reel.moviePoster && (
+                  <Image
+                    src={`https://image.tmdb.org/t/p/w92${reel.moviePoster}`}
+                    alt={reel.movieTitle}
+                    w={42}
+                    h={63}
+                    radius={6}
+                    fit="cover"
+                    style={{ boxShadow: "0 4px 20px rgba(0,0,0,0.5)" }}
+                  />
+                )}
+              </Box>
+
+              {/* ── Dot indicators ── */}
+              <Box
+                style={{
+                  position: "absolute",
+                  right: 6,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 4,
+                  zIndex: 10,
+                }}
+              >
+                {reels.slice(0, 20).map((_, di) => (
+                  <Box
+                    key={di}
+                    style={{
+                      width: 4,
+                      height: 4,
+                      borderRadius: "50%",
+                      background:
+                        di === i ? "white" : "rgba(255,255,255,0.3)",
+                      transition: "background 0.2s",
+                    }}
+                  />
+                ))}
+              </Box>
+            </Box>
+          );
+        })}
+      </Box>
+
+      {/* ═══════════════════════════════════════ */}
+      {/* ── Credits bottom sheet ── */}
+      {/* ═══════════════════════════════════════ */}
+      {creditsSheetOpen && credits && (
+        <Box
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 200,
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
           <Box
-            key={reel.id}
+            style={{ flex: 1, background: "rgba(0,0,0,0.5)" }}
+            onClick={() => setCreditsSheetOpen(false)}
+          />
+          <Paper
             style={{
-              height: "100dvh",
-              width: "100vw",
-              position: "relative",
+              maxHeight: "75vh",
+              display: "flex",
+              flexDirection: "column",
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
               overflow: "hidden",
-              flexShrink: 0,
+              background: "var(--mantine-color-cineSphereDark-1)",
             }}
           >
-            {/* Backdrop */}
-            {reel.movieBackdrop && (
-              <Image
-                src={`https://image.tmdb.org/t/p/w1280${reel.movieBackdrop}`}
-                alt=""
+            {/* Header */}
+            <Box
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "16px 20px",
+                borderBottom: "1px solid var(--mantine-color-default-border)",
+              }}
+            >
+              <Text fw={700} size="lg" c="white">
+                Cast & Crew
+              </Text>
+              <ActionIcon
+                variant="subtle"
+                onClick={() => setCreditsSheetOpen(false)}
+              >
+                <X size={20} />
+              </ActionIcon>
+            </Box>
+
+            <ScrollArea style={{ flex: 1 }} offsetScrollbars>
+              <Stack gap="xs" p="md">
+                {/* Cast */}
+                {credits.cast.length > 0 && (
+                  <>
+                    <Text size="sm" fw={600} c="gray.3" mb={4}>
+                      Cast
+                    </Text>
+                    {credits.cast.map((actor) => (
+                      <Box
+                        key={actor.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 12,
+                          padding: "8px 4px",
+                          borderRadius: 8,
+                          cursor: "pointer",
+                          transition: "background 0.15s",
+                        }}
+                        onClick={() => {
+                          setCreditsSheetOpen(false);
+                          openPersonSheet({
+                            id: actor.id,
+                            name: actor.name,
+                          });
+                        }}
+                      >
+                        <Image
+                          src={profileImg(actor.profile_path, "w185")}
+                          alt={actor.name}
+                          w={44}
+                          h={44}
+                          radius="50%"
+                          fit="cover"
+                          style={{
+                            flexShrink: 0,
+                            background: "rgba(255,255,255,0.08)",
+                          }}
+                        />
+                        <Box style={{ flex: 1, minWidth: 0 }}>
+                          <Text size="sm" fw={500} c="white" lineClamp={1}>
+                            {actor.name}
+                          </Text>
+                          <Text size="xs" c="dimmed" lineClamp={1}>
+                            {actor.character}
+                          </Text>
+                        </Box>
+                        <ChevronRight
+                          size={16}
+                          color="var(--mantine-color-gray-6)"
+                        />
+                      </Box>
+                    ))}
+                  </>
+                )}
+
+                {/* Crew */}
+                {credits.crew.filter((c) =>
+                  ["Director", "Writer", "Screenplay", "Producer"].includes(
+                    c.job,
+                  ),
+                ).length > 0 && (
+                  <>
+                    <Text size="sm" fw={600} c="gray.3" mt="md" mb={4}>
+                      Crew
+                    </Text>
+                    {credits.crew
+                      .filter((c) =>
+                        ["Director", "Writer", "Screenplay", "Producer"].includes(
+                          c.job,
+                        ),
+                      )
+                      .map((member) => (
+                        <Box
+                          key={`${member.id}-${member.job}`}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 12,
+                            padding: "8px 4px",
+                            borderRadius: 8,
+                            cursor: "pointer",
+                            transition: "background 0.15s",
+                          }}
+                          onClick={() => {
+                            setCreditsSheetOpen(false);
+                            openPersonSheet({
+                              id: member.id,
+                              name: member.name,
+                            });
+                          }}
+                        >
+                          <Box
+                            style={{
+                              width: 44,
+                              height: 44,
+                              borderRadius: "50%",
+                              background: "rgba(255,255,255,0.08)",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              flexShrink: 0,
+                            }}
+                          >
+                            <Clapperboard size={18} color="#888" />
+                          </Box>
+                          <Box style={{ flex: 1, minWidth: 0 }}>
+                            <Text size="sm" fw={500} c="white" lineClamp={1}>
+                              {member.name}
+                            </Text>
+                            <Text size="xs" c="dimmed" lineClamp={1}>
+                              {member.job}
+                            </Text>
+                          </Box>
+                          <ChevronRight
+                            size={16}
+                            color="var(--mantine-color-gray-6)"
+                          />
+                        </Box>
+                      ))}
+                  </>
+                )}
+              </Stack>
+            </ScrollArea>
+          </Paper>
+        </Box>
+      )}
+
+      {/* ═══════════════════════════════════════ */}
+      {/* ── Person filmography sheet ── */}
+      {/* ═══════════════════════════════════════ */}
+      {personSheetOpen && (
+        <Box
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 210,
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          <Box
+            style={{ flex: 1, background: "rgba(0,0,0,0.5)" }}
+            onClick={closePersonSheet}
+          />
+          <Paper
+            style={{
+              maxHeight: "80vh",
+              display: "flex",
+              flexDirection: "column",
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              overflow: "hidden",
+              background: "var(--mantine-color-cineSphereDark-1)",
+            }}
+          >
+            {/* Header */}
+            <Box
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "16px 20px",
+                borderBottom: "1px solid var(--mantine-color-default-border)",
+              }}
+            >
+              <Text fw={700} size="lg" c="white">
+                Filmography
+              </Text>
+              <ActionIcon variant="subtle" onClick={closePersonSheet}>
+                <X size={20} />
+              </ActionIcon>
+            </Box>
+
+            <ScrollArea style={{ flex: 1 }} offsetScrollbars>
+              {personLoading && (
+                <Box
+                  style={{
+                    display: "flex",
+                    justifyContent: "center",
+                    padding: 48,
+                  }}
+                >
+                  <Loader color="violet" />
+                </Box>
+              )}
+
+              {!personLoading && personData && (
+                <Stack gap={0}>
+                  {/* Person header */}
+                  <Box
+                    style={{
+                      display: "flex",
+                      gap: 16,
+                      padding: "16px 20px",
+                      borderBottom:
+                        "1px solid var(--mantine-color-default-border)",
+                    }}
+                  >
+                    <Image
+                      src={profileImg(personData.person.profile_path, "w185")}
+                      alt={personData.person.name}
+                      w={80}
+                      h={80}
+                      radius="50%"
+                      fit="cover"
+                      style={{
+                        flexShrink: 0,
+                        background: "rgba(255,255,255,0.08)",
+                      }}
+                    />
+                    <Box style={{ flex: 1, minWidth: 0 }}>
+                      <Text size="xl" fw={700} c="white">
+                        {personData.person.name}
+                      </Text>
+                      {personData.person.known_for_department && (
+                        <Badge
+                          variant="light"
+                          color="gray"
+                          size="sm"
+                          mt={4}
+                        >
+                          {personData.person.known_for_department}
+                        </Badge>
+                      )}
+                      {personData.person.biography && (
+                        <Text
+                          size="xs"
+                          c="dimmed"
+                          lineClamp={4}
+                          mt={8}
+                          style={{ lineHeight: 1.5 }}
+                        >
+                          {personData.person.biography}
+                        </Text>
+                      )}
+                    </Box>
+                  </Box>
+
+                  {/* Filmography grid */}
+                  <Box p="md">
+                    {personData.credits.cast.length > 0 && (
+                      <>
+                        <Text size="sm" fw={600} c="gray.3" mb="sm">
+                          Actor
+                        </Text>
+                        <SimpleGrid cols={{ base: 3, xs: 4, sm: 5 }} spacing="sm">
+                          {personData.credits.cast.map((movie: any) => (
+                            <Anchor
+                              key={`cast-${movie.id}`}
+                              component={Link}
+                              href={`/movies/${movie.id}`}
+                              underline="never"
+                              onClick={closePersonSheet}
+                            >
+                              <Box>
+                                <Image
+                                  src={posterImg(movie.poster_path, "w185")}
+                                  alt={movie.title}
+                                  width="100%"
+                                  style={{
+                                    aspectRatio: "2/3",
+                                    borderRadius: 8,
+                                    objectFit: "cover",
+                                    background: "rgba(255,255,255,0.06)",
+                                  }}
+                                />
+                                <Text
+                                  size="xs"
+                                  c="white"
+                                  lineClamp={1}
+                                  mt={4}
+                                  fw={500}
+                                >
+                                  {movie.title}
+                                </Text>
+                                <Text size="xs" c="dimmed">
+                                  {movie.release_date?.slice(0, 4) || ""}
+                                </Text>
+                              </Box>
+                            </Anchor>
+                          ))}
+                        </SimpleGrid>
+                      </>
+                    )}
+
+                    {personData.credits.crew.length > 0 && (
+                      <>
+                        <Text size="sm" fw={600} c="gray.3" mb="sm" mt="lg">
+                          Crew
+                        </Text>
+                        <SimpleGrid cols={{ base: 3, xs: 4, sm: 5 }} spacing="sm">
+                          {personData.credits.crew.map((movie: any) => (
+                            <Anchor
+                              key={`crew-${movie.id}-${movie.job}`}
+                              component={Link}
+                              href={`/movies/${movie.id}`}
+                              underline="never"
+                              onClick={closePersonSheet}
+                            >
+                              <Box>
+                                <Image
+                                  src={posterImg(movie.poster_path, "w185")}
+                                  alt={movie.title}
+                                  width="100%"
+                                  style={{
+                                    aspectRatio: "2/3",
+                                    borderRadius: 8,
+                                    objectFit: "cover",
+                                    background: "rgba(255,255,255,0.06)",
+                                  }}
+                                />
+                                <Text
+                                  size="xs"
+                                  c="white"
+                                  lineClamp={1}
+                                  mt={4}
+                                  fw={500}
+                                >
+                                  {movie.title}
+                                </Text>
+                                <Text size="xs" c="dimmed">
+                                  {movie.job}
+                                </Text>
+                              </Box>
+                            </Anchor>
+                          ))}
+                        </SimpleGrid>
+                      </>
+                    )}
+                  </Box>
+                </Stack>
+              )}
+
+              {!personLoading && !personData && (
+                <Text c="dimmed" ta="center" py={48}>
+                  Person not found
+                </Text>
+              )}
+            </ScrollArea>
+          </Paper>
+        </Box>
+      )}
+
+      {/* ═══════════════════════════════════════ */}
+      {/* ── Full-screen media player ── */}
+      {/* ═══════════════════════════════════════ */}
+      {playerOpen && (
+        <Box
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 300,
+            background: "#000",
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          {/* Close button */}
+          <Box
+            style={{
+              position: "absolute",
+              top: 48,
+              left: 16,
+              zIndex: 10,
+            }}
+          >
+            <ActionIcon
+              variant="transparent"
+              size="lg"
+              c="white"
+              onClick={() => setPlayerOpen(null)}
+            >
+              <X size={28} />
+            </ActionIcon>
+          </Box>
+
+          {/* Video area — centered 16:9 */}
+          <Box
+            style={{
+              flex: 1,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "#000",
+              position: "relative",
+            }}
+          >
+            <Box
+              style={{
+                position: "relative",
+                width: "100%",
+                maxWidth: 900,
+                aspectRatio: "16 / 9",
+              }}
+            >
+              <iframe
+                src={`https://www.youtube.com/embed/${playerOpen.videoKey}?autoplay=1&mute=0&controls=1&modestbranding=1&rel=0&iv_load_policy=3&fs=1&playsinline=1&enablejsapi=1`}
+                title={playerOpen.movieTitle}
+                allow="autoplay; encrypted-media; fullscreen"
                 style={{
                   position: "absolute",
                   inset: 0,
                   width: "100%",
                   height: "100%",
-                  objectFit: "cover",
+                  border: 0,
                 }}
               />
-            )}
-
-            {/* Gradient overlay */}
-            <Box
-              style={{
-                position: "absolute",
-                inset: 0,
-                background:
-                  "linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.3) 50%, rgba(0,0,0,0.5) 100%)",
-                pointerEvents: "none",
-              }}
-            />
-
-            {/* Video player (active only) */}
-            {i === currentIndex && reel.trailerKey && (
-              <Box style={{ position: "absolute", inset: 0 }}>
-                <VideoPlayer
-                  type="youtube"
-                  videoKey={reel.trailerKey}
-                  aspectRatio="9 / 16"
-                  playMode="auto"
-                />
-              </Box>
-            )}
-
-            {/* Caption overlay (toggle) */}
-            {showInfo && reel.caption && (
-              <Box
-                style={{
-                  position: "absolute",
-                  top: 80,
-                  left: 16,
-                  right: 16,
-                  zIndex: 10,
-                  background: "rgba(0,0,0,0.75)",
-                  backdropFilter: "blur(8px)",
-                  padding: 16,
-                  borderRadius: 12,
-                }}
-              >
-                <Text size="sm" c="gray.3">
-                  {reel.caption}
-                </Text>
-              </Box>
-            )}
-
-            {/* Bottom info */}
-            <Box
-              style={{
-                position: "absolute",
-                bottom: 100,
-                left: 16,
-                right: 80,
-                zIndex: 10,
-              }}
-            >
-              <Text
-                size="xl"
-                fw={700}
-                c="white"
-                style={{ fontFamily: "var(--font-display)", marginBottom: 8 }}
-              >
-                {reel.movieTitle}
-              </Text>
-              {reel.trailerName && (
-                <Text size="xs" c="gray.4">
-                  {reel.trailerName}
-                </Text>
-              )}
-            </Box>
-
-            {/* Right action column */}
-            <Box
-              style={{
-                position: "absolute",
-                right: 12,
-                bottom: 160,
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 20,
-                zIndex: 10,
-              }}
-            >
-              <Tooltip label="Like" position="left" withArrow>
-                <ActionIcon variant="transparent" size="xl" c="white">
-                  <Heart size={28} />
-                </ActionIcon>
-              </Tooltip>
-              <Text size="xs" c="white" style={{ marginTop: -16 }}>
-                {reel.likes || 0}
-              </Text>
-
-              <Tooltip label="Comments" position="left" withArrow>
-                <ActionIcon variant="transparent" size="xl" c="white">
-                  <MessageCircle size={28} />
-                </ActionIcon>
-              </Tooltip>
-              <Text size="xs" c="white" style={{ marginTop: -16 }}>
-                0
-              </Text>
-
-              <Tooltip label="Share" position="left" withArrow>
-                <ActionIcon variant="transparent" size="xl" c="white">
-                  <Share2 size={28} />
-                </ActionIcon>
-              </Tooltip>
-            </Box>
-
-            {/* Info toggle button */}
-            <Box
-              style={{
-                position: "absolute",
-                bottom: 100,
-                right: 16,
-                zIndex: 10,
-              }}
-            >
-              <Tooltip label={showInfo ? "Hide info" : "Show info"} position="left" withArrow>
-                <ActionIcon
-                  variant="transparent"
-                  size="md"
-                  c={showInfo ? "violet" : "white"}
-                  onClick={() => setShowInfo(!showInfo)}
-                >
-                  <Info size={20} />
-                </ActionIcon>
-              </Tooltip>
-            </Box>
-
-            {/* Poster inset */}
-            <Box
-              style={{
-                position: "absolute",
-                bottom: 180,
-                left: 16,
-                zIndex: 10,
-              }}
-            >
-              {reel.moviePoster && (
-                <Image
-                  src={`https://image.tmdb.org/t/p/w185${reel.moviePoster}`}
-                  alt={reel.movieTitle}
-                  w={60}
-                  h={90}
-                  radius={8}
-                  fit="cover"
-                  style={{ boxShadow: "0 4px 20px rgba(0,0,0,0.5)" }}
-                />
-              )}
-            </Box>
-
-            {/* Dot indicators */}
-            <Box
-              style={{
-                position: "absolute",
-                right: 6,
-                top: "50%",
-                transform: "translateY(-50%)",
-                display: "flex",
-                flexDirection: "column",
-                gap: 4,
-                zIndex: 10,
-              }}
-            >
-              {reels.slice(0, 20).map((_, di) => (
-                <Box
-                  key={di}
-                  style={{
-                    width: 4,
-                    height: 4,
-                    borderRadius: "50%",
-                    background:
-                      di === i ? "white" : "rgba(255,255,255,0.3)",
-                    transition: "background 0.2s",
-                  }}
-                />
-              ))}
             </Box>
           </Box>
-        ))}
-      </Box>
+
+          {/* Related movies section */}
+          <Box
+            style={{
+              background: "var(--mantine-color-cineSphereDark-1)",
+              borderTop: "1px solid var(--mantine-color-default-border)",
+            }}
+          >
+            <Box px="md" pt="md" pb="sm">
+              <Text fw={600} size="sm" c="gray.3">
+                Related Movies
+              </Text>
+            </Box>
+            <ScrollArea
+              scrollbarSize={0}
+              style={{ paddingBottom: 16 }}
+              offsetScrollbars={false}
+            >
+              <Group gap="sm" wrap="nowrap" px="md">
+                {similarLoading && (
+                  <Loader color="violet" size="sm" ml="md" />
+                )}
+                {!similarLoading &&
+                  similarMovies.map((m: any) => (
+                    <Anchor
+                      key={m.id}
+                      component={Link}
+                      href={`/movies/${m.id}`}
+                      underline="never"
+                      onClick={() => setPlayerOpen(null)}
+                    >
+                      <Box style={{ width: 100 }}>
+                        <Image
+                          src={
+                            m.poster_path
+                              ? `https://image.tmdb.org/t/p/w185${m.poster_path}`
+                              : null
+                          }
+                          alt={m.title}
+                          w={100}
+                          h={150}
+                          radius={8}
+                          fit="cover"
+                          style={{
+                            background: "rgba(255,255,255,0.06)",
+                            display: "block",
+                          }}
+                        />
+                        <Text
+                          size="xs"
+                          c="white"
+                          lineClamp={1}
+                          mt={4}
+                          fw={500}
+                        >
+                          {m.title}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {m.release_date?.slice(0, 4) || ""}
+                        </Text>
+                      </Box>
+                    </Anchor>
+                  ))}
+                {!similarLoading && similarMovies.length === 0 && (
+                  <Text size="xs" c="dimmed" px="md">
+                    No related movies found
+                  </Text>
+                )}
+              </Group>
+            </ScrollArea>
+          </Box>
+        </Box>
+      )}
     </Box>
   );
 }
