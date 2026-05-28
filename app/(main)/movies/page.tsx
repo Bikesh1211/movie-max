@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Box,
   Card,
@@ -144,12 +144,13 @@ function MovieGridTab({ tab }: { tab: string }) {
   const [movies, setMovies] = useState<TMDBMovieListItem[] | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useState(() => {
+  useEffect(() => {
+    setLoading(true);
     fetch(`/api/movies?category=${tab}`)
       .then((r) => r.json())
       .then((json) => { setMovies(json.data); setLoading(false); })
       .catch(() => setLoading(false));
-  });
+  }, [tab]);
 
   if (loading) {
     return (

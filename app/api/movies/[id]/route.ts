@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse, notFound } from "@/lib/api/response";
+import { db } from "@/lib/db";
+import { movies } from "@/lib/db/schema";
 import type { TMDBMovie, TMDBCredits } from "@/lib/tmdb/types";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
@@ -35,6 +37,31 @@ export async function GET(
       fetchFromTMDB<TMDBVideosResponse>(`movie/${movieId}/videos`),
       fetchFromTMDB<TMDBProvidersResponse>(`movie/${movieId}/watch/providers`),
     ]);
+
+    await db
+      .insert(movies)
+      .values({
+        id: movie.id,
+        title: movie.title,
+        overview: movie.overview,
+        posterPath: movie.poster_path,
+        backdropPath: movie.backdrop_path,
+        releaseDate: movie.release_date,
+        voteAverage: movie.vote_average,
+        genres: movie.genres,
+      })
+      .onConflictDoUpdate({
+        target: movies.id,
+        set: {
+          title: movie.title,
+          overview: movie.overview,
+          posterPath: movie.poster_path,
+          backdropPath: movie.backdrop_path,
+          releaseDate: movie.release_date,
+          voteAverage: movie.vote_average,
+          genres: movie.genres,
+        },
+      });
 
     return successResponse({
       ...movie,

@@ -1,19 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import {
+  ActionIcon,
+  Avatar,
   Badge,
   Box,
   Button,
   Group,
   Image,
+  Paper,
   ScrollArea,
   Stack,
   Text,
+  Textarea,
   Title,
 } from "@mantine/core";
-import { Bookmark, ChevronRight, Share2, Star } from "lucide-react";
+import { Bookmark, ChevronRight, Heart, Share2, Star } from "lucide-react";
 
 import { tmdbImage } from "@/lib/tmdb/client";
 import type { TMDBCastMember, TMDBMovie } from "@/lib/tmdb/types";
@@ -37,17 +41,69 @@ function SkeletonBar({ width }: { width: number }) {
   );
 }
 
+interface ReviewItem {
+  id: string;
+  content: string;
+  rating: number;
+  likes: number;
+  createdAt: string;
+  user: {
+    id: string;
+    username: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
+}
+
 export default function MovieDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const [movie, setMovie] = useState<TMDBMovie | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [rating, setRating] = useState(0);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [reviewText, setReviewText] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const reviewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch(`/api/movies/${id}`)
       .then((r) => r.json())
       .then((json) => { setMovie(json.data); setLoading(false); })
       .catch(() => setLoading(false));
+    fetch(`/api/reviews?movieId=${id}&limit=20`)
+      .then((r) => r.json())
+      .then((json) => { setReviews(json.data || []); setReviewsLoading(false); })
+      .catch(() => setReviewsLoading(false));
   }, [id]);
+
+  async function handleSubmitReview() {
+    if (!reviewText.trim() || !rating) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          movieId: Number(id),
+          content: reviewText.trim(),
+          rating,
+        }),
+      });
+      if (res.ok) {
+        setReviewText("");
+        setRating(0);
+        setReviewsLoading(true);
+        fetch(`/api/reviews?movieId=${id}&limit=20`)
+          .then((r) => r.json())
+          .then((json) => { setReviews(json.data || []); setReviewsLoading(false); })
+          .catch(() => setReviewsLoading(false));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -197,8 +253,121 @@ export default function MovieDetailsPage() {
               </Box>
             </Box>
           </Box>
+
+          <Box ref={reviewRef}>
+            <Group justify="space-between" mb="md">
+              <Text fw={600} size="lg">Reviews</Text>
+              <Text size="sm" c="dimmed">{reviews.length} {reviews.length === 1 ? "review" : "reviews"}</Text>
+            </Group>
+
+            {reviews.length > 0 ? (
+              <Stack gap="md" mb="xl">
+                {reviews.map((r) => {
+                  const timeAgo = formatTimeAgo(r.createdAt);
+                  return (
+                    <Paper key={r.id} p="md" radius="md" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
+                      <Group gap="sm" mb="xs">
+                        <Avatar src={r.user.avatarUrl} alt={r.user.displayName} size={32} radius="xl" />
+                        <div style={{ flex: 1 }}>
+                          <Text fw={500} size="sm">{r.user.displayName}</Text>
+                          <Text size="xs" c="dimmed">@{r.user.username} · {timeAgo}</Text>
+                        </div>
+                        <Group gap={2}>
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star key={s} size={14} fill={s <= r.rating ? "var(--mantine-color-yellow-5)" : "none"} color="var(--mantine-color-yellow-5)" />
+                          ))}
+                        </Group>
+                      </Group>
+                      <Text size="sm" style={{ lineHeight: 1.6 }}>{r.content}</Text>
+                      <Group gap="xs" mt="sm">
+                        <Heart size={14} style={{ color: "var(--mantine-color-dimmed)" }} />
+                        <Text size="xs" c="dimmed">{r.likes}</Text>
+                      </Group>
+                    </Paper>
+                  );
+                })}
+              </Stack>
+            ) : reviewsLoading ? (
+              <Stack gap="md" mb="xl">
+                {[1, 2].map((i) => (
+                  <Paper key={i} p="md" radius="md" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
+                    <Stack gap="sm">
+                      <Group gap="sm">
+                        <Box style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--mantine-color-cineSphereDark-3)" }} />
+                        <Box style={{ flex: 1, height: 14, borderRadius: 4, background: "var(--mantine-color-cineSphereDark-3)" }} />
+                      </Group>
+                      <Box style={{ height: 60, borderRadius: 4, background: "var(--mantine-color-cineSphereDark-3)" }} />
+                    </Stack>
+                  </Paper>
+                ))}
+              </Stack>
+            ) : (
+              <Text size="sm" c="dimmed" mb="xl">No reviews yet. Be the first to share your thoughts!</Text>
+            )}
+
+            <Paper p="md" radius="md" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
+              <Text fw={600} size="sm" mb="sm">Write a Review</Text>
+              <Group gap={4} mb="sm">
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <ActionIcon
+                    key={s}
+                    variant="subtle"
+                    size="lg"
+                    color="yellow"
+                    style={{ cursor: "pointer" }}
+                    onMouseEnter={() => setHoverRating(s)}
+                    onMouseLeave={() => setHoverRating(0)}
+                    onClick={() => setRating(s === rating ? 0 : s)}
+                  >
+                    <Star
+                      size={22}
+                      fill={s <= (hoverRating || rating) ? "var(--mantine-color-yellow-5)" : "none"}
+                      color="var(--mantine-color-yellow-5)"
+                    />
+                  </ActionIcon>
+                ))}
+                {rating > 0 && (
+                  <Text size="xs" c="dimmed" ml="xs">
+                    {["", "Awful", "Bad", "Okay", "Good", "Great"][rating]}
+                  </Text>
+                )}
+              </Group>
+              <Textarea
+                placeholder="Share your thoughts on this movie..."
+                minRows={3}
+                autosize
+                value={reviewText}
+                onChange={(e) => setReviewText(e.currentTarget.value)}
+                mb="sm"
+              />
+              <Group justify="flex-end">
+                <Button
+                  variant="gradient"
+                  gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+                  radius="xl"
+                  size="sm"
+                  loading={submitting}
+                  disabled={!reviewText.trim() || !rating}
+                  onClick={handleSubmitReview}
+                >
+                  Post Review
+                </Button>
+              </Group>
+            </Paper>
+          </Box>
         </Stack>
       </Box>
     </Box>
   );
+}
+
+function formatTimeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(dateStr).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 }

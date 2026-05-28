@@ -6,10 +6,12 @@ import {
   Box,
   Button,
   Group,
+  Loader,
   Modal,
   Paper,
   Stack,
   Text,
+  TextInput,
   Textarea,
   Title,
 } from "@mantine/core";
@@ -19,6 +21,8 @@ import {
   Film,
   Image,
   MessageCircle,
+  Search,
+  Star,
 } from "lucide-react";
 
 const CREATE_OPTIONS = [
@@ -28,9 +32,86 @@ const CREATE_OPTIONS = [
   { label: "Start a Discussion", icon: MessageCircle, description: "Get a conversation going", color: "green" },
 ];
 
+interface MovieSearchResult {
+  id: number;
+  title: string;
+  poster_path: string | null;
+  release_date: string;
+}
+
 export default function CreatePage() {
   const [showReview, { open: openReview, close: closeReview }] = useDisclosure(false);
   const [reviewText, setReviewText] = useState("");
+  const [rating, setRating] = useState(0);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<MovieSearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [trendingMovies, setTrendingMovies] = useState<MovieSearchResult[]>([]);
+  const [selectedMovie, setSelectedMovie] = useState<MovieSearchResult | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  function openReviewModal() {
+    setSearchQuery("");
+    setSearchResults([]);
+    setTrendingMovies([]);
+    fetch("/api/movies?category=trending")
+      .then((r) => r.json())
+      .then((json) => setTrendingMovies((json.data || []).slice(0, 6)))
+      .catch(() => {});
+    openReview();
+  }
+
+  function handleSearch(query: string) {
+    setSearchQuery(query);
+    if (query.length < 2) {
+      setSearchResults([]);
+      return;
+    }
+    setSearching(true);
+    fetch(`/api/movies?query=${encodeURIComponent(query)}`)
+      .then((r) => r.json())
+      .then((json) => {
+        setSearchResults((json.data || []).slice(0, 6));
+        setSearching(false);
+      })
+      .catch(() => setSearching(false));
+  }
+
+  async function handlePublish() {
+    if (!selectedMovie || !reviewText.trim() || !rating) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          movieId: selectedMovie.id,
+          content: reviewText.trim(),
+          rating,
+        }),
+      });
+      if (res.ok) {
+        setReviewText("");
+        setRating(0);
+        setSelectedMovie(null);
+        setSearchQuery("");
+        setSearchResults([]);
+        closeReview();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleClose() {
+    setReviewText("");
+    setRating(0);
+    setSelectedMovie(null);
+    setSearchQuery("");
+    setSearchResults([]);
+    closeReview();
+  }
 
   return (
     <Box maw={640} mx="auto" py="md" px="md">
@@ -46,7 +127,7 @@ export default function CreatePage() {
             radius="lg"
             withBorder
             style={{ cursor: "pointer" }}
-            onClick={option.label === "Write a Review" ? openReview : undefined}
+            onClick={option.label === "Write a Review" ? openReviewModal : undefined}
           >
             <Group gap="md">
               <Box
@@ -74,60 +155,159 @@ export default function CreatePage() {
         ))}
       </Stack>
 
-      {/* Review Composer Modal */}
       <Modal
         opened={showReview}
-        onClose={closeReview}
+        onClose={handleClose}
         title="Write a Review"
         size="lg"
         radius="lg"
         centered
       >
         <Stack gap="md">
-          <Text size="sm" c="dimmed">
-            Search for a movie to review...
-          </Text>
-          <Box
-            style={{
-              display: "flex",
-              gap: 8,
-              flexWrap: "wrap",
-              justifyContent: "center",
-            }}
-          >
-            {["★", "★", "★", "★", "★"].map((star, i) => (
-              <ActionIcon
-                key={i}
-                variant="subtle"
-                size="xl"
-                color="yellow"
-                style={{ cursor: "pointer" }}
-              >
-                <span style={{ fontSize: 28 }}>{star}</span>
-              </ActionIcon>
-            ))}
-          </Box>
-          <Textarea
-            placeholder="Write your review..."
-            minRows={6}
-            autosize
-            value={reviewText}
-            onChange={(e) => setReviewText(e.currentTarget.value)}
-          />
-          <Group justify="space-between">
-            {/* eslint-disable-next-line jsx-a11y/alt-text */}
-            <Button variant="subtle" leftSection={<Image size={16} />}>
-              Add Images
-            </Button>
-            <Button
-              variant="gradient"
-              gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
-              radius="xl"
-              disabled={!reviewText.trim()}
-            >
-              Publish
-            </Button>
-          </Group>
+          {!selectedMovie ? (
+            <>
+              <TextInput
+                placeholder="Search for a movie..."
+                leftSection={<Search size={16} />}
+                value={searchQuery}
+                onChange={(e) => handleSearch(e.currentTarget.value)}
+                autoFocus
+              />
+              {!searchQuery && trendingMovies.length > 0 && (
+                <>
+                  <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Trending</Text>
+                  {trendingMovies.map((m) => (
+                    <Paper
+                      key={m.id}
+                      p="sm"
+                      radius="md"
+                      withBorder
+                      style={{ cursor: "pointer" }}
+                      onClick={() => {
+                        setSelectedMovie(m);
+                        setTrendingMovies([]);
+                        setSearchQuery("");
+                      }}
+                    >
+                      <Group gap="sm">
+                        {m.poster_path ? (
+                          <img src={`https://image.tmdb.org/t/p/w92${m.poster_path}`} alt={m.title} style={{ width: 40, height: 60, borderRadius: 6, objectFit: "cover" }} />
+                        ) : (
+                          <Box style={{ width: 40, height: 60, borderRadius: 6, background: "var(--mantine-color-cineSphereDark-3)" }} />
+                        )}
+                        <div>
+                          <Text fw={500} size="sm">{m.title}</Text>
+                          <Text size="xs" c="dimmed">{m.release_date?.slice(0, 4)}</Text>
+                        </div>
+                      </Group>
+                    </Paper>
+                  ))}
+                </>
+              )}
+              {searching && <Loader size="sm" mx="auto" />}
+              {searchResults.map((m) => (
+                <Paper
+                  key={m.id}
+                  p="sm"
+                  radius="md"
+                  withBorder
+                  style={{ cursor: "pointer" }}
+                  onClick={() => {
+                    setSelectedMovie(m);
+                    setSearchResults([]);
+                    setSearchQuery("");
+                  }}
+                >
+                  <Group gap="sm">
+                    {m.poster_path ? (
+                      <img
+                        src={`https://image.tmdb.org/t/p/w92${m.poster_path}`}
+                        alt={m.title}
+                        style={{ width: 40, height: 60, borderRadius: 6, objectFit: "cover" }}
+                      />
+                    ) : (
+                      <Box style={{ width: 40, height: 60, borderRadius: 6, background: "var(--mantine-color-cineSphereDark-3)" }} />
+                    )}
+                    <div>
+                      <Text fw={500} size="sm">{m.title}</Text>
+                      <Text size="xs" c="dimmed">{m.release_date?.slice(0, 4)}</Text>
+                    </div>
+                  </Group>
+                </Paper>
+              ))}
+              {searchQuery.length >= 2 && !searching && !searchResults.length && (
+                <Text size="sm" c="dimmed" ta="center">No movies found</Text>
+              )}
+            </>
+          ) : (
+            <>
+              <Paper p="sm" radius="md" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
+                <Group gap="sm">
+                  {selectedMovie.poster_path && (
+                    <img
+                      src={`https://image.tmdb.org/t/p/w92${selectedMovie.poster_path}`}
+                      alt={selectedMovie.title}
+                      style={{ width: 40, height: 60, borderRadius: 6, objectFit: "cover" }}
+                    />
+                  )}
+                  <div style={{ flex: 1 }}>
+                    <Text fw={600} size="sm">{selectedMovie.title}</Text>
+                    <Text size="xs" c="dimmed">{selectedMovie.release_date?.slice(0, 4)}</Text>
+                  </div>
+                  <Button variant="subtle" size="xs" onClick={() => setSelectedMovie(null)}>
+                    Change
+                  </Button>
+                </Group>
+              </Paper>
+
+              <Group gap={4} justify="center">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <ActionIcon
+                    key={star}
+                    variant="subtle"
+                    size="xl"
+                    color="yellow"
+                    style={{ cursor: "pointer" }}
+                    onMouseEnter={() => setHoverRating(star)}
+                    onMouseLeave={() => setHoverRating(0)}
+                    onClick={() => setRating(star === rating ? 0 : star)}
+                  >
+                    <Star
+                      size={28}
+                      fill={star <= (hoverRating || rating) ? "var(--mantine-color-yellow-5)" : "none"}
+                      color="var(--mantine-color-yellow-5)"
+                    />
+                  </ActionIcon>
+                ))}
+              </Group>
+              {rating > 0 && (
+                <Text ta="center" size="sm" c="dimmed">
+                  {["", "Awful", "Bad", "Okay", "Good", "Great"][rating]}
+                </Text>
+              )}
+
+              <Textarea
+                placeholder="Write your review..."
+                minRows={6}
+                autosize
+                value={reviewText}
+                onChange={(e) => setReviewText(e.currentTarget.value)}
+              />
+
+              <Group justify="flex-end">
+                <Button
+                  variant="gradient"
+                  gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+                  radius="xl"
+                  loading={submitting}
+                  disabled={!reviewText.trim() || !rating}
+                  onClick={handlePublish}
+                >
+                  Publish
+                </Button>
+              </Group>
+            </>
+          )}
         </Stack>
       </Modal>
     </Box>

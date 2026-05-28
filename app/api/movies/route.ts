@@ -5,8 +5,9 @@ import type { TMDBMovieListItem } from "@/lib/tmdb/types";
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
 
-async function fetchFromTMDB<T>(endpoint: string): Promise<T> {
-  const url = `${TMDB_BASE}/${endpoint}?api_key=${API_KEY}&language=en-US`;
+async function fetchFromTMDB<T>(endpoint: string, queryParams: Record<string, string> = {}): Promise<T> {
+  const params = new URLSearchParams({ api_key: API_KEY!, language: "en-US", ...queryParams });
+  const url = `${TMDB_BASE}/${endpoint}?${params}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`TMDB error: ${res.status}`);
   return res.json();
@@ -24,20 +25,16 @@ export async function GET(request: NextRequest) {
   const query = searchParams.get("query");
   const genre = searchParams.get("genre");
   const category = searchParams.get("category") || "trending";
-  const page = Number(searchParams.get("page")) || 1;
+  const page = String(Number(searchParams.get("page")) || 1);
 
   try {
     if (query) {
-      const data = await fetchFromTMDB<TMDBListResponse>(
-        `search/movie?query=${encodeURIComponent(query)}&page=${page}`,
-      );
+      const data = await fetchFromTMDB<TMDBListResponse>("search/movie", { query, page });
       return successResponse(data.results, { page: data.page, totalPages: data.total_pages, total: data.total_results });
     }
 
     if (genre) {
-      const data = await fetchFromTMDB<TMDBListResponse>(
-        `discover/movie?with_genres=${genre}&page=${page}`,
-      );
+      const data = await fetchFromTMDB<TMDBListResponse>("discover/movie", { with_genres: genre, page });
       return successResponse(data.results, { page: data.page, totalPages: data.total_pages, total: data.total_results });
     }
 
@@ -52,7 +49,7 @@ export async function GET(request: NextRequest) {
               ? "movie/upcoming"
               : "trending/movie/day";
 
-    const data = await fetchFromTMDB<TMDBListResponse>(`${endpoint}&page=${page}`);
+    const data = await fetchFromTMDB<TMDBListResponse>(endpoint, { page });
     return successResponse(data.results, { page: data.page, totalPages: data.total_pages, total: data.total_results });
   } catch {
     return errorResponse("Failed to fetch movies");
