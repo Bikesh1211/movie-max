@@ -8,6 +8,7 @@ import { useInViewport } from "@/hooks/useInViewport";
 interface YouTubePlayerProps {
   videoKey: string;
   aspectRatio?: string;
+  playMode?: "click" | "auto";
 }
 
 interface Html5PlayerProps {
@@ -22,29 +23,40 @@ type VideoPlayerProps =
 
 export function VideoPlayer(props: VideoPlayerProps) {
   if (props.type === "youtube") {
-    return <YouTubePlayer videoKey={props.videoKey} aspectRatio={props.aspectRatio} />;
+    return (
+      <YouTubePlayer
+        videoKey={props.videoKey}
+        aspectRatio={props.aspectRatio}
+        playMode={props.playMode}
+      />
+    );
   }
   return <Html5Player src={props.src} poster={props.poster} aspectRatio={props.aspectRatio} />;
 }
 
-function YouTubePlayer({ videoKey, aspectRatio = "16 / 9" }: YouTubePlayerProps) {
+function YouTubePlayer({
+  videoKey,
+  aspectRatio = "16 / 9",
+  playMode = "auto",
+}: YouTubePlayerProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [shouldPlay, setShouldPlay] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
   const { ref, isInView } = useInViewport<HTMLDivElement>({
     threshold: 0,
     rootMargin: "-40% 0px -40% 0px",
   });
 
   useEffect(() => {
-    if (isInView && !shouldPlay) {
-      setShouldPlay(true);
-    } else if (!isInView && shouldPlay) {
-      setShouldPlay(false);
+    if (playMode !== "auto") return;
+    if (isInView && !isPlaying) {
+      setIsPlaying(true);
+    } else if (!isInView && isPlaying) {
+      setIsPlaying(false);
     }
-  }, [isInView, shouldPlay]);
+  }, [isInView, playMode, isPlaying]);
 
-  const handleManualPlay = useCallback(() => {
-    setShouldPlay(true);
+  const handlePlay = useCallback(() => {
+    setIsPlaying(true);
   }, []);
 
   return (
@@ -56,11 +68,11 @@ function YouTubePlayer({ videoKey, aspectRatio = "16 / 9" }: YouTubePlayerProps)
         overflow: "hidden",
         borderRadius: 8,
         background: "#000",
-        cursor: "pointer",
+        cursor: isPlaying ? "default" : "pointer",
       }}
-      onClick={shouldPlay ? undefined : handleManualPlay}
+      onClick={isPlaying ? undefined : handlePlay}
     >
-      {shouldPlay ? (
+      {isPlaying ? (
         <iframe
           ref={iframeRef}
           src={`https://www.youtube.com/embed/${videoKey}?autoplay=1&mute=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3&fs=0&playsinline=1&loop=1&playlist=${videoKey}`}
@@ -80,9 +92,12 @@ function YouTubePlayer({ videoKey, aspectRatio = "16 / 9" }: YouTubePlayerProps)
               position: "absolute",
               inset: 0,
               display: "flex",
+              flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
-              background: "rgba(0,0,0,0.3)",
+              gap: 8,
+              background: "rgba(0,0,0,0.35)",
+              transition: "background 0.2s",
             }}
           >
             <Box
@@ -94,10 +109,25 @@ function YouTubePlayer({ videoKey, aspectRatio = "16 / 9" }: YouTubePlayerProps)
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
+                boxShadow: "0 4px 20px rgba(124,58,237,0.4)",
+                transition: "transform 0.2s",
               }}
             >
               <Play size={24} color="white" fill="white" />
             </Box>
+            {playMode === "click" && (
+              <Box
+                style={{
+                  background: "rgba(0,0,0,0.6)",
+                  borderRadius: 20,
+                  padding: "4px 14px",
+                }}
+              >
+                <Box component="span" style={{ color: "white", fontSize: 13, fontWeight: 600 }}>
+                  Play Trailer
+                </Box>
+              </Box>
+            )}
           </Box>
         </>
       )}

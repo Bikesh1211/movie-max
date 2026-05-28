@@ -11,14 +11,39 @@ interface TMDBVideosResponse {
   results: { key: string; name: string; site: string; type: string }[];
 }
 
+interface TMDBTrendingItem {
+  id: number;
+  title?: string;
+  name?: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  overview: string;
+  media_type: string;
+  release_date?: string;
+  vote_average: number;
+}
+
+interface TMDBTrendingResponse {
+  results: TMDBTrendingItem[];
+}
+
 async function ensureMovieTrailer(
   movieId: number,
-  cachedKey: string | null,
-  cachedName: string | null,
 ): Promise<{ trailerKey: string | null; trailerName: string | null }> {
-  if (cachedKey) return { trailerKey: cachedKey, trailerName: cachedName };
-
   try {
+    const cached = await db
+      .select({ trailerKey: movies.trailerKey, trailerName: movies.trailerName })
+      .from(movies)
+      .where(eq(movies.id, movieId))
+      .limit(1);
+
+    if (cached.length && cached[0].trailerKey && cached[0].trailerKey !== "__none__") {
+      return { trailerKey: cached[0].trailerKey, trailerName: cached[0].trailerName };
+    }
+    if (cached.length && cached[0].trailerKey === "__none__") {
+      return { trailerKey: null, trailerName: null };
+    }
+
     const url = `${TMDB_BASE}/movie/${movieId}/videos?api_key=${API_KEY}&language=en-US`;
     const res = await fetch(url);
     if (!res.ok) return { trailerKey: null, trailerName: null };
@@ -33,14 +58,77 @@ async function ensureMovieTrailer(
         .where(eq(movies.id, movieId));
       return { trailerKey: trailer.key, trailerName: trailer.name };
     }
-    // Mark as checked so we don't re-fetch — store empty string
-    await db
-      .update(movies)
-      .set({ trailerKey: "__none__", trailerName: null })
-      .where(eq(movies.id, movieId));
     return { trailerKey: null, trailerName: null };
   } catch {
     return { trailerKey: null, trailerName: null };
+  }
+}
+
+async function getTrendingMovieTrailers(
+  count: number,
+): Promise<
+  {
+    id: string;
+    type: string;
+    content: string | null;
+    rating: number | null;
+    likes: number;
+    createdAt: Date;
+    videoUrl: string | null;
+    thumbnailUrl: string | null;
+    title: string | null;
+    trailerKey: string | null;
+    trailerName: string | null;
+    caption: string | null;
+    movieId: number | null;
+    movieTitle: string | null;
+    moviePoster: string | null;
+    movieBackdrop: string | null;
+    username: string;
+    displayName: string;
+    avatarUrl: string | null;
+  }[]
+> {
+  try {
+    const url = `${TMDB_BASE}/trending/movie/week?api_key=${API_KEY}&language=en-US`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const data: TMDBTrendingResponse = await res.json();
+    const items = data.results.slice(0, count);
+
+    const results = await Promise.all(
+      items.map(async (item) => {
+        const { trailerKey, trailerName } = await ensureMovieTrailer(item.id);
+        if (!trailerKey) return null;
+
+        const now = new Date();
+        return {
+          id: `trending-${item.id}`,
+          type: "recommended",
+          content: item.overview || null,
+          rating: Math.round(item.vote_average / 2),
+          likes: 0,
+          createdAt: now,
+          videoUrl: null,
+          thumbnailUrl: null,
+          title: null,
+          trailerKey,
+          trailerName,
+          caption: item.overview || null,
+          movieId: item.id,
+          movieTitle: item.title || item.name || null,
+          moviePoster: item.poster_path,
+          movieBackdrop: item.backdrop_path,
+          username: "cineSphere",
+          displayName: "Recommended",
+          avatarUrl: null,
+        };
+      }),
+    );
+
+    return results.filter(Boolean) as NonNullable<typeof results[number]>[];
+  } catch {
+    return [];
   }
 }
 
@@ -97,12 +185,7 @@ export async function GET(request: NextRequest) {
 
   const reviewsData: FeedRow[] = await Promise.all(
     rawReviews.map(async (r) => {
-      const cached = r.trailerKey === "__none__" ? null : r.trailerKey;
-      const { trailerKey, trailerName } = await ensureMovieTrailer(
-        r.movieId,
-        cached,
-        r.trailerName,
-      );
+      const { trailerKey, trailerName } = await ensureMovieTrailer(r.movieId);
       return {
         id: r.id,
         type: "review",
@@ -172,7 +255,9 @@ export async function GET(request: NextRequest) {
     avatarUrl: p.avatarUrl,
   }));
 
-  const merged = [...reviewsData, ...postsData]
+  const trending = offset === 0 ? await getTrendingMovieTrailers(3) : [];
+
+  const merged = [...reviewsData, ...trending, ...postsData]
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, limit);
 

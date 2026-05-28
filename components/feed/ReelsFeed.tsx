@@ -26,7 +26,7 @@ import { CommentsSheet } from "@/components/shared/CommentsSheet";
 
 interface FeedItemData {
   id: string;
-  type: "review" | "reel" | "discussion" | "trailer";
+  type: "review" | "reel" | "discussion" | "trailer" | "recommended";
   content: string | null;
   rating: number | null;
   likes: number;
@@ -159,10 +159,20 @@ export function ReelsFeed() {
 
               {/* Video player (trailer or reel) */}
               {item.trailerKey && (
-                <VideoPlayer type="youtube" videoKey={item.trailerKey} aspectRatio="16 / 9" />
+                <VideoPlayer
+                  type="youtube"
+                  videoKey={item.trailerKey}
+                  aspectRatio="16 / 9"
+                  playMode={item.type === "review" ? "click" : "auto"}
+                />
               )}
               {!item.trailerKey && item.videoUrl && (
-                <VideoPlayer type="html5" src={item.videoUrl} poster={item.thumbnailUrl ?? undefined} aspectRatio="9 / 16" />
+                <VideoPlayer
+                  type="html5"
+                  src={item.videoUrl}
+                  poster={item.thumbnailUrl ?? undefined}
+                  aspectRatio="9 / 16"
+                />
               )}
 
               {/* Movie info + content */}
