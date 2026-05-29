@@ -6,6 +6,7 @@ import {
   boolean,
   timestamp,
   jsonb,
+  index,
   uniqueIndex,
   primaryKey,
 } from "drizzle-orm/pg-core";
@@ -31,8 +32,29 @@ export const users = pgTable("users", {
   bannerUrl: text("banner_url"),
   isCreator: boolean("is_creator").notNull().default(false),
   email: text("email").notNull(),
+  onboardingCompletedAt: timestamp("onboarding_completed_at"),
   ...timestamps,
 });
+
+// ─── User Preferences (key-value store) ───
+export const userPreferences = pgTable(
+  "user_preferences",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    value: jsonb("value").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.key] }),
+  }),
+);
 
 // ─── Movies (cached from TMDB) ───
 export const movies = pgTable("movies", {
@@ -203,7 +225,13 @@ export const activityEvents = pgTable("activity_events", {
   targetId: text("target_id"),
   metadata: jsonb("metadata").$type<Record<string, unknown>>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => ({
+  userIdCreatedAtIdx: index("activity_events_user_id_created_at_idx").on(
+    table.userId,
+    table.createdAt,
+  ),
+  createdAtIdx: index("activity_events_created_at_idx").on(table.createdAt),
+}));
 
 // ─── Notifications ───
 export const notifications = pgTable("notifications", {

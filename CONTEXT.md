@@ -24,7 +24,9 @@
 - **Auth-required**: All routes require authentication. Unauthenticated users are redirected to `/auth/login`.
 - **Public routes**: Only `/auth/login`, `/auth/register`, `/auth/forgot-password`, and Clerk webhook/TMDB image proxy are publicly accessible.
 - **Post-auth redirect**: After login, users are returned to the page they originally requested via `?redirect_url` parameter.
-- **Registration**: Available at `/auth/register`, links back to login for existing users.
+- **Registration**: Available at `/auth/register`. After signup, new users are redirected to `/onboarding`.
+- **Onboarding guard**: The main layout (`(main)/layout.tsx`) checks `onboarding_completed_at` on every page load. If null, the user is redirected to `/onboarding`. This applies to both new and existing users who haven't completed onboarding.
+- **Onboarding flow**: 3-step wizard at `/onboarding` — (1) pick favorite TMDB genres, (2) follow suggested users (ordered by follower count), (3) search a movie → add to watchlist or write a quick review (skippable). On completion, genres are saved to `user_preferences` and `onboarding_completed_at` is set.
 
 ## Motion & Animation
 
@@ -122,6 +124,7 @@
 - **Watchlist**: User-curated collection of saved movies with optional folders/collections, shareable URLs, and diary integration.
 - **Movie Diary**: Personal tracking of watched movies with date, rating, mood, rewatch count, theater flag, and notes.
 - **Community**: User-created themed groups (genre, director, franchise, anime, discussion) with feed, moderators, pinned posts, events, and live discussions.
+- **User Preference**: A key-value pair stored in `user_preferences` table (composite PK on `userId` + `key`). Used for user-configurable settings like `favorite_genres`. Stored as JSONB for type flexibility.
 - **Creator**: A user with a verified/public profile who produces content (reviews, reels, posts) and may access analytics, monetization, and brand collaboration features.
 
 ## User Types
