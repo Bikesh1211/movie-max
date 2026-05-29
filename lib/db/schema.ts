@@ -6,6 +6,7 @@ import {
   boolean,
   timestamp,
   jsonb,
+  index,
   uniqueIndex,
   primaryKey,
 } from "drizzle-orm/pg-core";
@@ -203,7 +204,13 @@ export const activityEvents = pgTable("activity_events", {
   targetId: text("target_id"),
   metadata: jsonb("metadata").$type<Record<string, unknown>>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => ({
+  userIdCreatedAtIdx: index("activity_events_user_id_created_at_idx").on(
+    table.userId,
+    table.createdAt,
+  ),
+  createdAtIdx: index("activity_events_created_at_idx").on(table.createdAt),
+}));
 
 // ─── Notifications ───
 export const notifications = pgTable("notifications", {
