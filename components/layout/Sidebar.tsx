@@ -14,13 +14,17 @@ import {
 import {
   Bell,
   Bookmark,
+  Calendar,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
   Compass,
+  Film,
   Home,
   LogIn,
   LogOut,
   Mail,
+  MessageSquare,
   Moon,
   Plus,
   Search,
@@ -37,15 +41,23 @@ interface SidebarProps {
   onToggleMobile: () => void;
 }
 
-const navItems = [
+const discoverItems = [
   { label: "Home", icon: Home, href: "/" },
-  { label: "Search", icon: Search, href: "/search" },
-  { label: "Create", icon: Plus, href: "/create" },
+  { label: "Reels", icon: Clapperboard, href: "/?tab=reels" },
+  { label: "Clips", icon: Film, href: "/clips" },
+  { label: "Reviews", icon: MessageSquare, href: "/reviews" },
+  { label: "Upcoming", icon: Calendar, href: "/upcoming" },
+  { label: "Explore", icon: Compass, href: "/explore" },
+];
+
+const socialItems = [
   { label: "Messages", icon: Mail, href: "/messages" },
   { label: "Notifications", icon: Bell, href: "/notifications" },
-  { label: "Profile", icon: User, href: "/profile" },
+];
+
+const libraryItems = [
   { label: "Library", icon: Bookmark, href: "/library" },
-  { label: "Explore", icon: Compass, href: "/explore" },
+  { label: "Profile", icon: User, href: "/profile" },
 ];
 
 export function AppSidebar({
@@ -89,7 +101,85 @@ export function AppSidebar({
         <Divider mb="sm" />
 
         <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
-          {navItems.map((item) => {
+          <Text size="xs" fw={600} c="dimmed" px="sm" pb={4} style={{ letterSpacing: 1, textTransform: "uppercase" }}>
+            {desktopOpened ? "Discover" : ""}
+          </Text>
+          {discoverItems.map((item) => {
+            const isActive = pathname === item.href;
+            const link = (
+              <NavLink
+                key={item.href}
+                component={Link}
+                href={item.href}
+                label={desktopOpened ? item.label : undefined}
+                leftSection={<item.icon size={20} />}
+                active={isActive}
+                variant="filled"
+                color={isActive ? "cineSphereViolet" : undefined}
+                style={{ borderRadius: "var(--mantine-radius-md)" }}
+                p="sm"
+              />
+            );
+
+            if (!desktopOpened) {
+              return (
+                <Tooltip
+                  key={item.href}
+                  label={item.label}
+                  position="right"
+                  offset={8}
+                >
+                  {link}
+                </Tooltip>
+              );
+            }
+            return link;
+          })}
+        </Stack>
+
+        <Divider my="sm" />
+
+        <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
+          <Text size="xs" fw={600} c="dimmed" px="sm" pb={4} style={{ letterSpacing: 1, textTransform: "uppercase" }}>
+            {desktopOpened ? "Social" : ""}
+          </Text>
+          {socialItems.map((item) => {
+            const isActive = pathname === item.href;
+            const link = (
+              <NavLink
+                key={item.href}
+                component={Link}
+                href={item.href}
+                label={desktopOpened ? item.label : undefined}
+                leftSection={<item.icon size={20} />}
+                active={isActive}
+                variant="filled"
+                color={isActive ? "cineSphereViolet" : undefined}
+                style={{ borderRadius: "var(--mantine-radius-md)" }}
+                p="sm"
+              />
+            );
+
+            if (!desktopOpened) {
+              return (
+                <Tooltip
+                  key={item.href}
+                  label={item.label}
+                  position="right"
+                  offset={8}
+                >
+                  {link}
+                </Tooltip>
+              );
+            }
+            return link;
+          })}
+        </Stack>
+
+        <Divider my="sm" />
+
+        <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
+          {libraryItems.map((item) => {
             const isActive = pathname === item.href;
             const link = (
               <NavLink

@@ -1,16 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Box } from "@mantine/core";
+import { useSearchParams } from "next/navigation";
 
 import { FeedTabs, type FeedTab } from "@/components/feed/FeedTabs";
 import { HomeFeedTab } from "@/components/feed/HomeFeedTab";
 import { ReelsFeedTab } from "@/components/feed/ReelsFeedTab";
-import { ReviewsFeedTab } from "@/components/feed/ReviewsFeedTab";
-import { UpcomingFeedTab } from "@/components/feed/UpcomingFeedTab";
 
 export default function HomePage() {
+  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<FeedTab>("home");
+
+  useEffect(() => {
+    if (searchParams.get("tab") === "reels") {
+      setActiveTab("reels");
+    }
+  }, [searchParams]);
 
   return (
     <Box>
@@ -29,15 +35,7 @@ export default function HomePage() {
         <FeedTabs activeTab={activeTab} onTabChange={setActiveTab} />
       </Box>
 
-      {activeTab === "home" ? (
-        <HomeFeedTab />
-      ) : activeTab === "reels" ? (
-        <ReelsFeedTab />
-      ) : activeTab === "upcoming" ? (
-        <UpcomingFeedTab />
-      ) : (
-        <ReviewsFeedTab />
-      )}
+      {activeTab === "home" ? <HomeFeedTab /> : <ReelsFeedTab />}
     </Box>
   );
 }
