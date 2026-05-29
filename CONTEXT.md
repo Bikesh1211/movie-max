@@ -8,9 +8,9 @@
 
 ## Navigation
 
-- **Primary Navigation (mobile)**: Bottom tab bar — Home | Search | Create (+) | Notifications | Profile.
+- **Primary Navigation (mobile)**: Bottom tab bar — Home | Search | Create (+) | Messages | Notifications | Profile.
 - **Create (+)**: Central, prominent action for posting reviews, reels, and content.
-- **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Hybrid — bottom tabs on mobile, sidebar on desktop.
+- **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Items: Home, Search, Create, Messages, Notifications, Profile, Library, Explore. Hybrid — bottom tabs on mobile, sidebar on desktop.
 
 ## Notifications
 
@@ -125,6 +125,9 @@
 - **Movie Diary**: Personal tracking of watched movies with date, rating, mood, rewatch count, theater flag, and notes.
 - **Community**: User-created themed groups (genre, director, franchise, anime, discussion) with feed, moderators, pinned posts, events, and live discussions.
 - **User Preference**: A key-value pair stored in `user_preferences` table (composite PK on `userId` + `key`). Used for user-configurable settings like `favorite_genres`. Stored as JSONB for type flexibility.
+- **Conversation**: A persistent 1:1 thread between two users for movie recommendations. Stored in `conversations` table with sorted participant pair (unique constraint prevents duplicate conversations between the same pair).
+- **Conversation Message**: A single unit within a conversation. Can be type `"movie"` (references a movie via `movieId`) or `"text"` (plain text reply). Movie-type messages display the poster, title, and a "View Movie" link. Stored in `conversation_messages` table chronologically.
+- **Recommend**: The action of sharing a movie recommendation to a followed friend. Triggered from the movie detail page via a "Recommend" button that opens a friend selector modal. Creates a conversation (or reuses existing), inserts a movie-type message, and navigates to the thread.
 - **Creator**: A user with a verified/public profile who produces content (reviews, reels, posts) and may access analytics, monetization, and brand collaboration features.
 
 ## User Types
@@ -139,4 +142,4 @@
 - **Follow**: Directed relationship between two users enabling feed curation.
 - **Like**: Positive reaction to content (reel, review, post, comment).
 - **Comment**: Textual response attached to content, supports nesting.
-- **Share**: Repost or forward content to followers or external platforms.
+- **Share**: Repost or forward content to external platforms via native OS share sheet (Web Share API / clipboard copy). Distinct from **Recommend**, which sends a movie directly into a friend's conversation thread.

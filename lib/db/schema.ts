@@ -233,6 +233,50 @@ export const activityEvents = pgTable("activity_events", {
   createdAtIdx: index("activity_events_created_at_idx").on(table.createdAt),
 }));
 
+// ─── Conversations (movie recommendations between 2 users) ───
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: text("id")
+      .primaryKey()
+      .$default(() => createId()),
+    participant1Id: text("participant_1_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    participant2Id: text("participant_2_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    lastMessageAt: timestamp("last_message_at").notNull().defaultNow(),
+    lastMessagePreview: text("last_message_preview"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    participantPairIdx: uniqueIndex("conversations_participant_pair_idx").on(
+      table.participant1Id,
+      table.participant2Id,
+    ),
+  }),
+);
+
+// ─── Conversation Messages ───
+export const conversationMessages = pgTable("conversation_messages", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  conversationId: text("conversation_id")
+    .notNull()
+    .references(() => conversations.id, { onDelete: "cascade" }),
+  senderId: text("sender_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  type: text("type", { enum: ["movie", "text"] }).notNull(),
+  movieId: integer("movie_id").references(() => movies.id, {
+    onDelete: "set null",
+  }),
+  content: text("content"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // ─── Notifications ───
 export const notifications = pgTable("notifications", {
   id: text("id")

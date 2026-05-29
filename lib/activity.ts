@@ -14,7 +14,8 @@ export type ActivityType =
   | "follow"
   | "like_review"
   | "like_post"
-  | "comment";
+  | "comment"
+  | "message";
 
 export async function logActivity(
   userId: string,
