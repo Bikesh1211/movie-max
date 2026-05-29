@@ -59,5 +59,5 @@ export async function GET(request: NextRequest) {
     },
   }));
 
-  return successResponse(items, { meta: { hasMore, offset: offset + limit } });
+  return successResponse(items, { meta: { hasMore, offset: offset + limit } }, 30);
 }

@@ -302,6 +302,8 @@ export const activityEvents = pgTable("activity_events", {
     table.createdAt,
   ),
   createdAtIdx: index("activity_events_created_at_idx").on(table.createdAt),
+  metadataIdx: index("activity_events_metadata_idx")
+    .using("gin", table.metadata),
 }));
 
 // ─── Conversations (movie recommendations between 2 users) ───
@@ -364,5 +366,13 @@ export const notifications = pgTable("notifications", {
   message: text("message"),
   link: text("link"),
   isRead: boolean("is_read").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ─── TMDB Cache (API response cache) ───
+export const tmdbCache = pgTable("tmdb_cache", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
