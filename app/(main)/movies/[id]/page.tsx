@@ -10,6 +10,7 @@ import {
   Button,
   Group,
   Image,
+  Modal,
   Paper,
   ScrollArea,
   Stack,
@@ -17,7 +18,7 @@ import {
   Textarea,
   Title,
 } from "@mantine/core";
-import { Bookmark, ChevronRight, Heart, PlayCircle, Share2, Star } from "lucide-react";
+import { Bookmark, ChevronRight, Heart, PlayCircle, Send, Share2, Star } from "lucide-react";
 
 import { tmdbImage } from "@/lib/tmdb/client";
 import type { TMDBCastMember, TMDBMovie } from "@/lib/tmdb/types";
@@ -66,6 +67,34 @@ export default function MovieDetailsPage() {
   const [reviewText, setReviewText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const reviewRef = useRef<HTMLDivElement>(null);
+  const [recommendOpen, setRecommendOpen] = useState(false);
+  const [friends, setFriends] = useState<{ id: string; displayName: string; avatarUrl: string | null }[]>([]);
+  const [recommending, setRecommending] = useState(false);
+
+  const openRecommend = async () => {
+    setRecommendOpen(true);
+    if (friends.length === 0) {
+      try {
+        const res = await fetch("/api/messages/friends");
+        const json = await res.json();
+        setFriends(json.data || []);
+      } catch {}
+    }
+  };
+
+  const sendRecommendation = async (friendId: string) => {
+    setRecommending(true);
+    try {
+      await fetch("/api/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipientId: friendId, movieId: Number(id) }),
+      });
+      setRecommendOpen(false);
+      window.location.href = `/messages/${friendId}`;
+    } catch {}
+    setRecommending(false);
+  };
 
   useEffect(() => {
     fetch(`/api/movies/${id}`)
@@ -208,6 +237,7 @@ export default function MovieDetailsPage() {
                     Watchlist
                   </Button>
                   <Button variant="outline" radius="xl" leftSection={<Star size={16} />}>Rate</Button>
+                  <Button variant="subtle" radius="xl" leftSection={<Send size={16} />} onClick={openRecommend}>Recommend</Button>
                   <Button variant="subtle" radius="xl" leftSection={<Share2 size={16} />}>Share</Button>
                 </Group>
               </Box>
@@ -369,6 +399,36 @@ export default function MovieDetailsPage() {
           </Box>
         </Stack>
       </Box>
+
+      <Modal
+        opened={recommendOpen}
+        onClose={() => setRecommendOpen(false)}
+        title="Recommend to a friend"
+        centered
+      >
+        {friends.length === 0 ? (
+          <Text c="dimmed" ta="center" py="md">You're not following anyone yet.</Text>
+        ) : (
+          <Stack gap="xs">
+            {friends.map((friend) => (
+              <Paper
+                key={friend.id}
+                p="sm"
+                radius="md"
+                style={{ cursor: "pointer", background: "var(--mantine-color-gray-8)" }}
+                onClick={() => sendRecommendation(friend.id)}
+              >
+                <Group gap="sm">
+                  <Avatar src={friend.avatarUrl} size="sm" radius="xl" color="violet">
+                    {friend.displayName.charAt(0)}
+                  </Avatar>
+                  <Text size="sm">{friend.displayName}</Text>
+                </Group>
+              </Paper>
+            ))}
+          </Stack>
+        )}
+      </Modal>
     </Box>
   );
 }

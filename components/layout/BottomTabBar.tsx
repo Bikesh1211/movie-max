@@ -2,7 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { ActionIcon, Box, Paper } from "@mantine/core";
-import { Bell, Home, LogIn, Plus, Search, User } from "lucide-react";
+import { Bell, Home, LogIn, Mail, Plus, Search, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -10,6 +10,7 @@ const tabItems = [
   { label: "Home", icon: Home, href: "/" },
   { label: "Search", icon: Search, href: "/search" },
   { label: "Create", icon: Plus, href: "/create", prominent: true },
+  { label: "Messages", icon: Mail, href: "/messages", requiresAuth: true as const },
   { label: "Notifications", icon: Bell, href: "/notifications" },
   { label: "Profile", icon: User, href: "/profile", requiresAuth: true as const },
 ];
