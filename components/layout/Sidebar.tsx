@@ -30,6 +30,7 @@ import {
   Search,
   Sun,
   Swords,
+  Tv,
   User,
   X,
 } from "lucide-react";
@@ -45,6 +46,7 @@ interface SidebarProps {
 
 const discoverItems = [
   { label: "Home", icon: Home, href: "/" },
+  { label: "Movies", icon: Tv, href: "/movies" },
   { label: "Reels", icon: Clapperboard, href: "/?tab=reels" },
   { label: "Clips", icon: Film, href: "/clips" },
   { label: "Reviews", icon: MessageSquare, href: "/reviews" },

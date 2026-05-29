@@ -26,6 +26,28 @@ const TABS = [
   { label: "Upcoming", value: "upcoming" },
 ];
 
+const GENRES = [
+  { id: 28, label: "Action" },
+  { id: 12, label: "Adventure" },
+  { id: 16, label: "Animation" },
+  { id: 35, label: "Comedy" },
+  { id: 80, label: "Crime" },
+  { id: 99, label: "Documentary" },
+  { id: 18, label: "Drama" },
+  { id: 10751, label: "Family" },
+  { id: 14, label: "Fantasy" },
+  { id: 36, label: "History" },
+  { id: 27, label: "Horror" },
+  { id: 10402, label: "Music" },
+  { id: 9648, label: "Mystery" },
+  { id: 10749, label: "Romance" },
+  { id: 878, label: "Sci-Fi" },
+  { id: 10770, label: "TV Movie" },
+  { id: 53, label: "Thriller" },
+  { id: 10752, label: "War" },
+  { id: 37, label: "Western" },
+];
+
 function MovieGrid({ movies }: { movies: TMDBMovieListItem[] }) {
   if (!movies?.length) {
     return (
@@ -75,11 +97,11 @@ function MovieGrid({ movies }: { movies: TMDBMovieListItem[] }) {
 
 export default function MoviesPage() {
   const [tab, setTab] = useState("trending");
+  const [genre, setGenre] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [results, setResults] = useState<TMDBMovieListItem[] | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // read initial tab from URL
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get("tab");
@@ -130,12 +152,12 @@ export default function MoviesPage() {
         <>
           <SegmentedControl
             value={tab}
-            onChange={setTab}
+            onChange={(v) => { setTab(v); setGenre(null); }}
             data={TABS}
             radius="xl"
             size="sm"
             color="cineSphereViolet"
-            mb="xl"
+            mb="md"
             styles={{
               root: {
                 background: "var(--mantine-color-cineSphereDark-1)",
@@ -143,24 +165,65 @@ export default function MoviesPage() {
               },
             }}
           />
-          <MovieGridTab tab={tab} />
+
+          {/* Genre pills */}
+          <Box
+            style={{
+              display: "flex",
+              gap: 6,
+              overflowX: "auto",
+              paddingBottom: 6,
+              marginBottom: 20,
+              scrollbarWidth: "none",
+            }}
+          >
+            {GENRES.map((g) => (
+              <Box
+                key={g.id}
+                component="button"
+                onClick={() => setGenre(genre === g.id ? null : g.id)}
+                style={{
+                  padding: "5px 14px",
+                  borderRadius: 20,
+                  border: "none",
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  flexShrink: 0,
+                  background:
+                    genre === g.id
+                      ? "linear-gradient(135deg, #7c3aed, #ec4899)"
+                      : "rgba(255,255,255,0.06)",
+                  color: genre === g.id ? "#fff" : "rgba(255,255,255,0.55)",
+                  transition: "all 0.2s ease",
+                }}
+              >
+                {g.label}
+              </Box>
+            ))}
+          </Box>
+
+          <MovieGridTab tab={tab} genre={genre} />
         </>
       )}
     </Box>
   );
 }
 
-function MovieGridTab({ tab }: { tab: string }) {
+function MovieGridTab({ tab, genre }: { tab: string; genre: number | null }) {
   const [movies, setMovies] = useState<TMDBMovieListItem[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/movies?category=${tab}`)
+    let url = `/api/movies?category=${tab}`;
+    if (genre) url += `&genre=${genre}`;
+    fetch(url)
       .then((r) => r.json())
       .then((json) => { setMovies(json.data); setLoading(false); })
       .catch(() => setLoading(false));
-  }, [tab]);
+  }, [tab, genre]);
 
   if (loading) {
     return (
