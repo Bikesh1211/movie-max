@@ -255,7 +255,7 @@ export const likes = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    targetType: text("target_type", { enum: ["review", "comment", "post", "matchup"] }).notNull(),
+    targetType: text("target_type", { enum: ["review", "comment", "post", "matchup", "reel"] }).notNull(),
     targetId: text("target_id").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -276,7 +276,7 @@ export const comments = pgTable("comments", {
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  targetType: text("target_type", { enum: ["review", "post", "matchup"] }).notNull(),
+  targetType: text("target_type", { enum: ["review", "post", "matchup", "reel"] }).notNull(),
   targetId: text("target_id").notNull(),
   parentId: text("parent_id"),
   content: text("content").notNull(),
