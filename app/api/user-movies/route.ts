@@ -11,6 +11,40 @@ import { requireAuth } from "@/lib/auth/clerk";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { logActivity } from "@/lib/activity";
 import { addXP } from "@/lib/xp";
+import type { TMDBMovie } from "@/lib/tmdb/types";
+
+const TMDB_BASE = "https://api.themoviedb.org/3";
+const TMDB_API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+
+async function ensureMovieExists(movieId: number): Promise<void> {
+  const existing = await db
+    .select({ id: movies.id })
+    .from(movies)
+    .where(eq(movies.id, movieId))
+    .limit(1)
+    .then((r) => r[0]);
+
+  if (existing) return;
+
+  const url = `${TMDB_BASE}/movie/${movieId}?api_key=${TMDB_API_KEY}&language=en-US`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`TMDB error: ${res.status}`);
+  const movie = (await res.json()) as TMDBMovie;
+
+  await db
+    .insert(movies)
+    .values({
+      id: movie.id,
+      title: movie.title,
+      overview: movie.overview,
+      posterPath: movie.poster_path,
+      backdropPath: movie.backdrop_path,
+      releaseDate: movie.release_date,
+      voteAverage: movie.vote_average,
+      genres: movie.genres,
+    })
+    .onConflictDoNothing({ target: movies.id });
+}
 
 export type Status = "plan_to_watch" | "watching" | "watched";
 
@@ -79,6 +113,9 @@ export async function POST(request: NextRequest) {
   if (rating !== undefined && rating !== null && (rating < 1 || rating > 5)) {
     return badRequest("Rating must be between 1 and 5");
   }
+
+  // Ensure the movie exists in the local DB (fetch from TMDB if needed)
+  await ensureMovieExists(Number(movieId));
 
   // Check existing
   const existing = await db

@@ -76,11 +76,19 @@
 
 ## Reels
 
-- **Immersive vertical feed**: Full-viewport slides with auto-playing YouTube trailers. Touch-swipe, mouse wheel, and keyboard (arrow up/down) navigation.
+- **Two-column layout (desktop)**: Left panel = short-form reels feed (vertical swipe navigation). Right panel = Discovery section comprising (a) collapsible movie search + personalized recommendations at top, (b) infinite auto-playing trailer feed at bottom.
+- **Left panel video crop**: YouTube trailers are center-cropped (zoom-crop) to fill the available column area, preserving the immersive short-form feel.
+- **Right panel collapsible**: The search+recommendations top section collapses via a chevron toggle, giving the trailer player more room. On collapse, the search bar stays visible in compact form.
+- **Responsive**: Two columns on desktop (≥1024px). Mobile retains the current full-viewport single-column immersive reels layout. On mobile, the right panel's content (search, recommendations, trailer feed) is accessible via a bottom drawer — a drag-up handle at the bottom of the reels screen opens it without navigating away.
+- **Independent playback**: The left panel's current reel and the right panel's trailer feed play independently — scrolling/swiping in one panel does not interrupt the other.
 - **Auto-advance**: When a trailer finishes playing, the feed automatically scrolls to the next reel. No manual looping — each trailer plays once then advances.
+- **Reel actions**: Each reel has Like (existing `likes` table, `targetType: "reel"`), Comment (existing `CommentsSheet` component), Share (Web Share API), and Save (adds movie to watchlist via existing `POST /api/watchlist`). All four are wired to real endpoints. A filled bookmark icon indicates the movie is already in the watchlist.
+- **Mixed content**: The left panel feed mixes TMDB YouTube trailers (~70%) with user-uploaded reels (~30%) — review clips, fan edits, reactions. Each item shows a type badge (Trailer vs Reel).
 - **Session freshness**: Each page load uses a random seed to offset the TMDB window, ensuring different trailers on every visit/refresh.
 - **Infinite scroll with eviction**: Old reels are trimmed as new ones load (max 12 kept). Previously fetched data is removed — each scroll gives fresh content.
-- **Full-screen player**: Tap any reel to open a full-screen modal player with related movies panel. Trailer resumes from where it was in the reel view. Modal auto-closes when its trailer ends.
+- **Right panel — Movie search**: TMDB-scoped movie search bar. Results display poster, title, rating, and a quick-action (view details / add to watchlist).
+- **Right panel — Recommendations**: Personalized movie recommendations based on user history (watched, favorite genres, followed users' activity). Falls back to trending when no history exists. Tapping a recommendation's poster/play area plays its trailer in the bottom player. A "View details" link navigates to `/movies/[id]`.
+- **Right panel — Infinite trailer feed**: Sequential autoplay of TMDB movie trailers in a dedicated player area. Muted by default. Queue starts from the top recommendation; clicking a search result or recommendation adds its trailer to the queue. Falls back to TMDB trending trailers when the queue is empty. Repeat prevention: 20-minute sliding time window — once a trailer plays, its `movieId` is blacklisted for 20 minutes before it can appear again. UI: card-over-video layout — player with overlaid poster + title + progress bar, and a compact "Up next" queue row below.
 
 ## Movie Details Page
 
@@ -89,9 +97,10 @@
 
 ## Home Feed
 
-- **Feed Tabs**: "For You" | "Reels" | "Reviews" | "Upcoming". "For You" is the default tab.
-- **For You feed**: A personalized social activity feed showing actions from followed users — reviews, ratings, watchlist additions, posts, follows, likes, and comments. Each activity card shows the user avatar, action type, movie info (poster + title), and interaction buttons (like, comment, share, save).
-- **Content**: Mixed feed blending reels, reviews, trailer posts, discussions, and social activity — structured as a unified vertical scroll.
+- **Feed**: "For You" is the sole home feed — a personalized social activity feed showing actions from followed users (reviews, ratings, watchlist additions, posts, follows, likes, comments). Each activity card shows the user avatar, action type, movie info (poster + title), and interaction buttons (like, comment, share, save).
+- **Top Bar**: A cinematic gradient greeting banner at the top of the page with time-based greeting ("Good morning/afternoon/evening", user's first name), today's date, and "What are you watching today?" subtitle. Below it, a featured trending movie spotlight card, an XP progress card (level, XP bar, 4 stat counters, earn-XP hints), top-genre taste pills, and 4 glossy quick-action cards (Write Review, Browse Movies, Find Friends, Start Battle).
+- **Reels**: Removed from the home page. Now a standalone page at `/reels`, accessible only from the sidebar.
+- **Content**: Mixed feed blending reviews, trailer posts, discussions, and social activity — structured as a unified vertical scroll.
 - **Activity tracking**: User actions are logged to an `activity_events` table and queried by following-relationship. Activities include `review`, `watchlist_add`, `rating`, `post`, `follow`, `like_review`, `like_post`, and `comment`.
 - **Video auto-play**: When a card enters the viewport, its video auto-plays muted. Tap to unmute. Pauses on scroll away.
 - **Comment action**: Opens a bottom sheet / modal overlay with the comment thread and input.
@@ -111,7 +120,8 @@
 ## Core Concepts
 
 - **Movie**: A film entity with TMDB-backed metadata (title, description, release date, runtime, genres, cast, crew, ratings, posters, backdrops, trailers, streaming availability).
-- **Reel**: A short-form vertical video (TikTok/Instagram Reels style) — can be movie clips, trailer edits, reviews, reactions, memes, or analysis. Uploaded by users via UploadThing.
+- **Movie Diary**: A personal chronological log of movies the user has watched. Each entry records a movie, its rating (1–5 stars), a personal note, and the watched date. Entries are stored in `userMovieEntries` with `status="watched"`. The diary page at `/diary` shows entries grouped by month with a stats bar (total watched, this month, day streak) and a searchable "Add to Diary" modal.
+- **Reel**: A short-form video in the reels feed — can be a TMDB YouTube trailer or a user-uploaded video clip (review, edit, reaction, meme, analysis). Shown in the left panel of the `/reels` page on desktop or as full-viewport feed on mobile. Each reel displays movie metadata (title, year, rating, genre tags) and action buttons (like, comment, share, save).
 - **Upcoming**: A feed tab showing soon-to-be-released movies (via TMDB upcoming endpoint), enriched with full details (genres, runtime, status, countdown badge). Cards are horizontal layout with poster left and details right. Top 10 sorted by release date, with a "View All" link to the full `/movies` catalog.
 - **Review**: User-generated critique of a movie, supports ratings (1-5 star), text content. Auto-attaches the reviewed movie's YouTube trailer from TMDB.
 - **Feed Item**: A unified content unit in the home feed. Can be a Review, Reel, Trailer Post, Discussion, or Activity Event.

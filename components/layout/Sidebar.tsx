@@ -13,12 +13,12 @@ import {
 } from "@mantine/core";
 import {
   Bell,
+  BookMarked,
   Bookmark,
   Calendar,
   ChevronLeft,
   ChevronRight,
   Clapperboard,
-  Compass,
   Film,
   Home,
   LogIn,
@@ -30,6 +30,7 @@ import {
   Search,
   Sun,
   Swords,
+  Tv,
   User,
   X,
 } from "lucide-react";
@@ -45,12 +46,13 @@ interface SidebarProps {
 
 const discoverItems = [
   { label: "Home", icon: Home, href: "/" },
-  { label: "Reels", icon: Clapperboard, href: "/?tab=reels" },
+  { label: "Movies", icon: Tv, href: "/movies" },
+  { label: "Reels", icon: Clapperboard, href: "/reels" },
   { label: "Clips", icon: Film, href: "/clips" },
   { label: "Reviews", icon: MessageSquare, href: "/reviews" },
   { label: "Upcoming", icon: Calendar, href: "/upcoming" },
   { label: "Battles", icon: Swords, href: "/battles" },
-  { label: "Explore", icon: Compass, href: "/explore" },
+  { label: "Diary", icon: BookMarked, href: "/diary" },
 ];
 
 const socialItems = [

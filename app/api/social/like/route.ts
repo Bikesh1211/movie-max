@@ -21,9 +21,9 @@ export async function POST(request: NextRequest) {
   const { targetType: rawType, targetId } = body as { targetType: string; targetId: string };
 
   if (!rawType || !targetId) return badRequest("targetType and targetId are required");
-  if (rawType !== "review" && rawType !== "comment" && rawType !== "post" && rawType !== "matchup")
-    return badRequest("targetType must be 'review', 'comment', 'post', or 'matchup'");
-  const targetType: "review" | "comment" | "post" | "matchup" = rawType;
+  if (rawType !== "review" && rawType !== "comment" && rawType !== "post" && rawType !== "matchup" && rawType !== "reel")
+    return badRequest("targetType must be 'review', 'comment', 'post', 'matchup', or 'reel'");
+  const targetType: "review" | "comment" | "post" | "matchup" | "reel" = rawType;
 
   const existing = await db
     .select()
@@ -142,9 +142,9 @@ export async function DELETE(request: NextRequest) {
   const targetId = searchParams.get("targetId");
 
   if (!rawType || !targetId) return badRequest("targetType and targetId are required");
-  if (rawType !== "review" && rawType !== "comment" && rawType !== "post" && rawType !== "matchup")
-    return badRequest("targetType must be 'review', 'comment', 'post', or 'matchup'");
-  const targetType: "review" | "comment" | "post" | "matchup" = rawType;
+  if (rawType !== "review" && rawType !== "comment" && rawType !== "post" && rawType !== "matchup" && rawType !== "reel")
+    return badRequest("targetType must be 'review', 'comment', 'post', 'matchup', or 'reel'");
+  const targetType: "review" | "comment" | "post" | "matchup" | "reel" = rawType;
 
   await db
     .delete(likes)

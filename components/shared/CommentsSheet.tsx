@@ -30,7 +30,7 @@ interface Comment {
 interface CommentsSheetProps {
   opened: boolean;
   onClose: () => void;
-  targetType: "review" | "post";
+  targetType: "review" | "post" | "reel";
   targetId: string;
 }
 

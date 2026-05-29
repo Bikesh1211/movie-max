@@ -12,7 +12,7 @@ import { eq, desc, sql } from "drizzle-orm";
 import { logActivity } from "@/lib/activity";
 import { addXP } from "@/lib/xp";
 
-const VALID_TARGETS = ["review", "post", "matchup"] as const;
+const VALID_TARGETS = ["review", "post", "matchup", "reel"] as const;
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     return badRequest("targetType and targetId are required");
   }
   if (!VALID_TARGETS.includes(targetType as typeof VALID_TARGETS[number])) {
-    return badRequest("targetType must be 'review', 'post', or 'matchup'");
+    return badRequest("targetType must be 'review', 'post', 'matchup', or 'reel'");
   }
 
   const data = await db
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
     return badRequest("targetType, targetId, and content are required");
   }
   if (!VALID_TARGETS.includes(targetType)) {
-    return badRequest("targetType must be 'review', 'post', or 'matchup'");
+    return badRequest("targetType must be 'review', 'post', 'matchup', or 'reel'");
   }
 
   const comment = await db

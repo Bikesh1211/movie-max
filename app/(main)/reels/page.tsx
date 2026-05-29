@@ -1,212 +1,204 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
-import {
-  ActionIcon,
-  Avatar,
-  Box,
-  Image,
-  Text,
-} from "@mantine/core";
-import {
-  Heart,
-  MessageCircle,
-  Share2,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { Box, Text, Center, Loader } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import { useMantineTheme } from "@mantine/core";
+import { ReelsFeedPanel } from "@/components/reels/ReelsFeedPanel";
+import { DiscoveryPanel } from "@/components/reels/DiscoveryPanel";
+import { MobileReelDrawer } from "@/components/reels/MobileReelDrawer";
 
-const MOCK_REELS = [
-  {
-    id: 1,
-    video: "https://picsum.photos/seed/reel1/360/640",
-    user: "film_edits",
-    displayName: "Film Edits",
-    avatar: "https://picsum.photos/seed/fe/50/50",
-    movieTitle: "Interstellar",
-    caption: "This scene is pure cinema perfection. The docking sequence hits different every time.",
-    likes: 12400,
-    comments: 143,
-    shares: 2100,
-  },
-  {
-    id: 2,
-    video: "https://picsum.photos/seed/reel2/360/640",
-    user: "cinephile42",
-    displayName: "Alex Chen",
-    avatar: "https://picsum.photos/seed/alex/50/50",
-    movieTitle: "Dune: Part Two",
-    caption: "Denis Villeneuve understood the assignment. Sandworms. Explosions. Paul Atreides.",
-    likes: 8900,
-    comments: 98,
-    shares: 1500,
-  },
-];
-
-export default function ReelsPage() {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isMuted, setIsMuted] = useState(true);
-  const touchStartY = useRef(0);
-
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    touchStartY.current = e.touches[0].clientY;
-  }, []);
-
-  const handleTouchEnd = useCallback(
-    (e: React.TouchEvent) => {
-      const diff = touchStartY.current - e.changedTouches[0].clientY;
-      if (Math.abs(diff) > 50) {
-        if (diff > 0 && currentIndex < MOCK_REELS.length - 1) {
-          setCurrentIndex((i) => i + 1);
-        } else if (diff < 0 && currentIndex > 0) {
-          setCurrentIndex((i) => i - 1);
-        }
-      }
-    },
-    [currentIndex]
-  );
-
-  const reel = MOCK_REELS[currentIndex];
-
-  return (
-    <Box
-      style={{
-        height: "calc(100vh - 64px)",
-        overflow: "hidden",
-        position: "relative",
-        background: "#000",
-      }}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
-      <Image
-        src={reel.video}
-        alt="Reel"
-        style={{
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-        }}
-      />
-
-      {/* Gradient overlays */}
-      <Box
-        style={{
-          position: "absolute",
-          inset: 0,
-          background: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 40%, rgba(0,0,0,0.2) 100%)",
-          pointerEvents: "none",
-        }}
-      />
-
-      {/* Right action column */}
-      <Box
-        style={{
-          position: "absolute",
-          right: 16,
-          bottom: 160,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 24,
-        }}
-      >
-        <ActionIcon variant="transparent" size="xl" c="white">
-          <Heart size={28} />
-        </ActionIcon>
-        <Text size="xs" c="white" style={{ marginTop: -16 }}>
-          {formatCount(reel.likes)}
-        </Text>
-
-        <ActionIcon variant="transparent" size="xl" c="white">
-          <MessageCircle size={28} />
-        </ActionIcon>
-        <Text size="xs" c="white" style={{ marginTop: -16 }}>
-          {reel.comments}
-        </Text>
-
-        <ActionIcon variant="transparent" size="xl" c="white">
-          <Share2 size={28} />
-        </ActionIcon>
-        <Text size="xs" c="white" style={{ marginTop: -16 }}>
-          {formatCount(reel.shares)}
-        </Text>
-      </Box>
-
-      {/* Bottom info */}
-      <Box
-        style={{
-          position: "absolute",
-          bottom: 32,
-          left: 16,
-          right: 80,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-          <Avatar src={reel.avatar} size="sm" radius="xl" />
-          <Text size="sm" fw={600} c="white">
-            @{reel.user}
-          </Text>
-        </div>
-        <Text size="xs" c="gray.3" mb={4}>
-          🎬 {reel.movieTitle}
-        </Text>
-        <Text size="sm" c="gray.3" lineClamp={2}>
-          {reel.caption}
-        </Text>
-      </Box>
-
-      {/* Mute button */}
-      <ActionIcon
-        variant="transparent"
-        size="lg"
-        c="white"
-        style={{ position: "absolute", top: 16, right: 16 }}
-        onClick={() => setIsMuted(!isMuted)}
-      >
-        {isMuted ? <VolumeX size={24} /> : <Volume2 size={24} />}
-      </ActionIcon>
-
-      {/* Swipe indicator */}
-      <Text
-        size="xs"
-        c="dimmed"
-        style={{ position: "absolute", bottom: 8, left: "50%", transform: "translateX(-50%)" }}
-      >
-        Swipe up for next reel
-      </Text>
-
-      {/* Dot indicators */}
-      <Box
-        style={{
-          position: "absolute",
-          right: 8,
-          top: "50%",
-          transform: "translateY(-50%)",
-          display: "flex",
-          flexDirection: "column",
-          gap: 4,
-        }}
-      >
-        {MOCK_REELS.map((_, i) => (
-          <Box
-            key={i}
-            style={{
-              width: 4,
-              height: 4,
-              borderRadius: "50%",
-              background: i === currentIndex ? "white" : "rgba(255,255,255,0.4)",
-              transition: "background 0.2s",
-            }}
-          />
-        ))}
-      </Box>
-    </Box>
-  );
+interface ReelItem {
+  id: string;
+  trailerKey: string;
+  trailerName: string | null;
+  movieId: number;
+  movieTitle: string;
+  moviePoster: string | null;
+  movieBackdrop: string | null;
+  caption: string | null;
+  voteAverage: number;
+  releaseDate: string | null;
+  genreIds: number[];
+  likes: number;
 }
 
-function formatCount(count: number): string {
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
-  return count.toString();
+const MAX_BACK = 2;
+const FETCH_BUFFER = 4;
+
+export default function ReelsPage() {
+  const theme = useMantineTheme();
+  const isDesktop = useMediaQuery(`(min-width: ${theme.breakpoints?.lg ?? "62em"})`);
+
+  const [reels, setReels] = useState<ReelItem[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [page, setPage] = useState(1);
+  const fetchedPages = useRef(new Set<number>());
+
+  // Fetch reels
+  const fetchReels = useCallback(async (pageNum: number, append = false) => {
+    if (fetchedPages.current.has(pageNum)) return;
+    fetchedPages.current.add(pageNum);
+
+    try {
+      if (append) setLoadingMore(true);
+      else setLoading(true);
+
+      const res = await fetch(`/api/reels?page=${pageNum}&seed=0`);
+      const json = await res.json();
+      const items: ReelItem[] = json.data || [];
+
+      if (items.length === 0) {
+        setHasMore(false);
+      } else {
+        setReels((prev) => (append ? [...prev, ...items] : items));
+        setHasMore(json.meta?.hasMore ?? items.length >= 5);
+      }
+    } catch {
+      // silent
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchReels(1, false);
+    return () => { fetchedPages.current.clear(); };
+  }, [fetchReels]);
+
+  // Load more when near end
+  useEffect(() => {
+    if (!hasMore || loadingMore || loading) return;
+    if (currentIndex >= reels.length - FETCH_BUFFER) {
+      const nextPage = page + 1;
+      setPage(nextPage);
+      fetchReels(nextPage, true);
+    }
+  }, [currentIndex, reels.length, hasMore, loadingMore, loading, page, fetchReels]);
+
+  // Trim old reels beyond MAX_BACK
+  useEffect(() => {
+    if (currentIndex > MAX_BACK) {
+      const trimCount = currentIndex - MAX_BACK;
+      setReels((prev) => prev.slice(trimCount));
+      setCurrentIndex((prev) => prev - trimCount);
+    }
+  }, [currentIndex]);
+
+  const goNext = useCallback(() => {
+    if (currentIndex < reels.length - 1) setCurrentIndex((i) => i + 1);
+  }, [currentIndex, reels.length]);
+
+  const goPrev = useCallback(() => {
+    if (currentIndex > 0) setCurrentIndex((i) => i - 1);
+  }, [currentIndex]);
+
+  // Play a movie's trailer in the main left reels player
+  const handlePlayReel = useCallback(
+    (movie: { id: number; title: string; poster_path: string | null; backdrop_path: string | null; overview: string | null; vote_average: number; release_date: string | null; genre_ids: number[] }, trailerKey: string) => {
+      const newReel: ReelItem = {
+        id: `reel-${movie.id}-${Date.now()}`,
+        trailerKey,
+        trailerName: null,
+        movieId: movie.id,
+        movieTitle: movie.title,
+        moviePoster: movie.poster_path,
+        movieBackdrop: movie.backdrop_path,
+        caption: movie.overview || null,
+        voteAverage: movie.vote_average || 0,
+        releaseDate: movie.release_date || null,
+        genreIds: movie.genre_ids || [],
+        likes: 0,
+      };
+      setReels((prev) => [...prev, newReel]);
+      setCurrentIndex(reels.length);
+    },
+    [reels.length],
+  );
+
+  // Desktop: two columns
+  if (isDesktop) {
+    return (
+      <Box
+        style={{
+          display: "flex",
+          height: "100dvh",
+          background: "#0a0a0f",
+        }}
+      >
+        {/* Left panel: Reels Feed */}
+        <Box
+          style={{
+            flex: 1,
+            minWidth: 0,
+            borderRight: "1px solid rgba(255,255,255,0.06)",
+          }}
+        >
+          <ReelsFeedPanel
+            reels={reels}
+            currentIndex={currentIndex}
+            onNext={goNext}
+            onPrev={goPrev}
+            loading={loading}
+            loadingMore={loadingMore}
+          />
+        </Box>
+
+        {/* Right panel: Discovery */}
+        <Box
+          style={{
+            width: 400,
+            flexShrink: 0,
+            overflowY: "auto",
+            overflowX: "hidden",
+          }}
+        >
+          <DiscoveryPanel onPlayReel={handlePlayReel} />
+        </Box>
+      </Box>
+    );
+  }
+
+  // Mobile: single column + bottom drawer
+  if (loading) {
+    return (
+      <Center h="calc(100dvh - 64px)" style={{ background: "#0a0a0f" }}>
+        <Box style={{ textAlign: "center" }}>
+          <Loader color="violet" size="lg" />
+          <Text size="sm" c="dimmed" mt="md">Loading reels...</Text>
+        </Box>
+      </Center>
+    );
+  }
+
+  if (!reels[currentIndex]) {
+    return (
+      <Center h="calc(100dvh - 64px)" style={{ background: "#0a0a0f" }}>
+        <Text c="dimmed" size="sm">No reels available right now.</Text>
+      </Center>
+    );
+  }
+
+  return (
+    <Box style={{ position: "relative", height: "calc(100dvh - 64px)", background: "#000" }}>
+      {/* Full reels feed */}
+      <ReelsFeedPanel
+        reels={reels}
+        currentIndex={currentIndex}
+        onNext={goNext}
+        onPrev={goPrev}
+        loading={loading}
+        loadingMore={loadingMore}
+      />
+
+      {/* Bottom drawer for discovery */}
+      <MobileReelDrawer>
+        <DiscoveryPanel onPlayReel={handlePlayReel} />
+      </MobileReelDrawer>
+    </Box>
+  );
 }

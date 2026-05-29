@@ -94,3 +94,8 @@
   width: 100%;
   max-width: 720px;
 }
+
+/* ─── Poster Grid Hover ─── */
+.poster-cell:hover .poster-overlay {
+  opacity: 1 !important;
+}
