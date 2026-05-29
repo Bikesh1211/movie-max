@@ -83,6 +83,7 @@
 ## Movie Details Page
 
 - **Layout**: Staggered immersive. Full-bleed backdrop hero with parallax → floating poster + gradient overlay + title/metadata → horizontal carousel sections (Cast, Reviews, Similar Movies, Reels About This Movie) → collapsible to vertical sections on mobile.
+- **Watch Now**: A button in the hero action row that opens the movie on movie4nerd (external streaming aggregator) in a new tab.
 
 ## Home Feed
 

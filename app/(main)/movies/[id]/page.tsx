@@ -17,7 +17,7 @@ import {
   Textarea,
   Title,
 } from "@mantine/core";
-import { Bookmark, ChevronRight, Heart, Share2, Star } from "lucide-react";
+import { Bookmark, ChevronRight, Heart, PlayCircle, Share2, Star } from "lucide-react";
 
 import { tmdbImage } from "@/lib/tmdb/client";
 import type { TMDBCastMember, TMDBMovie } from "@/lib/tmdb/types";
@@ -192,6 +192,18 @@ export default function MovieDetailsPage() {
                     <Text size="sm" c="dimmed">/ 10</Text>
                   </Group>
 
+                  <Button
+                    component="a"
+                    href={`https://movie4nerd.vercel.app/movie/${id}/watch`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="gradient"
+                    gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+                    radius="xl"
+                    leftSection={<PlayCircle size={16} />}
+                  >
+                    Watch Now
+                  </Button>
                   <Button variant="gradient" gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }} radius="xl" leftSection={<Bookmark size={16} />}>
                     Watchlist
                   </Button>
