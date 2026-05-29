@@ -8,17 +8,28 @@ import {
   badRequest,
 } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/clerk";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, sql } from "drizzle-orm";
 import { logActivity } from "@/lib/activity";
 
 export type Status = "plan_to_watch" | "watching" | "watched";
 
 // GET /api/user-movies — list current user's entries
-export async function GET() {
+export async function GET(request: NextRequest) {
   const userId = await requireAuth();
   if (!userId) return unauthorized();
 
-  const entries = await db
+  const { searchParams } = new URL(request.url);
+  const statusFilter = searchParams.get("status") as Status | null;
+  const limitParam = searchParams.get("limit");
+  const limit = limitParam ? Number(limitParam) : null;
+
+  const conditions = [eq(userMovieEntries.userId, userId)];
+
+  if (statusFilter && ["plan_to_watch", "watching", "watched"].includes(statusFilter)) {
+    conditions.push(eq(userMovieEntries.status, statusFilter));
+  }
+
+  const rawSql = db
     .select({
       id: userMovieEntries.id,
       status: userMovieEntries.status,
@@ -37,8 +48,10 @@ export async function GET() {
     })
     .from(userMovieEntries)
     .innerJoin(movies, eq(userMovieEntries.movieId, movies.id))
-    .where(eq(userMovieEntries.userId, userId))
-    .orderBy(desc(userMovieEntries.createdAt));
+    .where(and(...conditions))
+    .orderBy(desc(userMovieEntries.watchedAt), desc(userMovieEntries.createdAt));
+
+  const entries = limit ? await rawSql.limit(limit) : await rawSql;
 
   return successResponse(entries);
 }

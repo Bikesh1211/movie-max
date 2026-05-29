@@ -191,6 +191,43 @@ export const userMovieEntries = pgTable(
   }),
 );
 
+// ─── Favorite Movies (curated) ───
+export const favoriteMovies = pgTable(
+  "favorite_movies",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    movieId: integer("movie_id")
+      .notNull()
+      .references(() => movies.id, { onDelete: "cascade" }),
+    order: integer("order").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.movieId] }),
+  }),
+);
+
+// ─── Favorite People (actors & directors) ───
+export const favoritePeople = pgTable(
+  "favorite_people",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    personId: text("person_id").notNull(),
+    personName: text("person_name").notNull(),
+    personImage: text("person_image"),
+    role: text("role", { enum: ["actor", "director"] }).notNull(),
+    order: integer("order").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.userId, table.personId] }),
+  }),
+);
+
 // ─── Follows ───
 export const follows = pgTable(
   "follows",

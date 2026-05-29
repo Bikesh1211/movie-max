@@ -32,7 +32,12 @@ import {
   UserPlus,
   Settings,
   Clapperboard,
+  ChevronLeft,
+  Plus,
+  X,
 } from "lucide-react";
+
+import { GENRES } from "@/lib/tmdb/genres";
 
 import { VerifiedBadge } from "@/components/shared/VerifiedBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -103,6 +108,30 @@ interface UserMovie {
   };
 }
 
+interface FavoriteMovie {
+  movie: {
+    id: number;
+    title: string;
+    posterPath: string | null;
+    releaseDate: string | null;
+    voteAverage: number;
+  };
+  order: number;
+}
+
+interface FavoritePerson {
+  personId: string;
+  personName: string;
+  personImage: string | null;
+  role: "actor" | "director";
+  order: number;
+}
+
+interface TasteSummary {
+  topGenres: string[];
+  summary: string | null;
+}
+
 function formatCount(count: number): string {
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
   if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
@@ -165,6 +194,18 @@ export default function ProfilePage() {
   const [moviesLoading, setMoviesLoading] = useState(false);
   const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
 
+  const [favoriteMovies, setFavoriteMovies] = useState<FavoriteMovie[]>([]);
+  const [favoritePeople, setFavoritePeople] = useState<FavoritePerson[]>([]);
+  const [tasteSummary, setTasteSummary] = useState<TasteSummary>({ topGenres: [], summary: null });
+  const [favoriteGenres, setFavoriteGenres] = useState<string[]>([]);
+  const [recentlyWatched, setRecentlyWatched] = useState<{
+    id: string;
+    movie: { id: number; title: string; posterPath: string | null };
+    watchedAt: string;
+  }[]>([]);
+  const [editGenres, setEditGenres] = useState<string[]>([]);
+  const [genresOpen, setGenresOpen] = useState(false);
+
   useEffect(() => {
     fetch("/api/users/me")
       .then((r) => r.json())
@@ -177,6 +218,39 @@ export default function ProfilePage() {
         loadTab("reviews", json.data.username);
       })
       .catch(() => setLoading(false));
+
+    fetch("/api/user/favorites/movies")
+      .then((r) => r.json())
+      .then((json) => setFavoriteMovies(json.data || []))
+      .catch(() => {});
+
+    fetch("/api/user/favorites/people")
+      .then((r) => r.json())
+      .then((json) => setFavoritePeople(json.data || []))
+      .catch(() => {});
+
+    fetch("/api/user/taste-summary")
+      .then((r) => r.json())
+      .then((json) => setTasteSummary(json.data || { topGenres: [], summary: null }))
+      .catch(() => {});
+
+    fetch("/api/user/preferences/favorite_genres")
+      .then((r) => r.json())
+      .then((json) => {
+        const raw = json.data || [];
+        const names = raw.map((g: unknown) =>
+          typeof g === "string" ? g : (g as { name: string }).name,
+        );
+        setFavoriteGenres(names);
+        setEditGenres(names);
+      })
+      .catch(() => {});
+
+    fetch("/api/user-movies?status=watched&limit=10")
+      .then((r) => r.json())
+      .then((json) => setRecentlyWatched(json.data || []))
+      .catch(() => {});
+
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -281,6 +355,28 @@ export default function ProfilePage() {
               <Text c="dimmed" size="sm">@{user.username}</Text>
               {user.bio && <Text mt="sm" size="sm">{user.bio}</Text>}
 
+              {tasteSummary.summary && (
+                <Text mt="sm" size="sm" c="dimmed" ta="center" fs="italic">
+                  Top genres: {tasteSummary.summary}
+                </Text>
+              )}
+
+              {favoriteGenres.length > 0 && (
+                <Group gap="xs" mt="sm" justify="center">
+                  {favoriteGenres.map((g) => (
+                    <Badge key={g} variant="light" color="violet" size="sm">{g}</Badge>
+                  ))}
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    c="dimmed"
+                    onClick={() => { setEditGenres([...favoriteGenres]); setGenresOpen(true); }}
+                  >
+                    <Edit3 size={12} />
+                  </Button>
+                </Group>
+              )}
+
               <Group gap="lg" mt="sm">
                 <Group gap={4}>
                   <Mail size={14} style={{ color: "var(--mantine-color-dimmed)" }} />
@@ -337,6 +433,61 @@ export default function ProfilePage() {
           </Box>
         )}
 
+        {/* Recently Watched */}
+        {recentlyWatched.length > 0 && (
+          <Box mb="lg">
+            <Title order={4} mb="sm" style={{ fontFamily: "var(--font-display)" }}>
+              Recently Watched
+            </Title>
+            <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 8 }}>
+              {recentlyWatched.map((e) => (
+                <Paper
+                  key={e.id}
+                  radius="md"
+                  style={{ flexShrink: 0, width: 120, overflow: "hidden", background: "var(--mantine-color-cineSphereDark-2)", cursor: "pointer" }}
+                  component="a"
+                  href={`/movies/${e.movie.id}`}
+                >
+                  {e.movie.posterPath ? (
+                    <img src={posterUrl(e.movie.posterPath)!} alt={e.movie.title} style={{ width: 120, height: 180, objectFit: "cover" }} />
+                  ) : (
+                    <Box style={{ width: 120, height: 180, background: "var(--mantine-color-cineSphereDark-3)" }} />
+                  )}
+                  <Box p={4}>
+                    <Text size="xs" truncate>{e.movie.title}</Text>
+                    <Text size="xs" c="dimmed">
+                      {new Date(e.watchedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    </Text>
+                  </Box>
+                </Paper>
+              ))}
+            </div>
+          </Box>
+        )}
+
+        {/* Favorite People */}
+        {favoritePeople.length > 0 && (
+          <Box mb="lg">
+            <Title order={4} mb="sm" style={{ fontFamily: "var(--font-display)" }}>
+              Favorite People
+            </Title>
+            <div style={{ display: "flex", gap: 16, overflowX: "auto", paddingBottom: 8 }}>
+              {favoritePeople.map((p) => (
+                <Paper key={p.personId} radius="md" style={{ flexShrink: 0, textAlign: "center", background: "transparent" }}>
+                  <Avatar
+                    src={p.personImage ? `https://image.tmdb.org/t/p/w185${p.personImage}` : undefined}
+                    alt={p.personName}
+                    size={72}
+                    radius="xl"
+                  />
+                  <Text size="xs" mt={4} maw={80} truncate>{p.personName}</Text>
+                  <Text size="xs" c="dimmed">{p.role}</Text>
+                </Paper>
+              ))}
+            </div>
+          </Box>
+        )}
+
         <Tabs defaultValue="reviews" mt="lg" onChange={(v) => v && loadTab(v)}>
           <Tabs.List grow mb="md">
             <Tabs.Tab value="reviews" leftSection={<Edit3 size={16} />}>Reviews</Tabs.Tab>
@@ -379,6 +530,33 @@ export default function ProfilePage() {
           </Tabs.Panel>
 
           <Tabs.Panel value="movies">
+            {favoriteMovies.length > 0 && (
+              <Box mb="lg">
+                <Title order={5} mb="sm" style={{ fontFamily: "var(--font-display)" }}>
+                  Favorites
+                </Title>
+                <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 8 }}>
+                  {favoriteMovies.map((fm) => (
+                    <Paper
+                      key={fm.movie.id}
+                      radius="md"
+                      style={{ flexShrink: 0, width: 120, overflow: "hidden", background: "var(--mantine-color-cineSphereDark-2)", cursor: "pointer" }}
+                      component="a"
+                      href={`/movies/${fm.movie.id}`}
+                    >
+                      {fm.movie.posterPath ? (
+                        <img src={posterUrl(fm.movie.posterPath)!} alt={fm.movie.title} style={{ width: 120, height: 180, objectFit: "cover" }} />
+                      ) : (
+                        <Box style={{ width: 120, height: 180, background: "var(--mantine-color-cineSphereDark-3)" }} />
+                      )}
+                      <Box p={4}>
+                        <Text size="xs" truncate>{fm.movie.title}</Text>
+                      </Box>
+                    </Paper>
+                  ))}
+                </div>
+              </Box>
+            )}
             <Tabs defaultValue={activeMovieTab} onChange={(v) => v && setActiveMovieTab(v)}>
               <Tabs.List mb="md">
                 <Tabs.Tab value="watched">Watched ({user.stats.watchedCount})</Tabs.Tab>
@@ -542,6 +720,15 @@ export default function ProfilePage() {
             minRows={3}
             autosize
           />
+          <Button
+            variant="light"
+            color="violet"
+            leftSection={<Star size={16} />}
+            onClick={() => { setEditGenres([...favoriteGenres]); setGenresOpen(true); }}
+            fullWidth
+          >
+            Edit Favorite Genres
+          </Button>
           <Group justify="flex-end" mt="md">
             <Button variant="subtle" onClick={() => setEditOpen(false)}>Cancel</Button>
             <Button
@@ -554,6 +741,56 @@ export default function ProfilePage() {
               Save
             </Button>
           </Group>
+        </Stack>
+      </Modal>
+
+      <Modal
+        opened={genresOpen}
+        onClose={() => setGenresOpen(false)}
+        title="Choose Your Favorite Genres"
+        radius="lg"
+        centered
+      >
+        <Stack gap="md">
+          <Box style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {GENRES.map((genre) => {
+              const selected = editGenres.includes(genre.name);
+              return (
+                <Badge
+                  key={genre.id}
+                  variant={selected ? "filled" : "outline"}
+                  color="violet"
+                  size="lg"
+                  style={{ cursor: "pointer", padding: "8px 14px" }}
+                  onClick={() => {
+                    setEditGenres((prev) =>
+                      selected
+                        ? prev.filter((g) => g !== genre.name)
+                        : [...prev, genre.name],
+                    );
+                  }}
+                >
+                  {genre.name}
+                </Badge>
+              );
+            })}
+          </Box>
+          <Button
+            variant="gradient"
+            gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+            radius="xl"
+            onClick={async () => {
+              await fetch("/api/user/preferences/favorite_genres", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ value: editGenres }),
+              });
+              setFavoriteGenres(editGenres);
+              setGenresOpen(false);
+            }}
+          >
+            Save Genres
+          </Button>
         </Stack>
       </Modal>
     </Box>
