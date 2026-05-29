@@ -10,6 +10,7 @@ import {
 import { requireAuth } from "@/lib/auth/clerk";
 import { eq, desc, sql } from "drizzle-orm";
 import { logActivity } from "@/lib/activity";
+import { addXP } from "@/lib/xp";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -104,6 +105,8 @@ export async function POST(request: NextRequest) {
     rating,
     reviewPreview: content.slice(0, 200),
   });
+
+  addXP(userId, "review", "movie", String(movieId));
 
   return createdResponse(review[0]);
 }

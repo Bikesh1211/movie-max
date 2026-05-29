@@ -10,6 +10,7 @@ import {
 import { requireAuth } from "@/lib/auth/clerk";
 import { eq, desc, sql } from "drizzle-orm";
 import { logActivity } from "@/lib/activity";
+import { addXP } from "@/lib/xp";
 
 const VALID_TARGETS = ["review", "post", "matchup"] as const;
 
@@ -85,6 +86,8 @@ export async function POST(request: NextRequest) {
     targetId,
     commentPreview: content.slice(0, 200),
   });
+
+  addXP(userId, "comment", "comment", comment[0].id);
 
   return createdResponse(comment[0]);
 }

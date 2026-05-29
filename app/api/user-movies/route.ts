@@ -10,6 +10,7 @@ import {
 import { requireAuth } from "@/lib/auth/clerk";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { logActivity } from "@/lib/activity";
+import { addXP } from "@/lib/xp";
 
 export type Status = "plan_to_watch" | "watching" | "watched";
 
@@ -155,6 +156,14 @@ export async function POST(request: NextRequest) {
       movieTitle: movie?.title,
       moviePoster: movie?.posterPath,
     });
+  }
+
+  if (finalStatus === "watched") {
+    addXP(userId, "watch", "user_movie_entry", entry.id);
+  }
+
+  if (rating !== undefined && rating !== null) {
+    addXP(userId, "rating", "user_movie_entry", entry.id);
   }
 
   return createdResponse(entry);
