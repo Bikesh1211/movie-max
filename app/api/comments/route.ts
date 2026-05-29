@@ -11,7 +11,7 @@ import { requireAuth } from "@/lib/auth/clerk";
 import { eq, desc, sql } from "drizzle-orm";
 import { logActivity } from "@/lib/activity";
 
-const VALID_TARGETS = ["review", "post"] as const;
+const VALID_TARGETS = ["review", "post", "matchup"] as const;
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     return badRequest("targetType and targetId are required");
   }
   if (!VALID_TARGETS.includes(targetType as typeof VALID_TARGETS[number])) {
-    return badRequest("targetType must be 'review' or 'post'");
+    return badRequest("targetType must be 'review', 'post', or 'matchup'");
   }
 
   const data = await db
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     return badRequest("targetType, targetId, and content are required");
   }
   if (!VALID_TARGETS.includes(targetType)) {
-    return badRequest("targetType must be 'review' or 'post'");
+    return badRequest("targetType must be 'review', 'post', or 'matchup'");
   }
 
   const comment = await db

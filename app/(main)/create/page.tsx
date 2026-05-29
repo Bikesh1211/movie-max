@@ -16,6 +16,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
+import { CreateBattleModal } from "@/components/battles/CreateBattleModal";
 import {
   Clapperboard,
   Film,
@@ -23,6 +24,7 @@ import {
   MessageCircle,
   Search,
   Star,
+  Swords,
 } from "lucide-react";
 
 const CREATE_OPTIONS = [
@@ -30,6 +32,7 @@ const CREATE_OPTIONS = [
   { label: "Upload a Reel", icon: Clapperboard, description: "Short-form video about movies", color: "pink" },
   { label: "Create a Post", icon: Image, description: "Share your movie-related thoughts", color: "blue" },
   { label: "Start a Discussion", icon: MessageCircle, description: "Get a conversation going", color: "green" },
+  { label: "Create a Battle", icon: Swords, description: "Pit movies against each other", color: "violet" },
 ];
 
 interface MovieSearchResult {
@@ -41,6 +44,7 @@ interface MovieSearchResult {
 
 export default function CreatePage() {
   const [showReview, { open: openReview, close: closeReview }] = useDisclosure(false);
+  const [showBattle, { open: openBattle, close: closeBattle }] = useDisclosure(false);
   const [reviewText, setReviewText] = useState("");
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
@@ -127,7 +131,13 @@ export default function CreatePage() {
             radius="lg"
             withBorder
             style={{ cursor: "pointer" }}
-            onClick={option.label === "Write a Review" ? openReviewModal : undefined}
+            onClick={
+              option.label === "Write a Review"
+                ? openReviewModal
+                : option.label === "Create a Battle"
+                  ? openBattle
+                  : undefined
+            }
           >
             <Group gap="md">
               <Box
@@ -310,6 +320,8 @@ export default function CreatePage() {
           )}
         </Stack>
       </Modal>
+
+      <CreateBattleModal opened={showBattle} onClose={closeBattle} />
     </Box>
   );
 }

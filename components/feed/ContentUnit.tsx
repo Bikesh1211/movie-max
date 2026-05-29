@@ -2,6 +2,7 @@ import { ReviewCardWithTrailer } from "@/components/feed/ReviewCardWithTrailer";
 import { TrailerPostCard } from "@/components/feed/TrailerPostCard";
 import { ReelCard } from "@/components/feed/ReelCard";
 import { DiscussionCard } from "@/components/feed/DiscussionCard";
+import { BattleFeedCard } from "@/components/battles/BattleFeedCard";
 import type { FeedItem } from "@/lib/types";
 
 interface ContentUnitProps {
@@ -80,6 +81,9 @@ export function ContentUnit({ item }: ContentUnitProps) {
           timestamp={item.timestamp}
         />
       );
+
+    case "battle":
+      return <BattleFeedCard item={item} />;
 
     default:
       return null;

@@ -63,4 +63,49 @@ export interface FeedItemDiscussion {
   timestamp: string;
 }
 
-export type FeedItem = FeedItemReview | FeedItemTrailer | FeedItemReel | FeedItemDiscussion;
+export interface FeedItemBattle {
+  type: "battle";
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  battleId: string;
+  battleTitle: string;
+  matchupCount: number;
+  voteCount: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  timestamp: string;
+}
+
+export interface BattleSummary {
+  id: string;
+  title: string;
+  description: string | null;
+  creatorId: string;
+  creatorUsername: string;
+  creatorDisplayName: string;
+  creatorAvatarUrl: string | null;
+  matchupCount: number;
+  totalVotes: number;
+  isExpired: boolean;
+  createdAt: string;
+  expiresAt: string | null;
+}
+
+export interface BattleDetail extends BattleSummary {
+  matchups: BattleMatchupDetail[];
+}
+
+export interface BattleMatchupDetail {
+  id: string;
+  movieA: { id: number; title: string; posterPath: string | null };
+  movieB: { id: number; title: string; posterPath: string | null };
+  order: number;
+  voteCountA: number;
+  voteCountB: number;
+  userVote: number | null;
+}
+
+export type FeedItem = FeedItemReview | FeedItemTrailer | FeedItemReel | FeedItemDiscussion | FeedItemBattle;
