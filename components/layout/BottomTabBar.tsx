@@ -2,13 +2,13 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { ActionIcon, Box, Paper } from "@mantine/core";
-import { Bell, Home, LogIn, Plus, Search, User } from "lucide-react";
+import { Bell, Home, LogIn, Menu, Plus, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSidebar } from "@/components/layout/SidebarContext";
 
 const tabs = [
   { label: "Home", icon: Home, href: "/" },
-  { label: "Search", icon: Search, href: "/search" },
   { label: "Create", icon: Plus, href: "/create", prominent: true },
   { label: "Notifications", icon: Bell, href: "/notifications" },
   { label: "Profile", icon: User, href: "/profile", requiresAuth: true as const },
@@ -17,6 +17,7 @@ const tabs = [
 export function BottomTabBar() {
   const pathname = usePathname();
   const { isSignedIn } = useAuth();
+  const { toggleMobile } = useSidebar();
 
   const activeTab = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -30,7 +31,7 @@ export function BottomTabBar() {
         justifyContent: "center",
         alignItems: "center",
         height: "100%",
-        padding: "0 16px",
+        padding: "0 12px",
       }}
     >
       <Paper
@@ -39,10 +40,10 @@ export function BottomTabBar() {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 4,
+          gap: 2,
           width: "100%",
-          maxWidth: 480,
-          padding: "6px 12px",
+          maxWidth: 400,
+          padding: "6px 8px",
           borderRadius: 40,
           background: "rgba(30, 30, 40, 0.75)",
           backdropFilter: "blur(20px)",
@@ -51,6 +52,18 @@ export function BottomTabBar() {
           boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3)",
         }}
       >
+        {/* Menu hamburger — opens sidebar drawer */}
+        <ActionIcon
+          onClick={toggleMobile}
+          variant="subtle"
+          color="gray.5"
+          size="md"
+          radius="xl"
+          style={{ flex: 1 }}
+        >
+          <Menu size={20} />
+        </ActionIcon>
+
         {tabs.map((item) => {
           const isActive = activeTab(item.href);
 
@@ -62,11 +75,11 @@ export function BottomTabBar() {
                 href="/auth/login"
                 variant="subtle"
                 color="gray"
-                size="lg"
+                size="md"
                 radius="xl"
                 style={{ flex: 1 }}
               >
-                <LogIn size={22} />
+                <LogIn size={20} />
               </ActionIcon>
             );
           }
@@ -77,17 +90,17 @@ export function BottomTabBar() {
                 key={item.href}
                 component={Link}
                 href={item.href}
-                size="lg"
+                size="md"
                 radius="xl"
                 style={{
                   flex: 1,
-                  height: 40,
+                  height: 36,
                   background: "linear-gradient(135deg, #7c3aed, #ec4899)",
                   boxShadow: "0 4px 15px rgba(124,58,237,0.4)",
                   border: "none",
                 }}
               >
-                <Plus size={22} color="white" />
+                <Plus size={20} color="white" />
               </ActionIcon>
             );
           }
@@ -99,7 +112,7 @@ export function BottomTabBar() {
               href={item.href}
               variant="subtle"
               color={isActive ? "white" : "gray.5"}
-              size="lg"
+              size="md"
               radius="xl"
               style={{
                 flex: 1,
@@ -127,7 +140,7 @@ export function BottomTabBar() {
                   justifyContent: "center",
                 }}
               >
-                <item.icon size={22} />
+                <item.icon size={20} />
               </Box>
             </ActionIcon>
           );

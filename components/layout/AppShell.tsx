@@ -28,7 +28,7 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
   }, [toggleDesktop]);
 
   return (
-    <SidebarContext.Provider value={{ desktopOpened, toggleDesktop: handleToggleDesktop }}>
+    <SidebarContext.Provider value={{ desktopOpened, toggleDesktop: handleToggleDesktop, toggleMobile, mobileOpened }}>
       <AppShell
         layout="alt"
         header={{ height: 0 }}

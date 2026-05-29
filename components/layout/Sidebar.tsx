@@ -30,6 +30,7 @@ import {
   Search,
   Sun,
   User,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -63,12 +64,18 @@ const libraryItems = [
 export function AppSidebar({
   desktopOpened,
   onToggleDesktop,
+  mobileOpened,
+  onToggleMobile,
 }: SidebarProps) {
   const pathname = usePathname();
   const { isSignedIn } = useAuth();
   const clerk = useClerk();
   const { colorScheme, toggleColorScheme } = useMantineColorScheme();
   const isDark = colorScheme === "dark";
+
+  const closeMobile = () => {
+    if (mobileOpened) onToggleMobile();
+  };
 
   return (
     <Stack h="100%" justify="space-between" gap={0}>
@@ -82,8 +89,17 @@ export function AppSidebar({
             variant="subtle"
             onClick={onToggleDesktop}
             size="lg"
+            visibleFrom="lg"
           >
             {desktopOpened ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
+          </ActionIcon>
+          <ActionIcon
+            variant="subtle"
+            onClick={onToggleMobile}
+            size="lg"
+            hiddenFrom="lg"
+          >
+            <X size={20} />
           </ActionIcon>
           {desktopOpened && (
             <Text
@@ -111,6 +127,7 @@ export function AppSidebar({
                 key={item.href}
                 component={Link}
                 href={item.href}
+                onClick={closeMobile}
                 label={desktopOpened ? item.label : undefined}
                 leftSection={<item.icon size={20} />}
                 active={isActive}
@@ -150,6 +167,7 @@ export function AppSidebar({
                 key={item.href}
                 component={Link}
                 href={item.href}
+                onClick={closeMobile}
                 label={desktopOpened ? item.label : undefined}
                 leftSection={<item.icon size={20} />}
                 active={isActive}
@@ -186,6 +204,7 @@ export function AppSidebar({
                 key={item.href}
                 component={Link}
                 href={item.href}
+                onClick={closeMobile}
                 label={desktopOpened ? item.label : undefined}
                 leftSection={<item.icon size={20} />}
                 active={isActive}
@@ -216,18 +235,6 @@ export function AppSidebar({
       <Box px={desktopOpened ? "sm" : "xs"} pb="md">
         <Divider mb="sm" />
 
-        {/* Collapse toggle */}
-        <NavLink
-          label={desktopOpened ? "Collapse" : undefined}
-          leftSection={
-            desktopOpened ? <ChevronLeft size={20} /> : <ChevronRight size={20} />
-          }
-          onClick={onToggleDesktop}
-          style={{ borderRadius: "var(--mantine-radius-md)" }}
-          p="sm"
-          c="dimmed"
-        />
-
         <NavLink
           label={desktopOpened ? (isDark ? "Light Mode" : "Dark Mode") : undefined}
           leftSection={
@@ -252,6 +259,7 @@ export function AppSidebar({
             leftSection={<LogIn size={20} />}
             component={Link}
             href="/auth/login"
+            onClick={closeMobile}
             style={{ borderRadius: "var(--mantine-radius-md)" }}
             p="sm"
           />
