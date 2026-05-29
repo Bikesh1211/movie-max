@@ -1,14 +1,14 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { movies } from "@/lib/db/schema";
-import { successResponse } from "@/lib/api/response";
-import { eq } from "drizzle-orm";
+import { cachedJson } from "@/lib/api/cached-response";
+import { cacheGet, cacheSet } from "@/lib/cache";
+import { inArray, eq } from "drizzle-orm";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
 
 const REELS_PER_PAGE = 8;
-const MAX_TMDB_PAGES = 5;
 
 interface TMDBVideosResponse {
   results: { key: string; name: string; site: string; type: string }[];
@@ -31,117 +31,119 @@ interface TMDBDiscoverResponse {
   total_results: number;
 }
 
-async function ensureTrailer(
-  movieId: number,
-): Promise<{ trailerKey: string | null; trailerName: string | null }> {
-  try {
-    const cached = await db
-      .select({ trailerKey: movies.trailerKey, trailerName: movies.trailerName })
-      .from(movies)
-      .where(eq(movies.id, movieId))
-      .limit(1);
-
-    if (cached.length && cached[0].trailerKey && cached[0].trailerKey !== "__none__") {
-      return { trailerKey: cached[0].trailerKey, trailerName: cached[0].trailerName };
-    }
-    if (cached.length && cached[0].trailerKey === "__none__") {
-      return { trailerKey: null, trailerName: null };
-    }
-
-    const url = `${TMDB_BASE}/movie/${movieId}/videos?api_key=${API_KEY}&language=en-US`;
-    const res = await fetch(url);
-    if (!res.ok) return { trailerKey: null, trailerName: null };
-    const data: TMDBVideosResponse = await res.json();
-    const trailer = data.results.find(
-      (v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"),
-    );
-    if (trailer) {
-      await db
-        .update(movies)
-        .set({ trailerKey: trailer.key, trailerName: trailer.name })
-        .where(eq(movies.id, movieId));
-      return { trailerKey: trailer.key, trailerName: trailer.name };
-    }
-    await db
-      .update(movies)
-      .set({ trailerKey: "__none__" })
-      .where(eq(movies.id, movieId));
-    return { trailerKey: null, trailerName: null };
-  } catch {
-    return { trailerKey: null, trailerName: null };
-  }
-}
-
-async function fetchTMDBPage(page: number): Promise<TMDBDiscoverResponse | null> {
-  try {
-    const today = new Date().toISOString().slice(0, 10);
-    const url = `${TMDB_BASE}/discover/movie?api_key=${API_KEY}&language=en-US&sort_by=primary_release_date.desc&include_adult=false&primary_release_date.lte=${today}&vote_count.gte=200&page=${page}`;
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
-  }
+function buildReel(movie: TMDBMovie, trailerKey: string, trailerName: string | null) {
+  return {
+    id: `reel-${movie.id}`,
+    trailerKey,
+    trailerName,
+    movieId: movie.id,
+    movieTitle: movie.title || "Unknown",
+    moviePoster: movie.poster_path,
+    movieBackdrop: movie.backdrop_path,
+    caption: movie.overview || null,
+    likes: 0,
+  };
 }
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
   const seed = Math.min(Math.max(0, Number(searchParams.get("seed")) || 0), 99);
-  const startTMDBPage = (page - 1) * MAX_TMDB_PAGES + 1 + seed * MAX_TMDB_PAGES;
+
+  const cacheKey = `reels:${page}:${seed}`;
+  const cached = cacheGet<{ reels: unknown[]; hasMore: boolean }>(cacheKey);
+  if (cached) {
+    return cachedJson(cached.reels, { meta: { page, seed, hasMore: cached.hasMore } }, 120);
+  }
 
   try {
-    const allReels: any[] = [];
-    let currentPage = startTMDBPage;
-    let lastTMDBPage = startTMDBPage;
-    let hasMore = true;
+    const windowStart = seed * 5 + 1;
+    const today = new Date().toISOString().slice(0, 10);
+    const url = `${TMDB_BASE}/discover/movie?api_key=${API_KEY}&language=en-US&sort_by=popularity.desc&include_adult=false&primary_release_date.lte=${today}&vote_count.gte=300&page=${windowStart}`;
 
-    // Accumulate reels across TMDB pages until we have enough or run out
-    while (allReels.length < REELS_PER_PAGE && currentPage < startTMDBPage + MAX_TMDB_PAGES) {
-      const data = await fetchTMDBPage(currentPage);
-      if (!data || !data.results.length) {
-        hasMore = false;
-        break;
+    const res = await fetch(url);
+    if (!res.ok) return cachedJson([]);
+
+    const data: TMDBDiscoverResponse = await res.json();
+    const movies_data = data.results.slice(0, 20);
+    const movieIds = movies_data.map((m) => m.id);
+
+    // Batch query DB for cached trailers
+    const dbCached = await db
+      .select({ id: movies.id, trailerKey: movies.trailerKey, trailerName: movies.trailerName })
+      .from(movies)
+      .where(inArray(movies.id, movieIds));
+
+    const dbMap = new Map(dbCached.map((m) => [m.id, m]));
+
+    // Separate cached from uncached
+    const needFetch: number[] = [];
+    const trailerMap = new Map<number, { key: string | null; name: string | null }>();
+
+    for (const id of movieIds) {
+      const c = dbMap.get(id);
+      if (!c) {
+        needFetch.push(id);
+      } else if (c.trailerKey === "__none__") {
+        trailerMap.set(id, { key: null, name: null });
+      } else if (c.trailerKey) {
+        trailerMap.set(id, { key: c.trailerKey, name: c.trailerName });
+      } else {
+        needFetch.push(id);
       }
+    }
 
-      lastTMDBPage = data.page;
-      hasMore = data.page < data.total_pages;
-
-      const batch = await Promise.all(
-        data.results.map(async (item) => {
-          const { trailerKey, trailerName } = await ensureTrailer(item.id);
-          if (!trailerKey) return null;
-          return {
-            id: `reel-${item.id}`,
-            trailerKey,
-            trailerName,
-            movieId: item.id,
-            movieTitle: item.title || "Unknown",
-            moviePoster: item.poster_path,
-            movieBackdrop: item.backdrop_path,
-            caption: item.overview || null,
-            likes: 0,
-          };
-        }),
+    // Fetch trailers for uncached movies in parallel (one batch)
+    if (needFetch.length > 0) {
+      const videoResults = await Promise.allSettled(
+        needFetch.map((id) =>
+          fetch(`${TMDB_BASE}/movie/${id}/videos?api_key=${API_KEY}&language=en-US`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data: TMDBVideosResponse | null) => {
+              const trailer = data?.results?.find(
+                (v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"),
+              );
+              return { id, key: trailer?.key || "__none__", name: trailer?.name || null };
+            }),
+        ),
       );
 
-      for (const reel of batch) {
-        if (reel && allReels.length < REELS_PER_PAGE) {
-          allReels.push(reel);
+      const dbUpdates: { id: number; key: string; name: string | null }[] = [];
+
+      for (const settled of videoResults) {
+        if (settled.status === "fulfilled") {
+          const { id, key, name } = settled.value;
+          trailerMap.set(id, { key: key === "__none__" ? null : key, name });
+          dbUpdates.push({ id, key, name });
         }
       }
 
-      currentPage++;
+      // Write trailers to DB in parallel (one round trip per movie)
+      await Promise.all(
+        dbUpdates.map((u) =>
+          db
+            .update(movies)
+            .set({ trailerKey: u.key, trailerName: u.name })
+            .where(eq(movies.id, u.id)),
+        ),
+      );
     }
 
-    return successResponse(allReels, {
-      meta: {
-        page,
-        seed,
-        hasMore,
-      },
-    });
+    // Build reels from movies that have trailers
+    const allReels: unknown[] = [];
+    for (const movie of movies_data) {
+      if (allReels.length >= REELS_PER_PAGE) break;
+      const t = trailerMap.get(movie.id);
+      if (t?.key) {
+        allReels.push(buildReel(movie, t.key, t.name));
+      }
+    }
+
+    const hasMore = data.page < data.total_pages;
+    cacheSet(cacheKey, { reels: allReels, hasMore }, 300_000);
+
+    return cachedJson(allReels, { meta: { page, seed, hasMore } }, 120);
   } catch {
-    return successResponse([]);
+    return cachedJson([]);
   }
 }

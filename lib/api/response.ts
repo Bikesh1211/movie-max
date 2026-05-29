@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 
-export function successResponse<T>(data: T, extras?: Record<string, unknown>) {
-  return NextResponse.json({ data, ...extras }, { status: 200 });
+export function successResponse<T>(data: T, extras?: Record<string, unknown>, cacheSeconds = 0) {
+  const headers: Record<string, string> = {};
+  if (cacheSeconds > 0) {
+    headers["Cache-Control"] = `public, s-maxage=${cacheSeconds}, stale-while-revalidate=${cacheSeconds * 2}`;
+  }
+  return NextResponse.json({ data, ...extras }, { status: 200, headers });
 }
 
 export function createdResponse<T>(data: T) {

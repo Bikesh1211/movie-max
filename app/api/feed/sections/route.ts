@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import {
   reviews,
-  diaryEntries,
+  userMovieEntries,
   activityEvents,
   follows,
   users,
@@ -10,17 +10,42 @@ import {
 } from "@/lib/db/schema";
 import { successResponse } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/clerk";
-import { eq, desc, inArray, sql, and, gte, count } from "drizzle-orm";
-
-const TMDB_BASE = "https://api.themoviedb.org/3";
-const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+import { eq, desc, inArray, sql, and, or, not, gte, count } from "drizzle-orm";
 
 export async function GET(_request: NextRequest) {
   const userId = await requireAuth();
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-  const trendingReviews = await db
+  const followed =
+    userId
+      ? await db
+          .select({ followingId: follows.followingId })
+          .from(follows)
+          .where(eq(follows.followerId, userId))
+          .then((r) => r.map((f) => f.followingId))
+      : [];
+
+  const [trendingReviews, popularRightNow, continueWatching, becauseYouWatched, trendingAmongFriends] =
+    await Promise.all([
+      getTrendingReviews(thirtyDaysAgo),
+      getPopularRightNow(twentyFourHoursAgo),
+      getContinueWatching(userId),
+      getBecauseYouWatched(userId),
+      getTrendingAmongFriends(followed),
+    ]);
+
+  return successResponse({
+    trendingReviews,
+    popularRightNow,
+    continueWatching,
+    becauseYouWatched,
+    trendingAmongFriends,
+  }, undefined, 120);
+}
+
+async function getTrendingReviews(since: Date) {
+  const rows = await db
     .select({
       id: reviews.id,
       content: reviews.content,
@@ -39,7 +64,7 @@ export async function GET(_request: NextRequest) {
     .from(reviews)
     .innerJoin(users, eq(reviews.userId, users.id))
     .innerJoin(movies, eq(reviews.movieId, movies.id))
-    .where(gte(reviews.createdAt, thirtyDaysAgo))
+    .where(gte(reviews.createdAt, since))
     .orderBy(
       desc(
         sql`${reviews.likes}::float / (EXTRACT(EPOCH FROM (NOW() - ${reviews.createdAt})) / 86400.0 + 1)`,
@@ -47,169 +72,172 @@ export async function GET(_request: NextRequest) {
     )
     .limit(6);
 
-  let popularRightNow: unknown[] = [];
-  if (API_KEY) {
-    const raw = await db
-      .select({
-        movieId: sql<number>`(activity_events.metadata->>'movieId')::int`,
-        eventCount: count(),
-      })
-      .from(activityEvents)
-      .where(
-        and(
-          gte(activityEvents.createdAt, twentyFourHoursAgo),
-          sql`activity_events.metadata->>'movieId' IS NOT NULL`,
-        ),
-      )
-      .groupBy(sql`activity_events.metadata->>'movieId'`)
-      .orderBy(desc(count()))
-      .limit(5);
+  return rows;
+}
 
-    const ids = raw.map((r) => r.movieId).filter(Boolean);
-    if (ids.length > 0) {
-      const movieRows = await db
-        .select({
-          id: movies.id,
-          title: movies.title,
-          posterPath: movies.posterPath,
-          backdropPath: movies.backdropPath,
-          releaseDate: movies.releaseDate,
-          voteAverage: movies.voteAverage,
-        })
-        .from(movies)
-        .where(inArray(movies.id, ids));
+async function getPopularRightNow(since: Date) {
+  const raw = await db
+    .select({
+      movieId: sql<number>`(activity_events.metadata->>'movieId')::int`,
+      eventCount: count(),
+    })
+    .from(activityEvents)
+    .where(
+      and(
+        gte(activityEvents.createdAt, since),
+        sql`activity_events.metadata ? 'movieId'`,
+      ),
+    )
+    .groupBy(sql`activity_events.metadata->>'movieId'`)
+    .orderBy(desc(count()))
+    .limit(5);
 
-      const movieMap = new Map(movieRows.map((m) => [m.id, m]));
-      popularRightNow = ids.map((id) => {
-        const movie = movieMap.get(id);
-        const count = raw.find((r) => r.movieId === id)?.eventCount ?? 0;
-        return movie ? { ...movie, eventCount: Number(count) } : null;
-      }).filter(Boolean);
-    }
-  }
+  const ids = raw.map((r) => r.movieId).filter(Boolean);
+  if (ids.length === 0) return [];
 
-  let continueWatching: unknown[] = [];
-  if (userId) {
-    const entries = await db
-      .select({
-        movieId: diaryEntries.movieId,
-        movieTitle: movies.title,
-        moviePoster: movies.posterPath,
-        movieReleaseDate: movies.releaseDate,
-        diaryRating: diaryEntries.rating,
-        diaryWatchedAt: diaryEntries.watchedAt,
-      })
-      .from(diaryEntries)
-      .innerJoin(movies, eq(diaryEntries.movieId, movies.id))
-      .where(eq(diaryEntries.userId, userId))
-      .orderBy(desc(diaryEntries.watchedAt))
-      .limit(10);
+  const movieRows = await db
+    .select({
+      id: movies.id,
+      title: movies.title,
+      posterPath: movies.posterPath,
+      backdropPath: movies.backdropPath,
+      releaseDate: movies.releaseDate,
+      voteAverage: movies.voteAverage,
+    })
+    .from(movies)
+    .where(inArray(movies.id, ids));
 
-    const diaryMovieIds = entries.map((e) => e.movieId);
-    let reviewedIds: number[] = [];
-    if (diaryMovieIds.length > 0) {
-      const reviewed = await db
-        .select({ movieId: reviews.movieId })
-        .from(reviews)
-        .where(
-          and(
-            eq(reviews.userId, userId),
-            inArray(reviews.movieId, diaryMovieIds),
-          ),
-        );
-      reviewedIds = reviewed.map((r) => r.movieId);
-    }
+  const movieMap = new Map(movieRows.map((m) => [m.id, m]));
+  return ids
+    .map((id) => {
+      const movie = movieMap.get(id);
+      const c = raw.find((r) => r.movieId === id)?.eventCount ?? 0;
+      return movie ? { ...movie, eventCount: Number(c) } : null;
+    })
+    .filter(Boolean);
+}
 
-    continueWatching = entries
-      .filter((e) => !reviewedIds.includes(e.movieId))
-      .slice(0, 6);
-  }
+async function getContinueWatching(userId: string | null) {
+  if (!userId) return [];
 
-  let becauseYouWatched: unknown[] = [];
-  if (userId && API_KEY) {
-    const recent = await db
-      .select({ movieId: diaryEntries.movieId })
-      .from(diaryEntries)
-      .where(eq(diaryEntries.userId, userId))
-      .orderBy(desc(diaryEntries.watchedAt))
-      .limit(1);
+  const entries = await db
+    .select({
+      movieId: userMovieEntries.movieId,
+      movieTitle: movies.title,
+      moviePoster: movies.posterPath,
+      movieReleaseDate: movies.releaseDate,
+      diaryRating: userMovieEntries.rating,
+      diaryWatchedAt: userMovieEntries.watchedAt,
+    })
+    .from(userMovieEntries)
+    .innerJoin(movies, eq(userMovieEntries.movieId, movies.id))
+    .where(
+      and(
+        eq(userMovieEntries.userId, userId),
+        eq(userMovieEntries.status, "watching"),
+      ),
+    )
+    .orderBy(desc(userMovieEntries.updatedAt))
+    .limit(10);
 
-    if (recent[0]?.movieId) {
-      try {
-        const res = await fetch(
-          `${TMDB_BASE}/movie/${recent[0].movieId}/recommendations?api_key=${API_KEY}&language=en-US&page=1`,
-          { next: { revalidate: 3600 } },
-        );
-        if (res.ok) {
-          const data = await res.json();
-          becauseYouWatched = (data.results || []).slice(0, 6).map((m: unknown) => {
-            const mm = m as Record<string, unknown>;
-            return {
-              id: mm.id,
-              title: mm.title,
-              posterPath: mm.poster_path,
-              releaseDate: mm.release_date,
-              voteAverage: mm.vote_average,
-            };
-          });
-        }
-      } catch {
-        /* ignore */
-      }
-    }
-  }
+  return entries;
+}
 
-  let trendingAmongFriends: unknown[] = [];
-  if (userId) {
-    const followed = await db
-      .select({ followingId: follows.followingId })
-      .from(follows)
-      .where(eq(follows.followerId, userId));
-    const followedIds = followed.map((f) => f.followingId);
+async function getBecauseYouWatched(userId: string | null) {
+  if (!userId) return [];
 
-    if (followedIds.length > 0) {
-      const raw = await db
-        .select({
-          movieId: sql<number>`(activity_events.metadata->>'movieId')::int`,
-          eventCount: count(),
-        })
-        .from(activityEvents)
-        .where(
-          and(
-            inArray(activityEvents.userId, followedIds),
-            sql`activity_events.metadata->>'movieId' IS NOT NULL`,
-          ),
-        )
-        .groupBy(sql`activity_events.metadata->>'movieId'`)
-        .orderBy(desc(count()))
-        .limit(6);
+  const recent = await db
+    .select({ genres: movies.genres })
+    .from(userMovieEntries)
+    .innerJoin(movies, eq(userMovieEntries.movieId, movies.id))
+    .where(
+      and(
+        eq(userMovieEntries.userId, userId),
+        eq(userMovieEntries.status, "watched"),
+      ),
+    )
+    .orderBy(desc(userMovieEntries.watchedAt))
+    .limit(3);
 
-      const ids = raw.map((r) => r.movieId).filter(Boolean);
-      if (ids.length > 0) {
-        const movieRows = await db
-          .select({
-            id: movies.id,
-            title: movies.title,
-            posterPath: movies.posterPath,
-            releaseDate: movies.releaseDate,
-            voteAverage: movies.voteAverage,
-          })
-          .from(movies)
-          .where(inArray(movies.id, ids));
+  const genreIds = [
+    ...new Set(
+      recent.flatMap((r) => {
+        if (!r.genres || !Array.isArray(r.genres)) return [];
+        return (r.genres as { id: number; name: string }[]).map((g) => g.id);
+      }),
+    ),
+  ];
 
-        const movieMap = new Map(movieRows.map((m) => [m.id, m]));
-        trendingAmongFriends = ids
-          .map((id) => movieMap.get(id))
-          .filter(Boolean);
-      }
-    }
-  }
+  if (genreIds.length === 0) return [];
 
-  return successResponse({
-    trendingReviews,
-    popularRightNow,
-    continueWatching,
-    becauseYouWatched,
-    trendingAmongFriends,
-  });
+  const watchedIds = await db
+    .select({ movieId: userMovieEntries.movieId })
+    .from(userMovieEntries)
+    .where(eq(userMovieEntries.userId, userId))
+    .then((r) => r.map((e) => e.movieId));
+
+  const genreFilters = genreIds.map(
+    (gid) =>
+      sql`EXISTS (SELECT 1 FROM jsonb_array_elements(${movies.genres}) g WHERE (g->>'id')::int = ${gid})`,
+  );
+
+  const rows = await db
+    .select({
+      id: movies.id,
+      title: movies.title,
+      posterPath: movies.posterPath,
+      releaseDate: movies.releaseDate,
+      voteAverage: movies.voteAverage,
+    })
+    .from(movies)
+    .where(
+      and(
+        or(...genreFilters),
+        sql`${movies.genres} IS NOT NULL`,
+        watchedIds.length > 0
+          ? not(inArray(movies.id, watchedIds))
+          : sql`1=1`,
+      ),
+    )
+    .orderBy(desc(movies.voteAverage))
+    .limit(6);
+
+  return rows;
+}
+
+async function getTrendingAmongFriends(followedIds: string[]) {
+  if (followedIds.length === 0) return [];
+
+  const raw = await db
+    .select({
+      movieId: sql<number>`(activity_events.metadata->>'movieId')::int`,
+      eventCount: count(),
+    })
+    .from(activityEvents)
+    .where(
+      and(
+        inArray(activityEvents.userId, followedIds),
+        sql`activity_events.metadata ? 'movieId'`,
+      ),
+    )
+    .groupBy(sql`activity_events.metadata->>'movieId'`)
+    .orderBy(desc(count()))
+    .limit(6);
+
+  const ids = raw.map((r) => r.movieId).filter(Boolean);
+  if (ids.length === 0) return [];
+
+  const movieRows = await db
+    .select({
+      id: movies.id,
+      title: movies.title,
+      posterPath: movies.posterPath,
+      releaseDate: movies.releaseDate,
+      voteAverage: movies.voteAverage,
+    })
+    .from(movies)
+    .where(inArray(movies.id, ids));
+
+  const movieMap = new Map(movieRows.map((m) => [m.id, m]));
+  return ids.map((id) => movieMap.get(id)).filter(Boolean);
 }

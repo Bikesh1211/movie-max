@@ -32,9 +32,6 @@ import {
   UserPlus,
   Settings,
   Clapperboard,
-  ChevronLeft,
-  Plus,
-  X,
 } from "lucide-react";
 
 import { GENRES } from "@/lib/tmdb/genres";
@@ -64,6 +61,15 @@ interface UserProfile {
   email: string;
   createdAt: string;
   stats: UserStats;
+  favoriteMovies: FavoriteMovie[];
+  favoritePeople: FavoritePerson[];
+  recentlyWatched: {
+    id: string;
+    movie: { id: number; title: string; posterPath: string | null };
+    watchedAt: string;
+  }[];
+  favoriteGenres: string[];
+  tasteSummary: string | null;
 }
 
 interface ReviewItem {
@@ -125,11 +131,6 @@ interface FavoritePerson {
   personImage: string | null;
   role: "actor" | "director";
   order: number;
-}
-
-interface TasteSummary {
-  topGenres: string[];
-  summary: string | null;
 }
 
 function formatCount(count: number): string {
@@ -194,15 +195,6 @@ export default function ProfilePage() {
   const [moviesLoading, setMoviesLoading] = useState(false);
   const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
 
-  const [favoriteMovies, setFavoriteMovies] = useState<FavoriteMovie[]>([]);
-  const [favoritePeople, setFavoritePeople] = useState<FavoritePerson[]>([]);
-  const [tasteSummary, setTasteSummary] = useState<TasteSummary>({ topGenres: [], summary: null });
-  const [favoriteGenres, setFavoriteGenres] = useState<string[]>([]);
-  const [recentlyWatched, setRecentlyWatched] = useState<{
-    id: string;
-    movie: { id: number; title: string; posterPath: string | null };
-    watchedAt: string;
-  }[]>([]);
   const [editGenres, setEditGenres] = useState<string[]>([]);
   const [genresOpen, setGenresOpen] = useState(false);
 
@@ -210,46 +202,16 @@ export default function ProfilePage() {
     fetch("/api/users/me")
       .then((r) => r.json())
       .then((json) => {
-        setUser(json.data);
-        setEditDisplayName(json.data.displayName);
-        setEditUsername(json.data.username);
-        setEditBio(json.data.bio || "");
+        const data = json.data;
+        setUser(data);
+        setEditDisplayName(data.displayName);
+        setEditUsername(data.username);
+        setEditBio(data.bio || "");
+        setEditGenres(data.favoriteGenres || []);
         setLoading(false);
-        loadTab("reviews", json.data.username);
+        loadTab("reviews", data.username);
       })
       .catch(() => setLoading(false));
-
-    fetch("/api/user/favorites/movies")
-      .then((r) => r.json())
-      .then((json) => setFavoriteMovies(json.data || []))
-      .catch(() => {});
-
-    fetch("/api/user/favorites/people")
-      .then((r) => r.json())
-      .then((json) => setFavoritePeople(json.data || []))
-      .catch(() => {});
-
-    fetch("/api/user/taste-summary")
-      .then((r) => r.json())
-      .then((json) => setTasteSummary(json.data || { topGenres: [], summary: null }))
-      .catch(() => {});
-
-    fetch("/api/user/preferences/favorite_genres")
-      .then((r) => r.json())
-      .then((json) => {
-        const raw = json.data || [];
-        const names = raw.map((g: unknown) =>
-          typeof g === "string" ? g : (g as { name: string }).name,
-        );
-        setFavoriteGenres(names);
-        setEditGenres(names);
-      })
-      .catch(() => {});
-
-    fetch("/api/user-movies?status=watched&limit=10")
-      .then((r) => r.json())
-      .then((json) => setRecentlyWatched(json.data || []))
-      .catch(() => {});
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -355,22 +317,22 @@ export default function ProfilePage() {
               <Text c="dimmed" size="sm">@{user.username}</Text>
               {user.bio && <Text mt="sm" size="sm">{user.bio}</Text>}
 
-              {tasteSummary.summary && (
+              {user.tasteSummary && (
                 <Text mt="sm" size="sm" c="dimmed" ta="center" fs="italic">
-                  Top genres: {tasteSummary.summary}
+                  Top genres: {user.tasteSummary}
                 </Text>
               )}
 
-              {favoriteGenres.length > 0 && (
+              {user.favoriteGenres.length > 0 && (
                 <Group gap="xs" mt="sm" justify="center">
-                  {favoriteGenres.map((g) => (
+                  {user.favoriteGenres.map((g) => (
                     <Badge key={g} variant="light" color="violet" size="sm">{g}</Badge>
                   ))}
                   <Button
                     size="compact-xs"
                     variant="subtle"
                     c="dimmed"
-                    onClick={() => { setEditGenres([...favoriteGenres]); setGenresOpen(true); }}
+                    onClick={() => { setEditGenres([...user.favoriteGenres]); setGenresOpen(true); }}
                   >
                     <Edit3 size={12} />
                   </Button>
@@ -434,13 +396,13 @@ export default function ProfilePage() {
         )}
 
         {/* Recently Watched */}
-        {recentlyWatched.length > 0 && (
+        {user.recentlyWatched?.length > 0 && (
           <Box mb="lg">
             <Title order={4} mb="sm" style={{ fontFamily: "var(--font-display)" }}>
               Recently Watched
             </Title>
             <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 8 }}>
-              {recentlyWatched.map((e) => (
+              {user.recentlyWatched.map((e) => (
                 <Paper
                   key={e.id}
                   radius="md"
@@ -466,13 +428,13 @@ export default function ProfilePage() {
         )}
 
         {/* Favorite People */}
-        {favoritePeople.length > 0 && (
+        {user.favoritePeople?.length > 0 && (
           <Box mb="lg">
             <Title order={4} mb="sm" style={{ fontFamily: "var(--font-display)" }}>
               Favorite People
             </Title>
             <div style={{ display: "flex", gap: 16, overflowX: "auto", paddingBottom: 8 }}>
-              {favoritePeople.map((p) => (
+              {user.favoritePeople.map((p) => (
                 <Paper key={p.personId} radius="md" style={{ flexShrink: 0, textAlign: "center", background: "transparent" }}>
                   <Avatar
                     src={p.personImage ? `https://image.tmdb.org/t/p/w185${p.personImage}` : undefined}
@@ -530,13 +492,13 @@ export default function ProfilePage() {
           </Tabs.Panel>
 
           <Tabs.Panel value="movies">
-            {favoriteMovies.length > 0 && (
+            {user.favoriteMovies?.length > 0 && (
               <Box mb="lg">
                 <Title order={5} mb="sm" style={{ fontFamily: "var(--font-display)" }}>
                   Favorites
                 </Title>
                 <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 8 }}>
-                  {favoriteMovies.map((fm) => (
+                  {user.favoriteMovies.map((fm) => (
                     <Paper
                       key={fm.movie.id}
                       radius="md"
@@ -724,7 +686,7 @@ export default function ProfilePage() {
             variant="light"
             color="violet"
             leftSection={<Star size={16} />}
-            onClick={() => { setEditGenres([...favoriteGenres]); setGenresOpen(true); }}
+            onClick={() => { setEditGenres([...user.favoriteGenres]); setGenresOpen(true); }}
             fullWidth
           >
             Edit Favorite Genres
@@ -785,7 +747,7 @@ export default function ProfilePage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ value: editGenres }),
               });
-              setFavoriteGenres(editGenres);
+              setUser((prev) => prev ? { ...prev, favoriteGenres: editGenres } : prev);
               setGenresOpen(false);
             }}
           >
