@@ -10,6 +10,7 @@ import {
   Button,
   Group,
   Image,
+  Menu,
   Modal,
   Paper,
   ScrollArea,
@@ -70,6 +71,36 @@ export default function MovieDetailsPage() {
   const [recommendOpen, setRecommendOpen] = useState(false);
   const [friends, setFriends] = useState<{ id: string; displayName: string; avatarUrl: string | null }[]>([]);
   const [recommending, setRecommending] = useState(false);
+  const [userEntry, setUserEntry] = useState<{
+    id: string;
+    status: "plan_to_watch" | "watching" | "watched";
+    rating: number | null;
+  } | null>(null);
+
+  const updateMovieStatus = async (
+    status: "plan_to_watch" | "watching" | "watched",
+  ) => {
+    try {
+      const res = await fetch("/api/user-movies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          movieId: Number(id),
+          status,
+          rating: userEntry?.rating || null,
+        }),
+      });
+      const json = await res.json();
+      if (json.data) setUserEntry(json.data);
+    } catch {}
+  };
+
+  const removeMovieFromList = async () => {
+    try {
+      await fetch(`/api/user-movies/${id}`, { method: "DELETE" });
+      setUserEntry(null);
+    } catch {}
+  };
 
   const openRecommend = async () => {
     setRecommendOpen(true);
@@ -105,6 +136,10 @@ export default function MovieDetailsPage() {
       .then((r) => r.json())
       .then((json) => { setReviews(json.data || []); setReviewsLoading(false); })
       .catch(() => setReviewsLoading(false));
+    fetch(`/api/user-movies/${id}`)
+      .then((r) => r.json())
+      .then((json) => { if (json.data) setUserEntry(json.data); })
+      .catch(() => {});
   }, [id]);
 
   async function handleSubmitReview() {
@@ -233,9 +268,56 @@ export default function MovieDetailsPage() {
                   >
                     Watch Now
                   </Button>
-                  <Button variant="gradient" gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }} radius="xl" leftSection={<Bookmark size={16} />}>
-                    Watchlist
-                  </Button>
+                  <Menu shadow="md" width={200}>
+                    <Menu.Target>
+                      <Button
+                        variant={userEntry ? "filled" : "gradient"}
+                        gradient={!userEntry ? { from: "#7c3aed", to: "#ec4899", deg: 135 } : undefined}
+                        color={userEntry ? "violet" : undefined}
+                        radius="xl"
+                        leftSection={<Bookmark size={16} />}
+                      >
+                        {userEntry
+                          ? userEntry.status === "plan_to_watch"
+                            ? "Plan to Watch"
+                            : userEntry.status === "watching"
+                              ? "Watching"
+                              : "Watched"
+                          : "Save"}
+                      </Button>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                      <Menu.Item
+                        leftSection={<Bookmark size={16} />}
+                        onClick={() => updateMovieStatus("plan_to_watch")}
+                        color={userEntry?.status === "plan_to_watch" ? "violet" : undefined}
+                      >
+                        Plan to Watch
+                      </Menu.Item>
+                      <Menu.Item
+                        leftSection={<PlayCircle size={16} />}
+                        onClick={() => updateMovieStatus("watching")}
+                        color={userEntry?.status === "watching" ? "violet" : undefined}
+                      >
+                        Watching
+                      </Menu.Item>
+                      <Menu.Item
+                        leftSection={<Star size={16} />}
+                        onClick={() => updateMovieStatus("watched")}
+                        color={userEntry?.status === "watched" ? "violet" : undefined}
+                      >
+                        Watched
+                      </Menu.Item>
+                      {userEntry && (
+                        <>
+                          <Menu.Divider />
+                          <Menu.Item color="red" onClick={removeMovieFromList}>
+                            Remove
+                          </Menu.Item>
+                        </>
+                      )}
+                    </Menu.Dropdown>
+                  </Menu>
                   <Button variant="outline" radius="xl" leftSection={<Star size={16} />}>Rate</Button>
                   <Button variant="subtle" radius="xl" leftSection={<Send size={16} />} onClick={openRecommend}>Recommend</Button>
                   <Button variant="subtle" radius="xl" leftSection={<Share2 size={16} />}>Share</Button>
