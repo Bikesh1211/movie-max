@@ -8,8 +8,8 @@
 
 ## Navigation
 
-- **Primary Navigation (mobile)**: Bottom tab bar — Home | Search | Clips | Create (+) | Notifications | Profile. Create button is absolute-positioned at the exact center, raised above the bar.
-- **Create (+)**: Central, prominent action centered in the bottom nav bar for posting reviews, reels, and content.
+- **Primary Navigation (mobile)**: Bottom tab bar — Menu (hamburger) | Home | Create (+) | Notifications | Profile. Menu button slides open the full sidebar drawer with all navigation links (Discover, Social, Library groups) — same as desktop.
+- **Create (+)**: Central, prominent gradient pill in the bottom nav bar for posting reviews, reels, and content.
 - **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Items grouped: Discover (Home, Reels, Clips, Reviews, Upcoming, Explore), Social (Messages, Notifications), Library, Profile. Hybrid — bottom tabs on mobile, sidebar on desktop.
 
 ## Notifications
