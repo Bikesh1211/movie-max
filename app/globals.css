@@ -79,3 +79,18 @@
   );
   background-size: 200% 100%;
 }
+
+/* ─── Onboarding Page ─── */
+.onboarding-page {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background: var(--mantine-color-cineSphereDark-0);
+}
+
+.onboarding-container {
+  width: 100%;
+  max-width: 720px;
+}

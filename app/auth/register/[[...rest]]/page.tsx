@@ -7,7 +7,7 @@ import { SignUp } from "@clerk/nextjs";
 
 function RegisterForm() {
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get("redirect_url") || "/";
+  const redirectUrl = searchParams.get("redirect_url") || "/onboarding";
 
   return (
     <Paper p="lg" radius="lg" style={{ background: "var(--mantine-color-cineSphereDark-1)" }}>
