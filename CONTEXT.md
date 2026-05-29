@@ -89,9 +89,10 @@
 
 ## Home Feed
 
-- **Feed Tabs**: "For You" | "Reels" | "Reviews" | "Upcoming". "For You" is the default tab.
-- **For You feed**: A personalized social activity feed showing actions from followed users — reviews, ratings, watchlist additions, posts, follows, likes, and comments. Each activity card shows the user avatar, action type, movie info (poster + title), and interaction buttons (like, comment, share, save).
-- **Content**: Mixed feed blending reels, reviews, trailer posts, discussions, and social activity — structured as a unified vertical scroll.
+- **Feed**: "For You" is the sole home feed — a personalized social activity feed showing actions from followed users (reviews, ratings, watchlist additions, posts, follows, likes, comments). Each activity card shows the user avatar, action type, movie info (poster + title), and interaction buttons (like, comment, share, save).
+- **Top Bar**: A cinematic gradient greeting banner at the top of the page with time-based greeting ("Good morning/afternoon/evening", user's first name), today's date, and "What are you watching today?" subtitle. Below it, a featured trending movie spotlight card, an XP progress card (level, XP bar, 4 stat counters, earn-XP hints), top-genre taste pills, and 4 glossy quick-action cards (Write Review, Browse Movies, Find Friends, Start Battle).
+- **Reels**: Removed from the home page. Now a standalone page at `/reels`, accessible only from the sidebar.
+- **Content**: Mixed feed blending reviews, trailer posts, discussions, and social activity — structured as a unified vertical scroll.
 - **Activity tracking**: User actions are logged to an `activity_events` table and queried by following-relationship. Activities include `review`, `watchlist_add`, `rating`, `post`, `follow`, `like_review`, `like_post`, and `comment`.
 - **Video auto-play**: When a card enters the viewport, its video auto-plays muted. Tap to unmute. Pauses on scroll away.
 - **Comment action**: Opens a bottom sheet / modal overlay with the comment thread and input.
