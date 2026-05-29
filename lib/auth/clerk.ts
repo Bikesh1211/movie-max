@@ -1,6 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { Webhook } from "svix";
 import { headers } from "next/headers";
+import { getOrCreateUser } from "@/lib/user";
 
 export async function getAuth() {
   const session = await auth();
@@ -15,6 +16,7 @@ export async function requireAuth() {
   if (!userId) {
     return null;
   }
+  await getOrCreateUser(userId);
   return userId;
 }
 

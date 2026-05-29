@@ -19,7 +19,6 @@ export default function ForgotPasswordPage() {
         <SignIn
           path="/auth/forgot-password"
           signUpUrl="/auth/register"
-          forceRedirectUrl="/"
           appearance={{
             variables: {
               colorPrimary: "#7c3aed",
@@ -34,8 +33,8 @@ export default function ForgotPasswordPage() {
             },
             elements: {
               card: { boxShadow: "none", background: "transparent" },
-              headerTitle: { fontFamily: '"Instrument Serif", Georgia, serif', fontSize: "1.5rem", display: "none" },
-              headerSubtitle: { display: "none" },
+              headerTitle: { fontFamily: '"Instrument Serif", Georgia, serif', fontSize: "1.5rem" },
+              headerSubtitle: { color: "#9090a5" },
               socialButtonsBlockButton: {
                 background: "#1a1a26",
                 color: "#f0f0f5",
