@@ -47,6 +47,8 @@ export default function RootLayout({
     >
       <head>
         <ColorSchemeScript defaultColorScheme="dark" />
+        <link rel="preconnect" href="https://discrete-monkey-27.clerk.accounts.dev" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://discrete-monkey-27.clerk.accounts.dev" />
       </head>
       <body>
         <ClerkProvider>
