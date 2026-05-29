@@ -112,6 +112,7 @@
 ## Core Concepts
 
 - **Movie**: A film entity with TMDB-backed metadata (title, description, release date, runtime, genres, cast, crew, ratings, posters, backdrops, trailers, streaming availability).
+- **Movie Diary**: A personal chronological log of movies the user has watched. Each entry records a movie, its rating (1–5 stars), a personal note, and the watched date. Entries are stored in `userMovieEntries` with `status="watched"`. The diary page at `/diary` shows entries grouped by month with a stats bar (total watched, this month, day streak) and a searchable "Add to Diary" modal.
 - **Reel**: A short-form vertical video (TikTok/Instagram Reels style) — can be movie clips, trailer edits, reviews, reactions, memes, or analysis. Uploaded by users via UploadThing.
 - **Upcoming**: A feed tab showing soon-to-be-released movies (via TMDB upcoming endpoint), enriched with full details (genres, runtime, status, countdown badge). Cards are horizontal layout with poster left and details right. Top 10 sorted by release date, with a "View All" link to the full `/movies` catalog.
 - **Review**: User-generated critique of a movie, supports ratings (1-5 star), text content. Auto-attaches the reviewed movie's YouTube trailer from TMDB.

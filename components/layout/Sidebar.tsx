@@ -13,12 +13,12 @@ import {
 } from "@mantine/core";
 import {
   Bell,
+  BookMarked,
   Bookmark,
   Calendar,
   ChevronLeft,
   ChevronRight,
   Clapperboard,
-  Compass,
   Film,
   Home,
   LogIn,
@@ -52,7 +52,7 @@ const discoverItems = [
   { label: "Reviews", icon: MessageSquare, href: "/reviews" },
   { label: "Upcoming", icon: Calendar, href: "/upcoming" },
   { label: "Battles", icon: Swords, href: "/battles" },
-  { label: "Explore", icon: Compass, href: "/explore" },
+  { label: "Diary", icon: BookMarked, href: "/diary" },
 ];
 
 const socialItems = [
