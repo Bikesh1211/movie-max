@@ -1,14 +1,11 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
-import { Box, Text, ActionIcon, Collapse, Group } from "@mantine/core";
-import { ChevronDown, ChevronUp, Film } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { Box, Text, Group, Image, Loader, Badge } from "@mantine/core";
+import { Film, Play, Star } from "lucide-react";
 import { MovieSearchInput } from "@/components/reels/MovieSearchInput";
-import { RecommendationsList } from "@/components/reels/RecommendationsList";
-import { TrailerFeedPlayer, type QueueItem } from "@/components/reels/TrailerFeedPlayer";
+import { tmdbImage } from "@/lib/tmdb/client";
 import type { TMDBMovieListItem } from "@/lib/tmdb/types";
-
-const BLACKLIST_DURATION = 20 * 60 * 1000;
 
 interface DiscoveryPanelProps {
   onPlayReel?: (movie: {
@@ -24,56 +21,16 @@ interface DiscoveryPanelProps {
 }
 
 export function DiscoveryPanel({ onPlayReel }: DiscoveryPanelProps) {
-  const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isMuted, setIsMuted] = useState(true);
-  const [topCollapsed, setTopCollapsed] = useState(false);
-  const blacklistRef = useRef<Map<number, number>>(new Map());
+  const [movies, setMovies] = useState<TMDBMovieListItem[]>([]);
+  const [gridLoading, setGridLoading] = useState(true);
 
-  const addToQueue = useCallback(
-    (movie: TMDBMovieListItem, trailerKey: string) => {
-      const expiry = blacklistRef.current.get(movie.id);
-      if (expiry && Date.now() < expiry) return;
-
-      blacklistRef.current.set(movie.id, Date.now() + BLACKLIST_DURATION);
-
-      const item: QueueItem = {
-        movieId: movie.id,
-        title: movie.title,
-        trailerKey,
-        posterPath: movie.poster_path,
-        backdropPath: movie.backdrop_path,
-        voteAverage: movie.vote_average || 0,
-        releaseDate: movie.release_date || null,
-      };
-
-      setQueue((prev) => {
-        if (prev.some((q) => q.movieId === item.movieId)) return prev;
-        return [...prev, item];
-      });
-    },
-    [],
-  );
-
-  const handlePlayTrailer = useCallback(
-    async (movie: TMDBMovieListItem) => {
-      try {
-        const res = await fetch(`/api/movies/${movie.id}`);
-        const json = await res.json();
-        const videos = json?.data?.videos || [];
-        const trailer = videos.find(
-          (v: { site: string; type: string; key: string }) =>
-            v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"),
-        );
-        if (trailer?.key) {
-          addToQueue(movie, trailer.key);
-        }
-      } catch {
-        // silent
-      }
-    },
-    [addToQueue],
-  );
+  useEffect(() => {
+    fetch("/api/movies?category=trending&page=1")
+      .then((r) => r.json())
+      .then((json) => setMovies((json.data || []).slice(0, 30)))
+      .catch(() => {})
+      .finally(() => setGridLoading(false));
+  }, []);
 
   const fetchTrailerForMovie = useCallback(
     async (movie: TMDBMovieListItem) => {
@@ -89,43 +46,15 @@ export function DiscoveryPanel({ onPlayReel }: DiscoveryPanelProps) {
     [],
   );
 
-  // Enqueue from search
-  const handleSelectMovie = useCallback(
+  const handlePlayMovie = useCallback(
     async (movie: TMDBMovieListItem) => {
       const trailerKey = await fetchTrailerForMovie(movie);
       if (trailerKey) {
-        addToQueue(movie, trailerKey);
         onPlayReel?.(movie, trailerKey);
       }
     },
-    [addToQueue, fetchTrailerForMovie, onPlayReel],
+    [fetchTrailerForMovie, onPlayReel],
   );
-
-  // Enqueue from recommendations
-  const handlePlayRecommendation = useCallback(
-    async (movie: TMDBMovieListItem) => {
-      const trailerKey = await fetchTrailerForMovie(movie);
-      if (trailerKey) {
-        addToQueue(movie, trailerKey);
-        onPlayReel?.(movie, trailerKey);
-      }
-    },
-    [addToQueue, fetchTrailerForMovie, onPlayReel],
-  );
-
-  const handleEnded = useCallback(() => {
-    if (currentIndex < queue.length - 1) {
-      setCurrentIndex((i) => i + 1);
-    } else {
-      // Queue exhausted - maybe show idle state
-    }
-  }, [currentIndex, queue.length]);
-
-  const handleSkip = useCallback((index: number) => {
-    if (index >= 0 && index < queue.length) {
-      setCurrentIndex(index);
-    }
-  }, [queue.length]);
 
   return (
     <Box
@@ -143,6 +72,7 @@ export function DiscoveryPanel({ onPlayReel }: DiscoveryPanelProps) {
         pb={8}
         style={{
           borderBottom: "1px solid var(--mantine-color-default-border)",
+          flexShrink: 0,
         }}
       >
         <Group justify="space-between" mb="xs">
@@ -153,57 +83,120 @@ export function DiscoveryPanel({ onPlayReel }: DiscoveryPanelProps) {
             </Text>
           </Group>
         </Group>
-        <MovieSearchInput onSelectMovie={handleSelectMovie} />
+        <MovieSearchInput onSelectMovie={handlePlayMovie} />
       </Box>
 
-      {/* Top section: Recommendations (collapsible) */}
-      <Box px="md" pt="sm">
-        <Box
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            cursor: "pointer",
-          }}
-          onClick={() => setTopCollapsed(!topCollapsed)}
-        >
-          <Text size="xs" c="dimmed" fw={500}>
-            {topCollapsed ? "Show recommendations" : "Recommendations"}
-          </Text>
-          <ActionIcon variant="subtle" color="gray" size="sm">
-            {topCollapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-          </ActionIcon>
-        </Box>
-        <Collapse expanded={!topCollapsed}>
-          <Box mt={4} mb="sm">
-            <RecommendationsList onPlayTrailer={handlePlayRecommendation} />
-          </Box>
-        </Collapse>
-      </Box>
-
-      {/* Bottom section: Trailer feed (takes remaining space) */}
+      {/* Grid of movie posters (takes remaining space) */}
       <Box
         px="md"
         pb="md"
+        pt="sm"
         style={{
           flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "flex-end",
-          minHeight: 200,
+          overflowY: "auto",
         }}
       >
-        <Text size="xs" c="dimmed" fw={500} mb={6}>
-          Trailer Feed
+        <Text size="xs" c="dimmed" fw={500} mb={8}>
+          Trending Movies
         </Text>
-        <TrailerFeedPlayer
-          queue={queue}
-          currentIndex={currentIndex}
-          isMuted={isMuted}
-          onToggleMute={() => setIsMuted((m) => !m)}
-          onEnded={handleEnded}
-          onSkip={handleSkip}
-        />
+
+        {gridLoading ? (
+          <Box style={{ display: "flex", justifyContent: "center", padding: 24 }}>
+            <Loader size="sm" color="violet" />
+          </Box>
+        ) : (
+          <Box
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))",
+              gap: 8,
+            }}
+          >
+            {movies.map((movie) => (
+              <Box
+                key={movie.id}
+                className="poster-cell"
+                style={{
+                  cursor: "pointer",
+                  position: "relative",
+                  borderRadius: 8,
+                  overflow: "hidden",
+                  aspectRatio: "2/3",
+                  background: "rgba(255,255,255,0.04)",
+                  border: "1px solid var(--mantine-color-default-border)",
+                  transition: "transform 0.15s, box-shadow 0.15s",
+                }}
+                onClick={() => handlePlayMovie(movie)}
+              >
+                <Image
+                  src={tmdbImage.poster(movie.poster_path, "w185") ?? "/placeholder-poster.svg"}
+                  alt={movie.title}
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                  }}
+                  fallbackSrc="/placeholder-poster.svg"
+                />
+
+                {/* Hover overlay */}
+                <Box
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    background: "rgba(0,0,0,0.5)",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    opacity: 0,
+                    transition: "opacity 0.2s",
+                    gap: 4,
+                  }}
+                  className="poster-overlay"
+                >
+                  <Box
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: "50%",
+                      background: "rgba(124,58,237,0.9)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Play size={14} fill="white" color="white" />
+                  </Box>
+                  <Text size="9px" c="white" fw={500} ta="center" px={4} lineClamp={2}>
+                    {movie.title}
+                  </Text>
+                </Box>
+
+                {/* Rating badge */}
+                {movie.vote_average > 0 && (
+                  <Badge
+                    size="xs"
+                    color="yellow"
+                    variant="filled"
+                    style={{
+                      position: "absolute",
+                      top: 4,
+                      right: 4,
+                      pointerEvents: "none",
+                      padding: "0 4px",
+                    }}
+                  >
+                    <Group gap={2}>
+                      <Star size={8} fill="black" />
+                      {movie.vote_average.toFixed(1)}
+                    </Group>
+                  </Badge>
+                )}
+              </Box>
+            ))}
+          </Box>
+        )}
       </Box>
     </Box>
   );
