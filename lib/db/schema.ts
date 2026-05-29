@@ -255,7 +255,7 @@ export const likes = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    targetType: text("target_type", { enum: ["review", "comment", "post"] }).notNull(),
+    targetType: text("target_type", { enum: ["review", "comment", "post", "matchup"] }).notNull(),
     targetId: text("target_id").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -276,7 +276,7 @@ export const comments = pgTable("comments", {
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  targetType: text("target_type", { enum: ["review", "post"] }).notNull(),
+  targetType: text("target_type", { enum: ["review", "post", "matchup"] }).notNull(),
   targetId: text("target_id").notNull(),
   parentId: text("parent_id"),
   content: text("content").notNull(),
@@ -368,6 +368,63 @@ export const notifications = pgTable("notifications", {
   isRead: boolean("is_read").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+// ─── Battles (movie vs movie comparisons) ───
+export const battles = pgTable("battles", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description"),
+  expiresAt: timestamp("expires_at"),
+  manuallyClosedAt: timestamp("manually_closed_at"),
+  ...timestamps,
+}, (table) => ({
+  userIdIdx: index("battles_user_id_idx").on(table.userId),
+}));
+
+export const battleMatchups = pgTable("battle_matchups", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  battleId: text("battle_id")
+    .notNull()
+    .references(() => battles.id, { onDelete: "cascade" }),
+  movieAId: integer("movie_a_id")
+    .notNull()
+    .references(() => movies.id, { onDelete: "cascade" }),
+  movieBId: integer("movie_b_id")
+    .notNull()
+    .references(() => movies.id, { onDelete: "cascade" }),
+  order: integer("order").notNull().default(0),
+  likes: integer("likes").notNull().default(0),
+  ...timestamps,
+}, (table) => ({
+  battleIdIdx: index("battle_matchups_battle_id_idx").on(table.battleId),
+}));
+
+export const battleVotes = pgTable("battle_votes", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  matchupId: text("matchup_id")
+    .notNull()
+    .references(() => battleMatchups.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  chosenMovieId: integer("chosen_movie_id").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  userMatchupIdx: uniqueIndex("battle_votes_user_matchup_idx").on(
+    table.userId,
+    table.matchupId,
+  ),
+  matchupIdIdx: index("battle_votes_matchup_id_idx").on(table.matchupId),
+}));
 
 // ─── TMDB Cache (API response cache) ───
 export const tmdbCache = pgTable("tmdb_cache", {

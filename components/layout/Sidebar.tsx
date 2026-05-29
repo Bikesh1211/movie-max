@@ -29,6 +29,7 @@ import {
   Plus,
   Search,
   Sun,
+  Swords,
   User,
   X,
 } from "lucide-react";
@@ -48,6 +49,7 @@ const discoverItems = [
   { label: "Clips", icon: Film, href: "/clips" },
   { label: "Reviews", icon: MessageSquare, href: "/reviews" },
   { label: "Upcoming", icon: Calendar, href: "/upcoming" },
+  { label: "Battles", icon: Swords, href: "/battles" },
   { label: "Explore", icon: Compass, href: "/explore" },
 ];
 

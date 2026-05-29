@@ -130,6 +130,23 @@
 - **Recommend**: The action of sharing a movie recommendation to a followed friend. Triggered from the movie detail page via a "Recommend" button that opens a friend selector modal. Creates a conversation (or reuses existing), inserts a movie-type message, and navigates to the thread.
 - **Creator**: A user with a verified/public profile who produces content (reviews, reels, posts) and may access analytics, monetization, and brand collaboration features.
 
+## Battle
+
+- **Battle**: A themed container for one or more movie Matchups. Has a title, creator, optional expiry. Example: "Nolan vs Tarantino".
+- **Matchup**: A single pairwise vote comparison between two movies within a Battle. Users must pick one movie (no skip/tie option).
+- **Battle Vote**: A user's choice in a Matchup. Locked once cast — cannot be changed. One vote per user per Matchup.
+- **Battle Results**: Hidden until the user votes. After voting (or on revisit if already voted), the percentage split between the two movies is shown as animated bars.
+- **Battle Feed Event**: Creating a Battle generates an `activityEvent` that appears in followers' For You feed. Voting on a Matchup does **not** generate an activity event to avoid feed flooding.
+- **Battle Page**: Dedicated browse page at `/battles` with tabs (Trending / New / Expired / Following). Detail at `/battles/[id]` shows matchups in a hybrid sequential-then-scrollable layout.
+- **Battle Expiry**: Battles auto-close after 7 days by default (creator-configurable duration). Creator can manually close early. Closed battles are read-only with frozen results.
+- **Battle Data Model**: Separate `battles` table (not an extension of `posts`). `battleMatchups` table holds pairs (movieA, movieB) with order. `battleVotes` table with unique constraint on (matchupId, userId).
+- **Battle Comments**: Matchups support threaded comments via the existing polymorphic `comments` table (`targetType: "matchup"`).
+- **Battle Likes**: Matchups support likes via the existing polymorphic `likes` table (`targetType: "matchup"`).
+- **Battle Trending**: Scored by vote velocity (votes cast in the last 24 hours). Computed from `battleVotes.createdAt` with 30-second in-memory cache.
+- **Movie Page Integration**: A "Versus" section on `/movies/[id]` showing active matchups involving this movie (horizontal scroll). Links to the relevant battle.
+- **Battle Share**: Share action copies/shares the battle page URL (`/battles/[id]`). OG meta tags show the first matchup's movie posters side by side.
+- **Battle Notification**: Creator gets notified when someone votes on their battle (one notification per voter, no duplicate spam). Voter does not get notified on battle creation or when others vote.
+
 ## User Types
 
 - **User**: Any registered person on the platform.

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { likes, reviews, posts, users } from "@/lib/db/schema";
+import { likes, reviews, posts, battleMatchups } from "@/lib/db/schema";
 import {
   successResponse,
   createdResponse,
@@ -20,9 +20,9 @@ export async function POST(request: NextRequest) {
   const { targetType: rawType, targetId } = body as { targetType: string; targetId: string };
 
   if (!rawType || !targetId) return badRequest("targetType and targetId are required");
-  if (rawType !== "review" && rawType !== "comment" && rawType !== "post")
-    return badRequest("targetType must be 'review', 'comment', or 'post'");
-  const targetType: "review" | "comment" | "post" = rawType;
+  if (rawType !== "review" && rawType !== "comment" && rawType !== "post" && rawType !== "matchup")
+    return badRequest("targetType must be 'review', 'comment', 'post', or 'matchup'");
+  const targetType: "review" | "comment" | "post" | "matchup" = rawType;
 
   const existing = await db
     .select()
@@ -75,6 +75,11 @@ export async function POST(request: NextRequest) {
       postId: targetId,
       postTitle: post?.title || null,
     });
+  } else if (targetType === "matchup") {
+    await db
+      .update(battleMatchups)
+      .set({ likes: sql`${battleMatchups.likes} + 1` })
+      .where(eq(battleMatchups.id, targetId));
   }
 
   return createdResponse({ liked: true });
@@ -89,9 +94,9 @@ export async function DELETE(request: NextRequest) {
   const targetId = searchParams.get("targetId");
 
   if (!rawType || !targetId) return badRequest("targetType and targetId are required");
-  if (rawType !== "review" && rawType !== "comment" && rawType !== "post")
-    return badRequest("targetType must be 'review', 'comment', or 'post'");
-  const targetType: "review" | "comment" | "post" = rawType;
+  if (rawType !== "review" && rawType !== "comment" && rawType !== "post" && rawType !== "matchup")
+    return badRequest("targetType must be 'review', 'comment', 'post', or 'matchup'");
+  const targetType: "review" | "comment" | "post" | "matchup" = rawType;
 
   await db
     .delete(likes)
@@ -113,6 +118,11 @@ export async function DELETE(request: NextRequest) {
       .update(posts)
       .set({ likes: sql`GREATEST(${posts.likes} - 1, 0)` })
       .where(eq(posts.id, targetId));
+  } else if (targetType === "matchup") {
+    await db
+      .update(battleMatchups)
+      .set({ likes: sql`GREATEST(${battleMatchups.likes} - 1, 0)` })
+      .where(eq(battleMatchups.id, targetId));
   }
 
   return successResponse({ liked: false });
