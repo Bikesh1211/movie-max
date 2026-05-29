@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type CSSProperties } from "react";
 import {
   Box,
   Text,
@@ -628,12 +628,16 @@ function ActivityCard({ item }: { item: ActivityItem }) {
   );
 }
 
+const shimmer: CSSProperties = {
+  backgroundImage: "linear-gradient(90deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.04) 100%)",
+  backgroundSize: "200% 100%",
+  animation: "shimmer 1.5s ease-in-out infinite",
+};
+
 function SectionSkeleton() {
   return (
     <Box px="md" py="sm">
-      <Box
-        style={{ height: 20, width: "40%", borderRadius: 4, background: "rgba(255,255,255,0.06)" }}
-      />
+      <Box style={{ height: 20, width: "40%", borderRadius: 4, ...shimmer }} />
       <Box mt="sm" style={{ display: "flex", gap: 10 }}>
         {Array.from({ length: 4 }, (_, i) => (
           <Box
@@ -642,8 +646,8 @@ function SectionSkeleton() {
               width: 100,
               height: 150,
               borderRadius: 12,
-              background: "rgba(255,255,255,0.04)",
               flexShrink: 0,
+              ...shimmer,
             }}
           />
         ))}
@@ -655,21 +659,40 @@ function SectionSkeleton() {
 function RankListSkeleton() {
   return (
     <Box px="md" py="sm">
-      <Box
-        style={{ height: 20, width: "40%", borderRadius: 4, background: "rgba(255,255,255,0.06)", mb: 10 }}
-      />
+      <Box style={{ height: 20, width: "40%", borderRadius: 4, ...shimmer }} />
       {Array.from({ length: 5 }, (_, i) => (
         <Box
           key={i}
-          mb={8}
           style={{
             height: 64,
             borderRadius: 12,
-            background: "rgba(255,255,255,0.04)",
+            marginTop: 8,
+            ...shimmer,
           }}
         />
       ))}
     </Box>
+  );
+}
+
+function FeedCardSkeleton() {
+  return (
+    <Paper
+      p="md"
+      radius="lg"
+      style={{
+        background: "var(--mantine-color-cineSphereDark-1)",
+        border: "1px solid var(--mantine-color-default-border)",
+      }}
+    >
+      <Group gap="sm" align="flex-start" wrap="nowrap">
+        <Box style={{ width: 40, height: 40, borderRadius: "50%", flexShrink: 0, ...shimmer }} />
+        <Box style={{ flex: 1 }}>
+          <Box style={{ height: 14, width: "40%", borderRadius: 4, ...shimmer }} />
+          <Box style={{ height: 72, width: 48, borderRadius: 8, marginTop: 8, ...shimmer }} />
+        </Box>
+      </Group>
+    </Paper>
   );
 }
 
@@ -743,46 +766,7 @@ export function HomeFeedTab() {
         <SectionSkeleton />
         <Stack gap="md" mt="md">
           {Array.from({ length: 5 }, (_, i) => (
-            <Paper
-              key={i}
-              p="md"
-              radius="lg"
-              style={{
-                background: "var(--mantine-color-cineSphereDark-1)",
-                border: "1px solid var(--mantine-color-default-border)",
-              }}
-            >
-              <Group gap="sm" align="flex-start" wrap="nowrap">
-                <Box
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: "50%",
-                    background: "rgba(255,255,255,0.06)",
-                    flexShrink: 0,
-                  }}
-                />
-                <Box style={{ flex: 1 }}>
-                  <Box
-                    style={{
-                      height: 14,
-                      width: "40%",
-                      borderRadius: 4,
-                      background: "rgba(255,255,255,0.06)",
-                    }}
-                  />
-                  <Box
-                    mt={8}
-                    style={{
-                      height: 72,
-                      width: 48,
-                      borderRadius: 8,
-                      background: "rgba(255,255,255,0.04)",
-                    }}
-                  />
-                </Box>
-              </Group>
-            </Paper>
+            <FeedCardSkeleton key={i} />
           ))}
         </Stack>
       </Box>
