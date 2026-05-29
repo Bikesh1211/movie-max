@@ -157,6 +157,40 @@ export const diaryEntries = pgTable("diary_entries", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// ─── User Movie Entries (unified watchlist + diary) ───
+export const userMovieEntries = pgTable(
+  "user_movie_entries",
+  {
+    id: text("id")
+      .primaryKey()
+      .$default(() => createId()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    movieId: integer("movie_id")
+      .notNull()
+      .references(() => movies.id, { onDelete: "cascade" }),
+    status: text("status", {
+      enum: ["plan_to_watch", "watching", "watched"],
+    }).notNull().default("plan_to_watch"),
+    rating: integer("rating"),
+    watchedAt: timestamp("watched_at"),
+    review: text("review"),
+    isPrivate: boolean("is_private").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    userMovieIdx: uniqueIndex("user_movie_entries_user_movie_idx").on(
+      table.userId,
+      table.movieId,
+    ),
+  }),
+);
+
 // ─── Follows ───
 export const follows = pgTable(
   "follows",

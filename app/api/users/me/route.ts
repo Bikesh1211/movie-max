@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { users, reviews, watchlistItems, diaryEntries, follows } from "@/lib/db/schema";
+import { users, reviews, watchlistItems, diaryEntries, follows, userMovieEntries } from "@/lib/db/schema";
 import {
   successResponse,
   unauthorized,
   badRequest,
 } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/clerk";
-import { eq, count } from "drizzle-orm";
+import { eq, count, and, sql } from "drizzle-orm";
 import { getOrCreateUser } from "@/lib/user";
 
 export async function GET() {
@@ -16,18 +16,35 @@ export async function GET() {
 
   const user = await getOrCreateUser(userId);
 
-  const [reviewsCount, watchlistCount, diaryCount, followersCount, followingCount] =
-    await Promise.all([
-      db.select({ value: count() }).from(reviews).where(eq(reviews.userId, userId)).then((r) => r[0]?.value ?? 0),
-      db.select({ value: count() }).from(watchlistItems).where(eq(watchlistItems.userId, userId)).then((r) => r[0]?.value ?? 0),
-      db.select({ value: count() }).from(diaryEntries).where(eq(diaryEntries.userId, userId)).then((r) => r[0]?.value ?? 0),
-      db.select({ value: count() }).from(follows).where(eq(follows.followingId, userId)).then((r) => r[0]?.value ?? 0),
-      db.select({ value: count() }).from(follows).where(eq(follows.followerId, userId)).then((r) => r[0]?.value ?? 0),
-    ]);
+  const [
+    reviewsCount,
+    moviesCount,
+    watchedCount,
+    watchingCount,
+    planToWatchCount,
+    followersCount,
+    followingCount,
+  ] = await Promise.all([
+    db.select({ value: count() }).from(reviews).where(eq(reviews.userId, userId)).then((r) => r[0]?.value ?? 0),
+    db.select({ value: count() }).from(userMovieEntries).where(eq(userMovieEntries.userId, userId)).then((r) => r[0]?.value ?? 0),
+    db.select({ value: count() }).from(userMovieEntries).where(and(eq(userMovieEntries.userId, userId), eq(userMovieEntries.status, "watched"))).then((r) => r[0]?.value ?? 0),
+    db.select({ value: count() }).from(userMovieEntries).where(and(eq(userMovieEntries.userId, userId), eq(userMovieEntries.status, "watching"))).then((r) => r[0]?.value ?? 0),
+    db.select({ value: count() }).from(userMovieEntries).where(and(eq(userMovieEntries.userId, userId), eq(userMovieEntries.status, "plan_to_watch"))).then((r) => r[0]?.value ?? 0),
+    db.select({ value: count() }).from(follows).where(eq(follows.followingId, userId)).then((r) => r[0]?.value ?? 0),
+    db.select({ value: count() }).from(follows).where(eq(follows.followerId, userId)).then((r) => r[0]?.value ?? 0),
+  ]);
 
   return successResponse({
     ...user,
-    stats: { reviewsCount, watchlistCount, diaryCount, followersCount, followingCount },
+    stats: {
+      reviewsCount,
+      moviesCount,
+      watchedCount,
+      watchingCount,
+      planToWatchCount,
+      followersCount,
+      followingCount,
+    },
   });
 }
 

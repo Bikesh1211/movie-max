@@ -40,8 +40,10 @@ import { GridSkeleton } from "@/components/ui/LoadingSkeleton";
 
 interface UserStats {
   reviewsCount: number;
-  watchlistCount: number;
-  diaryCount: number;
+  moviesCount: number;
+  watchedCount: number;
+  watchingCount: number;
+  planToWatchCount: number;
   followersCount: number;
   followingCount: number;
 }
@@ -150,10 +152,14 @@ export default function ProfilePage() {
 
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
-  const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
-  const [watchlistLoading, setWatchlistLoading] = useState(false);
-  const [diary, setDiary] = useState<DiaryItem[]>([]);
-  const [diaryLoading, setDiaryLoading] = useState(false);
+  const [userMovies, setUserMovies] = useState<{
+    id: string;
+    status: "plan_to_watch" | "watching" | "watched";
+    rating: number | null;
+    movie: { id: number; title: string; posterPath: string | null };
+  }[]>([]);
+  const [userMoviesLoading, setUserMoviesLoading] = useState(false);
+  const [activeMovieTab, setActiveMovieTab] = useState<string>("watched");
 
   const [movies, setMovies] = useState<UserMovie[]>([]);
   const [moviesLoading, setMoviesLoading] = useState(false);
@@ -182,21 +188,14 @@ export default function ProfilePage() {
         .then((json) => { setReviews(json.data || []); setReviewsLoading(false); })
         .catch(() => setReviewsLoading(false));
     }
-    if (tab === "watchlist" && !watchlist.length && !watchlistLoading) {
-      setWatchlistLoading(true);
-      fetch("/api/watchlist")
+    if (tab === "movies" && !userMovies.length && !userMoviesLoading) {
+      setUserMoviesLoading(true);
+      fetch("/api/user-movies")
         .then((r) => r.json())
-        .then((json) => { setWatchlist(json.data || []); setWatchlistLoading(false); })
-        .catch(() => setWatchlistLoading(false));
+        .then((json) => { setUserMovies(json.data || []); setUserMoviesLoading(false); })
+        .catch(() => setUserMoviesLoading(false));
     }
-    if (tab === "diary" && !diary.length && !diaryLoading) {
-      setDiaryLoading(true);
-      fetch("/api/diary")
-        .then((r) => r.json())
-        .then((json) => { setDiary(json.data || []); setDiaryLoading(false); })
-        .catch(() => setDiaryLoading(false));
-    }
-    if (tab === "movies" && !movies.length && !moviesLoading) {
+    if (tab === "catalog" && !movies.length && !moviesLoading) {
       setMoviesLoading(true);
       fetch("/api/users/me/movies")
         .then((r) => r.json())
@@ -308,19 +307,41 @@ export default function ProfilePage() {
 
           <Group mt="md" grow>
             <StatCard icon={Edit3} label="Reviews" value={user.stats.reviewsCount} />
-            <StatCard icon={Bookmark} label="Watchlist" value={user.stats.watchlistCount} />
-            <StatCard icon={Calendar} label="Diary" value={user.stats.diaryCount} />
+            <StatCard icon={Star} label="Watched" value={user.stats.watchedCount} />
+            <StatCard icon={Bookmark} label="Saved" value={user.stats.moviesCount} />
             <StatCard icon={Users} label="Followers" value={user.stats.followersCount} />
             <StatCard icon={UserPlus} label="Following" value={user.stats.followingCount} />
           </Group>
         </Paper>
 
+        {/* Currently Watching */}
+        {user.stats.watchingCount > 0 && (
+          <Box mb="lg">
+            <Title order={4} mb="sm" style={{ fontFamily: "var(--font-display)" }}>
+              Currently Watching
+            </Title>
+            <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 8 }}>
+              {userMovies.filter((m) => m.status === "watching").map((m) => (
+                <Paper key={m.id} radius="md" style={{ flexShrink: 0, width: 120, overflow: "hidden", background: "var(--mantine-color-cineSphereDark-2)" }}>
+                  {m.movie.posterPath ? (
+                    <img src={posterUrl(m.movie.posterPath)!} alt={m.movie.title} style={{ width: 120, height: 180, objectFit: "cover" }} />
+                  ) : (
+                    <Box style={{ width: 120, height: 180, background: "var(--mantine-color-cineSphereDark-3)" }} />
+                  )}
+                  <Box p={4}>
+                    <Text size="xs" truncate>{m.movie.title}</Text>
+                  </Box>
+                </Paper>
+              ))}
+            </div>
+          </Box>
+        )}
+
         <Tabs defaultValue="reviews" mt="lg" onChange={(v) => v && loadTab(v)}>
           <Tabs.List grow mb="md">
             <Tabs.Tab value="reviews" leftSection={<Edit3 size={16} />}>Reviews</Tabs.Tab>
-            <Tabs.Tab value="watchlist" leftSection={<Bookmark size={16} />}>Watchlist</Tabs.Tab>
-            <Tabs.Tab value="diary" leftSection={<Calendar size={16} />}>Diary</Tabs.Tab>
-            <Tabs.Tab value="movies" leftSection={<Clapperboard size={16} />}>Movies</Tabs.Tab>
+            <Tabs.Tab value="movies" leftSection={<Bookmark size={16} />}>Movies</Tabs.Tab>
+            <Tabs.Tab value="catalog" leftSection={<Clapperboard size={16} />}>Catalog</Tabs.Tab>
             <Tabs.Tab value="likes" leftSection={<Heart size={16} />}>Likes</Tabs.Tab>
           </Tabs.List>
 
@@ -357,66 +378,62 @@ export default function ProfilePage() {
             )}
           </Tabs.Panel>
 
-          <Tabs.Panel value="watchlist">
-            {watchlistLoading ? (
-              <GridSkeleton columns={4} count={8} />
-            ) : watchlist.length > 0 ? (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 16 }}>
-                {watchlist.map((w) => (
-                  <Paper key={w.id} radius="md" style={{ overflow: "hidden", background: "var(--mantine-color-cineSphereDark-2)" }}>
-                    {w.movie.posterPath ? (
-                      <img src={posterUrl(w.movie.posterPath)!} alt={w.movie.title} style={{ width: "100%", height: 240, objectFit: "cover" }} />
-                    ) : (
-                      <Box style={{ height: 240, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--mantine-color-cineSphereDark-3)" }}>
-                        <Film size={32} style={{ opacity: 0.3 }} />
-                      </Box>
-                    )}
-                    <Box p="xs">
-                      <Text fw={500} size="sm" lineClamp={1}>{w.movie.title}</Text>
-                      <Text size="xs" c="dimmed">{formatTimeAgo(w.createdAt)}</Text>
-                    </Box>
-                  </Paper>
-                ))}
-              </div>
-            ) : (
-              <EmptyState icon={Bookmark} title="Watchlist is empty" message="Save movies to watch later." actionLabel="Discover Movies" actionHref="/movies" />
-            )}
-          </Tabs.Panel>
-
-          <Tabs.Panel value="diary">
-            {diaryLoading ? (
-              <GridSkeleton columns={1} count={3} />
-            ) : diary.length > 0 ? (
-              <Stack gap="md">
-                {diary.map((d) => (
-                  <Paper key={d.id} p="md" radius="md" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
-                    <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                      {d.movie.posterPath && (
-                        <img src={posterUrl(d.movie.posterPath)!} alt={d.movie.title} style={{ width: 40, height: 60, borderRadius: 6, objectFit: "cover", flexShrink: 0 }} />
-                      )}
-                      <div style={{ flex: 1 }}>
-                        <Text fw={600} size="sm">{d.movie.title}</Text>
-                        <Group gap={4} mt={2}>
-                          {d.rating && (
-                            <>
-                              <Star size={14} fill="var(--mantine-color-yellow-5)" color="var(--mantine-color-yellow-5)" />
-                              <Text size="sm">{d.rating}/5</Text>
-                            </>
-                          )}
-                          <Text size="xs" c="dimmed">Watched {formatDate(d.watchedAt)}</Text>
-                        </Group>
-                        {d.review && <Text size="sm" mt={2} lineClamp={2}>{d.review}</Text>}
-                      </div>
-                    </div>
-                  </Paper>
-                ))}
-              </Stack>
-            ) : (
-              <EmptyState icon={Calendar} title="Diary is empty" message="Start tracking the movies you watch." actionLabel="Browse Movies" actionHref="/movies" />
-            )}
-          </Tabs.Panel>
-
           <Tabs.Panel value="movies">
+            <Tabs defaultValue={activeMovieTab} onChange={(v) => v && setActiveMovieTab(v)}>
+              <Tabs.List mb="md">
+                <Tabs.Tab value="watched">Watched ({user.stats.watchedCount})</Tabs.Tab>
+                <Tabs.Tab value="watching">Watching ({user.stats.watchingCount})</Tabs.Tab>
+                <Tabs.Tab value="plan_to_watch">Plan to Watch ({user.stats.planToWatchCount})</Tabs.Tab>
+              </Tabs.List>
+
+              {(["watched", "watching", "plan_to_watch"] as const).map((status) => (
+                <Tabs.Panel key={status} value={status}>
+                  {userMoviesLoading ? (
+                    <GridSkeleton columns={4} count={8} />
+                  ) : userMovies.filter((m) => m.status === status).length > 0 ? (
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 16 }}>
+                      {userMovies
+                        .filter((m) => m.status === status)
+                        .map((m) => (
+                          <Paper key={m.id} radius="md" style={{ overflow: "hidden", background: "var(--mantine-color-cineSphereDark-2)" }}>
+                            {m.movie.posterPath ? (
+                              <img src={posterUrl(m.movie.posterPath)!} alt={m.movie.title} style={{ width: "100%", height: 240, objectFit: "cover" }} />
+                            ) : (
+                              <Box style={{ height: 240, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--mantine-color-cineSphereDark-3)" }}>
+                                <Film size={32} style={{ opacity: 0.3 }} />
+                              </Box>
+                            )}
+                            <Box p="xs">
+                              <Text fw={500} size="sm" lineClamp={1}>{m.movie.title}</Text>
+                              {m.rating && (
+                                <Group gap={4} mt={2}>
+                                  <Star size={14} fill="var(--mantine-color-yellow-5)" color="var(--mantine-color-yellow-5)" />
+                                  <Text size="xs" c="dimmed">{m.rating}/5</Text>
+                                </Group>
+                              )}
+                            </Box>
+                          </Paper>
+                        ))}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      icon={Bookmark}
+                      title={
+                        status === "watched" ? "No watched movies yet"
+                        : status === "watching" ? "Not watching anything"
+                        : "No movies saved yet"
+                      }
+                      message="Movies you add will appear here."
+                      actionLabel="Browse Movies"
+                      actionHref="/movies"
+                    />
+                  )}
+                </Tabs.Panel>
+              ))}
+            </Tabs>
+          </Tabs.Panel>
+
+          <Tabs.Panel value="catalog">
             {moviesLoading ? (
               <GridSkeleton columns={4} count={8} />
             ) : movies.length > 0 ? (
