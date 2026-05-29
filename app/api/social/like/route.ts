@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { likes, reviews, posts, battleMatchups } from "@/lib/db/schema";
+import { likes, reviews, posts, battleMatchups, comments, battles } from "@/lib/db/schema";
 import {
   successResponse,
   createdResponse,
@@ -11,6 +11,7 @@ import {
 import { requireAuth } from "@/lib/auth/clerk";
 import { eq, and, sql } from "drizzle-orm";
 import { logActivity } from "@/lib/activity";
+import { addXP } from "@/lib/xp";
 
 export async function POST(request: NextRequest) {
   const userId = await requireAuth();
@@ -80,6 +81,53 @@ export async function POST(request: NextRequest) {
       .update(battleMatchups)
       .set({ likes: sql`${battleMatchups.likes} + 1` })
       .where(eq(battleMatchups.id, targetId));
+  }
+
+  let ownerId: string | undefined;
+  if (targetType === "review") {
+    const r = await db
+      .select({ userId: reviews.userId })
+      .from(reviews)
+      .where(eq(reviews.id, targetId))
+      .limit(1)
+      .then((r) => r[0]);
+    ownerId = r?.userId;
+  } else if (targetType === "comment") {
+    const r = await db
+      .select({ userId: comments.userId })
+      .from(comments)
+      .where(eq(comments.id, targetId))
+      .limit(1)
+      .then((r) => r[0]);
+    ownerId = r?.userId;
+  } else if (targetType === "post") {
+    const r = await db
+      .select({ userId: posts.userId })
+      .from(posts)
+      .where(eq(posts.id, targetId))
+      .limit(1)
+      .then((r) => r[0]);
+    ownerId = r?.userId;
+  } else if (targetType === "matchup") {
+    const r = await db
+      .select({ battleId: battleMatchups.battleId })
+      .from(battleMatchups)
+      .where(eq(battleMatchups.id, targetId))
+      .limit(1)
+      .then((r) => r[0]);
+    if (r) {
+      const b = await db
+        .select({ userId: battles.userId })
+        .from(battles)
+        .where(eq(battles.id, r.battleId))
+        .limit(1)
+        .then((r) => r[0]);
+      ownerId = b?.userId;
+    }
+  }
+
+  if (ownerId && ownerId !== userId) {
+    addXP(ownerId, "like_received", targetType, targetId);
   }
 
   return createdResponse({ liked: true });

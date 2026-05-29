@@ -39,6 +39,7 @@ import { GENRES } from "@/lib/tmdb/genres";
 import { VerifiedBadge } from "@/components/shared/VerifiedBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GridSkeleton } from "@/components/ui/LoadingSkeleton";
+import { XpProgressBar } from "@/components/xp/XpProgressBar";
 
 interface UserStats {
   reviewsCount: number;
@@ -198,6 +199,15 @@ export default function ProfilePage() {
   const [editGenres, setEditGenres] = useState<string[]>([]);
   const [genresOpen, setGenresOpen] = useState(false);
 
+  const [xpData, setXpData] = useState<{
+    totalXp: number;
+    level: number;
+    title: string;
+    currentLevelXp: number;
+    nextLevelXp: number;
+    progress: number;
+  } | null>(null);
+
   useEffect(() => {
     fetch("/api/users/me")
       .then((r) => r.json())
@@ -212,6 +222,11 @@ export default function ProfilePage() {
         loadTab("reviews", data.username);
       })
       .catch(() => setLoading(false));
+
+    fetch("/api/user/xp")
+      .then((r) => r.json())
+      .then((json) => { if (json.data) setXpData(json.data); })
+      .catch(() => {});
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -370,6 +385,19 @@ export default function ProfilePage() {
             <StatCard icon={Users} label="Followers" value={user.stats.followersCount} />
             <StatCard icon={UserPlus} label="Following" value={user.stats.followingCount} />
           </Group>
+
+          {xpData && (
+            <Box mt="md" p="sm" style={{ background: "var(--mantine-color-cineSphereDark-2)", borderRadius: "var(--mantine-radius-lg)" }}>
+              <XpProgressBar
+                level={xpData.level}
+                title={xpData.title}
+                totalXp={xpData.totalXp}
+                nextLevelXp={xpData.nextLevelXp}
+                currentLevelXp={xpData.currentLevelXp}
+                progress={xpData.progress}
+              />
+            </Box>
+          )}
         </Paper>
 
         {/* Currently Watching */}

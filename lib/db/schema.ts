@@ -433,3 +433,45 @@ export const tmdbCache = pgTable("tmdb_cache", {
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+// ─── User Stats (XP & gamification) ───
+export const userStats = pgTable("user_stats", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  totalXp: integer("total_xp").notNull().default(0),
+  currentLevel: integer("current_level").notNull().default(1),
+  moviesWatched: integer("movies_watched").notNull().default(0),
+  reviewsCount: integer("reviews_count").notNull().default(0),
+  commentsCount: integer("comments_count").notNull().default(0),
+  likesReceived: integer("likes_received").notNull().default(0),
+  ...timestamps,
+});
+
+// ─── XP Logs (audit trail & anti-spam) ───
+export const xpLogs = pgTable(
+  "xp_logs",
+  {
+    id: text("id")
+      .primaryKey()
+      .$default(() => createId()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    actionType: text("action_type", {
+      enum: ["watch", "rating", "review", "comment", "like_received"],
+    }).notNull(),
+    xpEarned: integer("xp_earned").notNull(),
+    referenceType: text("reference_type").notNull(),
+    referenceId: text("reference_id").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    userActionRefIdx: uniqueIndex("xp_logs_user_action_ref_idx").on(
+      table.userId,
+      table.actionType,
+      table.referenceId,
+    ),
+    userIdIdx: index("xp_logs_user_id_idx").on(table.userId),
+  }),
+);
