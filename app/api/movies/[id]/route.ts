@@ -2,7 +2,13 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse, notFound } from "@/lib/api/response";
 import { db } from "@/lib/db";
 import { movies } from "@/lib/db/schema";
-import type { TMDBMovie, TMDBCredits } from "@/lib/tmdb/types";
+import type {
+  TMDBMovie,
+  TMDBCredits,
+  TMDBReleaseDatesResponse,
+  TMDBKeywordsResponse,
+  TMDBExternalIds,
+} from "@/lib/tmdb/types";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
@@ -19,7 +25,11 @@ interface TMDBVideosResponse {
 }
 
 interface TMDBProvidersResponse {
-  results: Record<string, { flatrate?: { provider_name: string; logo_path: string }[] }>;
+  results: Record<string, {
+    flatrate?: { provider_name: string; logo_path: string; provider_id: number }[];
+    rent?: { provider_name: string; logo_path: string; provider_id: number }[];
+    buy?: { provider_name: string; logo_path: string; provider_id: number }[];
+  }>;
 }
 
 export async function GET(
@@ -31,12 +41,16 @@ export async function GET(
   if (isNaN(movieId)) return errorResponse("Invalid movie ID", 400);
 
   try {
-    const [movie, credits, videos, providers] = await Promise.all([
-      fetchFromTMDB<TMDBMovie>(`movie/${movieId}`),
-      fetchFromTMDB<TMDBCredits>(`movie/${movieId}/credits`),
-      fetchFromTMDB<TMDBVideosResponse>(`movie/${movieId}/videos`),
-      fetchFromTMDB<TMDBProvidersResponse>(`movie/${movieId}/watch/providers`),
-    ]);
+    const [movie, credits, videos, providers, releaseDates, keywords, externalIds] =
+      await Promise.all([
+        fetchFromTMDB<TMDBMovie>(`movie/${movieId}`),
+        fetchFromTMDB<TMDBCredits>(`movie/${movieId}/credits`),
+        fetchFromTMDB<TMDBVideosResponse>(`movie/${movieId}/videos`),
+        fetchFromTMDB<TMDBProvidersResponse>(`movie/${movieId}/watch/providers`),
+        fetchFromTMDB<TMDBReleaseDatesResponse>(`movie/${movieId}/release_dates`),
+        fetchFromTMDB<TMDBKeywordsResponse>(`movie/${movieId}/keywords`),
+        fetchFromTMDB<TMDBExternalIds>(`movie/${movieId}/external_ids`),
+      ]);
 
     const trailer = videos.results.find(
       (v) => v.site === "YouTube" && v.type === "Trailer",
@@ -52,6 +66,7 @@ export async function GET(
         backdropPath: movie.backdrop_path,
         releaseDate: movie.release_date,
         voteAverage: movie.vote_average,
+        runtime: movie.runtime,
         genres: movie.genres,
         trailerKey: trailer?.key ?? null,
         trailerName: trailer?.name ?? null,
@@ -65,6 +80,7 @@ export async function GET(
           backdropPath: movie.backdrop_path,
           releaseDate: movie.release_date,
           voteAverage: movie.vote_average,
+          runtime: movie.runtime,
           genres: movie.genres,
           trailerKey: trailer?.key ?? null,
           trailerName: trailer?.name ?? null,
@@ -76,6 +92,9 @@ export async function GET(
       credits,
       videos: videos.results,
       watchProviders: providers.results,
+      releaseDates: releaseDates.results,
+      keywords: keywords.keywords,
+      externalIds,
     });
   } catch {
     return notFound("Movie not found");

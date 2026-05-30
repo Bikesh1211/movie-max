@@ -18,16 +18,60 @@ import {
   Text,
   Textarea,
   Title,
+  Tooltip,
 } from "@mantine/core";
-import { Bookmark, ChevronRight, Heart, PlayCircle, Send, Share2, Star } from "lucide-react";
+import {
+  Bookmark,
+  ChevronRight,
+  ExternalLink,
+  Heart,
+  PlayCircle,
+  Send,
+  Share2,
+  Star,
+} from "lucide-react";
 
 import { tmdbImage } from "@/lib/tmdb/client";
-import type { TMDBCastMember, TMDBMovie } from "@/lib/tmdb/types";
+import type {
+  TMDBMovie,
+  TMDBCastMember,
+  TMDBReleaseDatesResult,
+  TMDBKeyword,
+  TMDBExternalIds,
+  TMDBProductionCompany,
+  TMDBWatchProviders,
+} from "@/lib/tmdb/types";
+
+interface MovieResponse extends TMDBMovie {
+  releaseDates: TMDBReleaseDatesResult[];
+  keywords: TMDBKeyword[];
+  externalIds: TMDBExternalIds;
+}
 
 function formatRuntime(minutes: number): string {
+  if (!minutes) return "—";
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return `${h}h ${m}m`;
+}
+
+function formatCurrency(amount: number): string {
+  if (!amount) return "—";
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+function getUSCertification(releaseDates: TMDBReleaseDatesResult[]): string {
+  const us = releaseDates.find((r) => r.iso_3166_1 === "US");
+  if (!us) return "";
+  const theatrical = us.release_dates.find((d) => d.type === 3);
+  if (theatrical?.certification) return theatrical.certification;
+  const digital = us.release_dates.find((d) => d.type === 4);
+  if (digital?.certification) return digital.certification;
+  return us.release_dates[0]?.certification || "";
 }
 
 function SkeletonBar({ width }: { width: number }) {
@@ -59,7 +103,7 @@ interface ReviewItem {
 
 export default function MovieDetailsPage() {
   const { id } = useParams<{ id: string }>();
-  const [movie, setMovie] = useState<TMDBMovie | null>(null);
+  const [movie, setMovie] = useState<MovieResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(true);
@@ -192,8 +236,14 @@ export default function MovieDetailsPage() {
   const poster = tmdbImage.poster(movie.poster_path, "w342");
   const director = movie.credits?.crew?.find((c) => c.job === "Director");
   const cast = movie.credits?.cast?.slice(0, 8) ?? [];
+  const certification = getUSCertification(movie.releaseDates || []);
+  const collection = movie.belongs_to_collection;
+  const hasBudget = movie.budget > 0;
+  const hasRevenue = movie.revenue > 0;
+
   return (
     <Box>
+      {/* ─── Backdrop Header ─── */}
       <Box
         style={{
           position: "relative",
@@ -231,10 +281,18 @@ export default function MovieDetailsPage() {
                 </Title>
                 <Group gap="xs" mt="xs">
                   <Text size="sm">{movie.release_date?.slice(0, 4) || "—"}</Text>
-                  <Text size="sm" c="dimmed">·</Text>
-                  <Text size="sm">{movie.adult ? "R" : "PG-13"}</Text>
-                  <Text size="sm" c="dimmed">·</Text>
-                  <Text size="sm">{formatRuntime(movie.runtime)}</Text>
+                  {certification && (
+                    <>
+                      <Text size="sm" c="dimmed">·</Text>
+                      <Badge variant="outline" radius="sm" size="sm" color="gray">{certification}</Badge>
+                    </>
+                  )}
+                  {movie.runtime > 0 && (
+                    <>
+                      <Text size="sm" c="dimmed">·</Text>
+                      <Text size="sm">{formatRuntime(movie.runtime)}</Text>
+                    </>
+                  )}
                 </Group>
 
                 <Group gap={4} mt="xs">
@@ -328,8 +386,11 @@ export default function MovieDetailsPage() {
         </Box>
       </Box>
 
+      {/* ─── Content ─── */}
       <Box maw={1280} mx="auto" px="md" py="xl">
         <Stack>
+
+          {/* Synopsis */}
           <Box mb="xl">
             <Text fw={600} size="lg" mb="sm">Synopsis</Text>
             <Text c="dimmed" style={{ lineHeight: 1.7 }}>
@@ -342,6 +403,67 @@ export default function MovieDetailsPage() {
             )}
           </Box>
 
+          {/* Collection Banner */}
+          {collection && (
+            <Paper
+              p="md"
+              radius="md"
+              mb="xl"
+              style={{
+                background: "linear-gradient(135deg, var(--mantine-color-cineSphereDark-2) 0%, var(--mantine-color-cineSphereDark-1) 100%)",
+                border: "1px solid var(--mantine-color-cineSphereDark-3)",
+              }}
+            >
+              <Group gap="md">
+                {collection.poster_path && (
+                  <Image
+                    src={tmdbImage.poster(collection.poster_path, "w92")}
+                    alt={collection.name}
+                    w={60}
+                    h={90}
+                    radius="md"
+                    style={{ objectFit: "cover", flexShrink: 0 }}
+                  />
+                )}
+                <Box style={{ flex: 1 }}>
+                  <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Part of a Collection</Text>
+                  <Text fw={600} size="lg">{collection.name}</Text>
+                </Box>
+                <Button
+                  variant="subtle"
+                  radius="xl"
+                  rightSection={<ChevronRight size={16} />}
+                  component="a"
+                  href={`/collections/${collection.id}`}
+                >
+                  View Collection
+                </Button>
+              </Group>
+            </Paper>
+          )}
+
+          {/* Budget & Revenue Stats */}
+          {(hasBudget || hasRevenue) && (
+            <Box mb="xl">
+              <Text fw={600} size="lg" mb="sm">Box Office</Text>
+              <Group gap="md">
+                {hasBudget && (
+                  <Paper p="md" radius="md" style={{ flex: 1, background: "var(--mantine-color-cineSphereDark-2)", minWidth: 180 }}>
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Budget</Text>
+                    <Text fw={700} size="xl" mt={4}>{formatCurrency(movie.budget)}</Text>
+                  </Paper>
+                )}
+                {hasRevenue && (
+                  <Paper p="md" radius="md" style={{ flex: 1, background: "var(--mantine-color-cineSphereDark-2)", minWidth: 180 }}>
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Revenue</Text>
+                    <Text fw={700} size="xl" mt={4}>{formatCurrency(movie.revenue)}</Text>
+                  </Paper>
+                )}
+              </Group>
+            </Box>
+          )}
+
+          {/* Cast */}
           {cast.length > 0 && (
             <Box mb="xl">
               <Group justify="space-between" mb="sm">
@@ -364,6 +486,49 @@ export default function MovieDetailsPage() {
             </Box>
           )}
 
+          {/* Production Companies */}
+          {movie.production_companies && movie.production_companies.length > 0 && (
+            <Box mb="xl">
+              <Text fw={600} size="lg" mb="sm">Production</Text>
+              <Group gap="md">
+                {movie.production_companies.map((company: TMDBProductionCompany) => (
+                  <Paper
+                    key={company.id}
+                    p="md"
+                    radius="md"
+                    style={{
+                      background: "var(--mantine-color-cineSphereDark-2)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 12,
+                      flex: "0 0 auto",
+                    }}
+                  >
+                    {company.logo_path ? (
+                      <Image
+                        src={tmdbImage.logo(company.logo_path)}
+                        alt={company.name}
+                        h={28}
+                        w="auto"
+                        style={{ objectFit: "contain" }}
+                        fallbackSrc="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='28'%3E%3Crect fill='%23333' width='40' height='28' rx='4'/%3E%3C/svg%3E"
+                      />
+                    ) : (
+                      <Box style={{ width: 40, height: 28, background: "var(--mantine-color-cineSphereDark-3)", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <Text size="xs" c="dimmed">{company.name.charAt(0)}</Text>
+                      </Box>
+                    )}
+                    <Box>
+                      <Text size="sm" fw={500}>{company.name}</Text>
+                      <Text size="xs" c="dimmed">{company.origin_country}</Text>
+                    </Box>
+                  </Paper>
+                ))}
+              </Group>
+            </Box>
+          )}
+
+          {/* Details */}
           <Box mb="xl">
             <Text fw={600} size="lg" mb="sm">Details</Text>
             <Box style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
@@ -375,9 +540,124 @@ export default function MovieDetailsPage() {
                 <Text size="sm" c="dimmed">Status</Text>
                 <Text size="sm">{movie.status}</Text>
               </Box>
+              {movie.original_title !== movie.title && (
+                <Box>
+                  <Text size="sm" c="dimmed">Original Title</Text>
+                  <Text size="sm">{movie.original_title}</Text>
+                </Box>
+              )}
+              {movie.release_date && (
+                <Box>
+                  <Text size="sm" c="dimmed">Release Date</Text>
+                  <Text size="sm">{new Date(movie.release_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</Text>
+                </Box>
+              )}
+              {movie.spoken_languages && movie.spoken_languages.length > 0 && (
+                <Box>
+                  <Text size="sm" c="dimmed">Spoken Languages</Text>
+                  <Text size="sm">{movie.spoken_languages.map((l) => l.english_name).join(", ")}</Text>
+                </Box>
+              )}
+              {movie.production_countries && movie.production_countries.length > 0 && (
+                <Box>
+                  <Text size="sm" c="dimmed">Countries</Text>
+                  <Text size="sm">{movie.production_countries.map((c) => c.name).join(", ")}</Text>
+                </Box>
+              )}
+              {movie.popularity > 0 && (
+                <Box>
+                  <Text size="sm" c="dimmed">Popularity</Text>
+                  <Text size="sm">{Math.round(movie.popularity)}</Text>
+                </Box>
+              )}
             </Box>
           </Box>
 
+          {/* Keywords */}
+          {movie.keywords && movie.keywords.length > 0 && (
+            <Box mb="xl">
+              <Text fw={600} size="lg" mb="sm">Keywords</Text>
+              <Group gap={4}>
+                {movie.keywords.map((kw: TMDBKeyword) => (
+                  <Badge key={kw.id} variant="filled" radius="xl" size="sm" color="violet">
+                    {kw.name}
+                  </Badge>
+                ))}
+              </Group>
+            </Box>
+          )}
+
+          {/* Streaming Providers */}
+          {movie.watchProviders && Object.keys(movie.watchProviders).length > 0 && (
+            <Box mb="xl">
+              <Text fw={600} size="lg" mb="sm">Where to Watch</Text>
+              {(["flatrate", "rent", "buy"] as const).map((type) => {
+                const providers = Object.values(movie.watchProviders)
+                  .flatMap((r) => r[type] || [])
+                  .slice(0, 8);
+                if (providers.length === 0) return null;
+                const label = type === "flatrate" ? "Stream" : type === "rent" ? "Rent" : "Buy";
+                return (
+                  <Box key={type} mb="xs">
+                    <Text size="xs" c="dimmed" mb={4} tt="uppercase" fw={600}>{label}</Text>
+                    <Group gap="xs">
+                      {providers.map((p, i) => (
+                        <Tooltip key={`${p.provider_name}-${i}`} label={p.provider_name}>
+                          <Image
+                            src={tmdbImage.logo(p.logo_path, "w92")}
+                            alt={p.provider_name}
+                            w={40}
+                            h={40}
+                            radius="md"
+                            style={{ objectFit: "cover" }}
+                          />
+                        </Tooltip>
+                      ))}
+                    </Group>
+                  </Box>
+                );
+              })}
+            </Box>
+          )}
+
+          {/* External Links */}
+          {(movie.externalIds?.imdb_id || movie.homepage) && (
+            <Box mb="xl">
+              <Text fw={600} size="lg" mb="sm">Links</Text>
+              <Group gap="sm">
+                {movie.externalIds?.imdb_id && (
+                  <Button
+                    component="a"
+                    href={`https://www.imdb.com/title/${movie.externalIds.imdb_id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="outline"
+                    radius="xl"
+                    size="sm"
+                    leftSection={<ExternalLink size={14} />}
+                  >
+                    IMDb
+                  </Button>
+                )}
+                {movie.homepage && (
+                  <Button
+                    component="a"
+                    href={movie.homepage}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="outline"
+                    radius="xl"
+                    size="sm"
+                    leftSection={<ExternalLink size={14} />}
+                  >
+                    Official Website
+                  </Button>
+                )}
+              </Group>
+            </Box>
+          )}
+
+          {/* Reviews */}
           <Box ref={reviewRef}>
             <Group justify="space-between" mb="md">
               <Text fw={600} size="lg">Reviews</Text>
@@ -482,6 +762,7 @@ export default function MovieDetailsPage() {
         </Stack>
       </Box>
 
+      {/* ─── Recommend Modal ─── */}
       <Modal
         opened={recommendOpen}
         onClose={() => setRecommendOpen(false)}

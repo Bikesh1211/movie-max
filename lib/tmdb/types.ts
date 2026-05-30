@@ -12,6 +12,25 @@ export interface TMDBMovieListItem {
   adult: boolean;
 }
 
+export interface TMDBGenre {
+  id: number;
+  name: string;
+}
+
+export interface TMDBProductionCompany {
+  id: number;
+  name: string;
+  logo_path: string | null;
+  origin_country: string;
+}
+
+export interface TMDBCollection {
+  id: number;
+  name: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+}
+
 export interface TMDBMovie {
   id: number;
   title: string;
@@ -22,13 +41,24 @@ export interface TMDBMovie {
   release_date: string;
   runtime: number;
   vote_average: number;
-  genres: { id: number; name: string }[];
+  vote_count: number;
+  genres: TMDBGenre[];
   credits: TMDBCredits;
   videos: TMDBVideo[];
   watchProviders: TMDBWatchProviders;
   adult: boolean;
   original_language: string;
   status: string;
+  budget: number;
+  revenue: number;
+  homepage: string | null;
+  production_companies: TMDBProductionCompany[];
+  production_countries: { iso_3166_1: string; name: string }[];
+  spoken_languages: { iso_639_1: string; name: string; english_name: string }[];
+  belongs_to_collection: TMDBCollection | null;
+  popularity: number;
+  imdb_id: string | null;
+  original_title: string;
 }
 
 export interface TMDBCastMember {
@@ -40,7 +70,7 @@ export interface TMDBCastMember {
 
 export interface TMDBCredits {
   cast: TMDBCastMember[];
-  crew: { id: number; name: string; job: string }[];
+  crew: { id: number; name: string; job: string; profile_path: string | null }[];
 }
 
 export interface TMDBVideo {
@@ -50,6 +80,137 @@ export interface TMDBVideo {
   type: string;
 }
 
+export interface TMDBWatchProvider {
+  provider_name: string;
+  logo_path: string;
+  provider_id: number;
+}
+
 export interface TMDBWatchProviders {
-  results: Record<string, { flatrate?: { provider_name: string; logo_path: string }[] }>;
+  results: Record<string, {
+    flatrate?: TMDBWatchProvider[];
+    rent?: TMDBWatchProvider[];
+    buy?: TMDBWatchProvider[];
+  }>;
+}
+
+export interface TMDBReleaseDateEntry {
+  certification: string;
+  descriptors: string[];
+  iso_639_1: string;
+  note: string;
+  release_date: string;
+  type: number;
+}
+
+export interface TMDBReleaseDatesResult {
+  iso_3166_1: string;
+  release_dates: TMDBReleaseDateEntry[];
+}
+
+export interface TMDBReleaseDatesResponse {
+  results: TMDBReleaseDatesResult[];
+}
+
+export interface TMDBKeyword {
+  id: number;
+  name: string;
+}
+
+export interface TMDBKeywordsResponse {
+  keywords: TMDBKeyword[];
+}
+
+export interface TMDBExternalIds {
+  imdb_id: string | null;
+  wikidata_id: string | null;
+  facebook_id: string | null;
+  instagram_id: string | null;
+  twitter_id: string | null;
+}
+
+export interface TMDBCollectionDetail {
+  id: number;
+  name: string;
+  overview: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  parts: TMDBMovieListItem[];
+}
+
+// ─── TV Show Types ───
+
+export interface TMDBCreatedBy {
+  id: number;
+  credit_id: string;
+  name: string;
+  gender: number;
+  profile_path: string | null;
+}
+
+export interface TMDBTVNetwork {
+  id: number;
+  name: string;
+  logo_path: string | null;
+  origin_country: string;
+}
+
+export interface TMDBTVSeason {
+  id: number;
+  name: string;
+  overview: string;
+  poster_path: string | null;
+  air_date: string | null;
+  episode_count: number;
+  season_number: number;
+  vote_average: number;
+}
+
+export interface TMDBTVEpisode {
+  id: number;
+  name: string;
+  overview: string;
+  still_path: string | null;
+  air_date: string | null;
+  episode_number: number;
+  season_number: number;
+  vote_average: number;
+  vote_count: number;
+  runtime: number | null;
+}
+
+export interface TMDBTVShow {
+  id: number;
+  name: string;
+  overview: string;
+  tagline: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  first_air_date: string;
+  last_air_date: string | null;
+  status: string;
+  type: string;
+  vote_average: number;
+  vote_count: number;
+  genres: TMDBGenre[];
+  created_by: TMDBCreatedBy[];
+  networks: TMDBTVNetwork[];
+  production_companies: TMDBProductionCompany[];
+  number_of_seasons: number;
+  number_of_episodes: number;
+  seasons: TMDBTVSeason[];
+  episode_run_time: number[];
+  origin_country: string[];
+  original_language: string;
+  original_name: string;
+  homepage: string | null;
+  in_production: boolean;
+  languages: string[];
+  last_episode_to_air: TMDBTVEpisode | null;
+  next_episode_to_air: TMDBTVEpisode | null;
+  credits: TMDBCredits;
+  videos: TMDBVideo[];
+  watchProviders: TMDBWatchProviders;
+  external_ids: TMDBExternalIds;
+  keywords: { results: TMDBKeyword[] };
 }
