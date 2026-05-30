@@ -47,6 +47,7 @@ interface SidebarProps {
 
 const discoverItems = [
   { label: "Home", icon: Home, href: "/" },
+  { label: "Search", icon: Search, href: "/search" },
   { label: "Movies", icon: Film, href: "/movies" },
   { label: "TV Shows", icon: Tv, href: "/tv" },
   { label: "Trailers", icon: Clapperboard, href: "/reels" },
