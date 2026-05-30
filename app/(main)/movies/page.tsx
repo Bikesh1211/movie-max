@@ -150,21 +150,29 @@ export default function MoviesPage() {
         </Box>
       ) : (
         <>
-          <SegmentedControl
-            value={tab}
-            onChange={(v) => { setTab(v); setGenre(null); }}
-            data={TABS}
-            radius="xl"
-            size="sm"
-            color="cineSphereViolet"
-            mb="md"
-            styles={{
-              root: {
-                background: "var(--mantine-color-cineSphereDark-1)",
-                border: "1px solid var(--mantine-color-cineSphereDark-4)",
-              },
+          <Box
+            style={{
+              overflowX: "auto",
+              marginBottom: 12,
+              scrollbarWidth: "none",
             }}
-          />
+          >
+            <SegmentedControl
+              value={tab}
+              onChange={(v) => { setTab(v); setGenre(null); }}
+              data={TABS}
+              radius="xl"
+              size="sm"
+              color="cineSphereViolet"
+              styles={{
+                root: {
+                  background: "var(--mantine-color-cineSphereDark-1)",
+                  border: "1px solid var(--mantine-color-cineSphereDark-4)",
+                  minWidth: 500,
+                },
+              }}
+            />
+          </Box>
 
           {/* Genre pills */}
           <Box
