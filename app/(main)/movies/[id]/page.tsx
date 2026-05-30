@@ -45,6 +45,8 @@ import type {
 } from "@/lib/tmdb/types";
 import type { MovieFact } from "@/lib/wikipedia/client";
 import { MovieVideos } from "@/components/movies/MovieVideos";
+import { MediaGallery } from "@/components/movies/MediaGallery";
+import type { TMDBMovieImage } from "@/lib/tmdb/types";
 
 interface MovieResponse extends TMDBMovie {
   releaseDates: TMDBReleaseDatesResult[];
@@ -121,6 +123,9 @@ export default function MovieDetailsPage() {
   const [friends, setFriends] = useState<{ id: string; displayName: string; avatarUrl: string | null }[]>([]);
   const [facts, setFacts] = useState<MovieFact[]>([]);
   const [factsLoading, setFactsLoading] = useState(true);
+  const [backdrops, setBackdrops] = useState<TMDBMovieImage[]>([]);
+  const [posters, setPosters] = useState<TMDBMovieImage[]>([]);
+  const [mediaLoading, setMediaLoading] = useState(true);
   const [recommending, setRecommending] = useState(false);
   const [userEntry, setUserEntry] = useState<{
     id: string;
@@ -195,6 +200,16 @@ export default function MovieDetailsPage() {
       .then((r) => r.json())
       .then((json) => { setFacts(json.data?.facts || []); setFactsLoading(false); })
       .catch(() => setFactsLoading(false));
+    fetch(`/api/movies/${id}/images`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data) {
+          setBackdrops(json.data.backdrops || []);
+          setPosters(json.data.posters || []);
+        }
+        setMediaLoading(false);
+      })
+      .catch(() => setMediaLoading(false));
   }, [id]);
 
   async function handleSubmitReview() {
@@ -716,6 +731,17 @@ export default function MovieDetailsPage() {
           {/* Videos */}
           {!loading && movie?.videos && movie.videos.length > 0 && (
             <MovieVideos movieId={Number(id)} videos={movie.videos} compact />
+          )}
+
+          {/* Media */}
+          {!mediaLoading && (backdrops.length > 0 || posters.length > 0) && (
+            <MediaGallery
+              movieId={Number(id)}
+              backdrops={backdrops}
+              posters={posters}
+              compact
+              kind="movie"
+            />
           )}
 
           {/* Reviews */}

@@ -165,6 +165,13 @@
 - **Video Player**: Clicking a video card opens a full-width modal with a YouTube embed iframe (`autoplay=1`, full controls, fullscreen enabled).
 - **Video Categorization**: TMDB's raw `type` field is mapped to display-friendly category groups via `lib/video/helpers.ts`. Unknown types fall into "Other".
 
+## Media Universe
+
+- **Movie Media**: A "Media" section on movie and TV detail pages (after Videos) showing a compact grid of posters and wallpapers (backdrops) sourced from TMDB's `/movie/{id}/images` and `/tv/{id}/images` endpoints. A "View all N images" link leads to the dedicated page at `/movies/[id]/media` or `/tv/[id]/media`, showing the full gallery grouped by type.
+- **Media Source**: All images are sourced from TMDB (posters and backdrops only). No second data source is used.
+- **Image Viewer**: Clicking an image opens a full-viewport modal with the original-resolution image.
+- **Media Types**: TMDB provides `posters` (vertical 2:3 aspect) and `backdrops` (horizontal 16:9 aspect) arrays, each containing `file_path`, `width`, `height`, `aspect_ratio`, `vote_average`, `vote_count`.
+
 ## Person
 
 - **Person**: A TMDB person entity — any individual credited in a movie or TV show (actor, director, writer, producer, composer, cinematographer, etc.). Not restricted to acting roles. Profiles serve all roles and display both movie and TV credits, sourced from TMDB's combined_credits endpoint.
