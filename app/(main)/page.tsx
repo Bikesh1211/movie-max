@@ -1,13 +1,11 @@
-import { Box } from "@mantine/core";
-
-import { HomeTopBar } from "@/components/home/HomeTopBar";
-import { HomeFeedTab } from "@/components/feed/HomeFeedTab";
+import { HomeHero } from "@/components/home/HomeHero";
+import { HomeFeed } from "@/components/feed/HomeFeed";
 
 export default function HomePage() {
   return (
-    <Box>
-      <HomeTopBar />
-      <HomeFeedTab />
-    </Box>
+    <>
+      <HomeHero />
+      <HomeFeed />
+    </>
   );
 }

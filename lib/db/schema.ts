@@ -426,6 +426,29 @@ export const battleVotes = pgTable("battle_votes", {
   matchupIdIdx: index("battle_votes_matchup_id_idx").on(table.matchupId),
 }));
 
+// ─── Movie Quotes ───
+export const movieQuotes = pgTable(
+  "movie_quotes",
+  {
+    id: text("id")
+      .primaryKey()
+      .$default(() => createId()),
+    movieId: integer("movie_id")
+      .notNull()
+      .references(() => movies.id, { onDelete: "cascade" }),
+    quote: text("quote").notNull(),
+    character: text("character"),
+    actor: text("actor"),
+    sourceApi: text("source_api"),
+    language: text("language").notNull().default("en"),
+    ...timestamps,
+  },
+  (table) => ({
+    movieIdIdx: index("movie_quotes_movie_id_idx").on(table.movieId),
+    languageIdx: index("movie_quotes_language_idx").on(table.language),
+  }),
+);
+
 // ─── TMDB Cache (API response cache) ───
 export const tmdbCache = pgTable("tmdb_cache", {
   key: text("key").primaryKey(),

@@ -10,7 +10,7 @@
 
 - **Primary Navigation (mobile)**: Bottom tab bar — Menu (hamburger) | Home | Create (+) | Notifications | Profile. Menu button slides open the full sidebar drawer with all navigation links (Discover, Social, Library groups) — same as desktop.
 - **Create (+)**: Central, prominent gradient pill in the bottom nav bar for posting reviews, reels, and content.
-- **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Items grouped: Discover (Home, Reels, Clips, Reviews, Upcoming, Explore), Social (Messages, Notifications), Library, Profile. Hybrid — bottom tabs on mobile, sidebar on desktop.
+- **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Items grouped: Discover (Home, Movies, Trailers, Clips, Reviews, Quotes, Upcoming, Battles, Explore), Social (Messages, Notifications), Library, Profile. Hybrid — bottom tabs on mobile, sidebar on desktop.
 
 ## Notifications
 
@@ -157,12 +157,25 @@
 - **Battle Share**: Share action copies/shares the battle page URL (`/battles/[id]`). OG meta tags show the first matchup's movie posters side by side.
 - **Battle Notification**: Creator gets notified when someone votes on their battle (one notification per voter, no duplicate spam). Voter does not get notified on battle creation or when others vote.
 
-## User Types
+## Person
+
+- **Person**: A TMDB person entity — any individual credited in a movie or TV show (actor, director, writer, producer, composer, cinematographer, etc.). Not restricted to acting roles. Profiles serve all roles and display both movie and TV credits, sourced from TMDB's combined_credits endpoint.
+- **Person Profile Page** (`/person/[id]`): Layout order — Hero (photo, name, birth/death info) → Quick Stats → Known For (horizontal carousel of popular credits) → Biography → Filmography (All / Acting / Crew tabs) → Collaborations (Co-Actors + Frequent Directors, computed server-side from top-20 credits, cached 24h) → Social Links (IMDb, Instagram, Facebook, Twitter, Wikipedia from external_ids) → Photos gallery.
+- **Actor Timeline**: A chronological view of a Person's career milestones, surfaced via their TMDB credits ordered by release/air date.
+- **Collaboration**: A relationship between two Persons who have worked together on a movie or TV show. Derived by analyzing shared credits in the TMDB data.
+
 
 - **User**: Any registered person on the platform.
 - **Creator**: Public-facing user with verification and content-production focus.
 - **Critic**: Specialized creator focused on reviews and analysis.
 - **Studio/Brand**: Organizational profile for studios, distributors, or brands.
+
+## Movie Quotes
+
+- **Movie Quote**: A pre-existing piece of dialogue from a known movie. Sourced from an external API ([movie-quotes-api.vercel.app](https://movie-quotes-api.vercel.app/api/v1/quotes)), fetched by `scripts/seed-quotes.ts`, matched to TMDB movies by title+year, and cached in CineSphere's `movieQuotes` table (FK → `movies`). Not user-generated. Used for quote cards, reels, social posts, and "Guess the movie" games.
+- **Quote Search by Title**: Search quotes by the movie's title (via `?title=` param on `GET /api/quotes`). Uses PostgreSQL `ILIKE` on `movies.title` for case-insensitive matching.
+- **Quote Keyword Search**: Search quotes by text content (via `?keyword=` param on `GET /api/quotes`). Uses PostgreSQL `ILIKE` on `movie_quotes.quote`.
+- **Random Quote**: Returns a single random quote with full movie metadata (via `GET /api/quotes/random`). Uses PostgreSQL `ORDER BY RANDOM()`.
 
 ## Relationships
 
