@@ -41,13 +41,16 @@ import type {
   TMDBExternalIds,
   TMDBProductionCompany,
   TMDBWatchProviders,
+  TMDBVideo,
 } from "@/lib/tmdb/types";
 import type { MovieFact } from "@/lib/wikipedia/client";
+import { MovieVideos } from "@/components/movies/MovieVideos";
 
 interface MovieResponse extends TMDBMovie {
   releaseDates: TMDBReleaseDatesResult[];
   keywords: TMDBKeyword[];
   externalIds: TMDBExternalIds;
+  videos: TMDBVideo[];
 }
 
 function formatRuntime(minutes: number): string {
@@ -709,6 +712,11 @@ export default function MovieDetailsPage() {
               </Stack>
             </Box>
           ) : null}
+
+          {/* Videos */}
+          {!loading && movie?.videos && movie.videos.length > 0 && (
+            <MovieVideos movieId={Number(id)} videos={movie.videos} compact />
+          )}
 
           {/* Reviews */}
           <Box ref={reviewRef}>

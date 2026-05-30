@@ -94,6 +94,7 @@
 
 - **Layout**: Staggered immersive. Full-bleed backdrop hero with parallax → floating poster + gradient overlay + title/metadata → horizontal carousel sections (Cast, Reviews, Similar Movies, Reels About This Movie) → collapsible to vertical sections on mobile.
 - **Watch Now**: A button in the hero action row that opens the movie on movie4nerd (external streaming aggregator) in a new tab.
+- **Movie Video Universe**: A dedicated "Videos" section on the movie detail page (between Facts and Reviews) showing a compact grid of the top 4–6 videos by type, with a "View all N videos" link to a dedicated page or modal showing the full categorized grid.
 
 ## Home Feed
 
@@ -156,6 +157,13 @@
 - **Movie Page Integration**: A "Versus" section on `/movies/[id]` showing active matchups involving this movie (horizontal scroll). Links to the relevant battle.
 - **Battle Share**: Share action copies/shares the battle page URL (`/battles/[id]`). OG meta tags show the first matchup's movie posters side by side.
 - **Battle Notification**: Creator gets notified when someone votes on their battle (one notification per voter, no duplicate spam). Voter does not get notified on battle creation or when others vote.
+
+## Video Universe
+
+- **Movie Video Universe**: A dedicated "Videos" section on the movie detail page (between Facts and Reviews) showing a compact grid of the top 6 TMDB-sourced YouTube videos, categorized by type (Trailers & Teasers, Behind the Scenes, Interviews, Featurettes, Clips & Scenes, Bloopers, Other). A "View all N videos" link leads to the dedicated page at `/movies/[id]/videos`, which shows all videos grouped by category.
+- **Video Source**: All videos are sourced from TMDB's `/movie/{id}/videos` endpoint (YouTube only, filtered by `site === "YouTube"`). No second data source is used. TMDB covers: Trailers, Teasers, Behind the Scenes, Interviews, Featurettes, Clips, Bloopers, Opening Credits.
+- **Video Player**: Clicking a video card opens a full-width modal with a YouTube embed iframe (`autoplay=1`, full controls, fullscreen enabled).
+- **Video Categorization**: TMDB's raw `type` field is mapped to display-friendly category groups via `lib/video/helpers.ts`. Unknown types fall into "Other".
 
 ## Person
 

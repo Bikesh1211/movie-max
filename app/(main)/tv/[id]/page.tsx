@@ -22,6 +22,7 @@ import type {
   TMDBTVSeason,
   TMDBCastMember,
 } from "@/lib/tmdb/types";
+import { MovieVideos } from "@/components/movies/MovieVideos";
 
 function formatRuntime(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -401,6 +402,11 @@ export default function TVShowDetailsPage() {
                 );
               })}
             </Box>
+          )}
+
+          {/* Videos */}
+          {!loading && show?.videos && show.videos.length > 0 && (
+            <MovieVideos movieId={Number(id)} videos={show.videos} compact />
           )}
         </Stack>
       </Box>
