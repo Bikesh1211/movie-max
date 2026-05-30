@@ -42,6 +42,7 @@ import type {
   TMDBProductionCompany,
   TMDBWatchProviders,
 } from "@/lib/tmdb/types";
+import type { MovieFact } from "@/lib/wikipedia/client";
 
 interface MovieResponse extends TMDBMovie {
   releaseDates: TMDBReleaseDatesResult[];
@@ -115,6 +116,8 @@ export default function MovieDetailsPage() {
   const reviewRef = useRef<HTMLDivElement>(null);
   const [recommendOpen, setRecommendOpen] = useState(false);
   const [friends, setFriends] = useState<{ id: string; displayName: string; avatarUrl: string | null }[]>([]);
+  const [facts, setFacts] = useState<MovieFact[]>([]);
+  const [factsLoading, setFactsLoading] = useState(true);
   const [recommending, setRecommending] = useState(false);
   const [userEntry, setUserEntry] = useState<{
     id: string;
@@ -185,6 +188,10 @@ export default function MovieDetailsPage() {
       .then((r) => r.json())
       .then((json) => { if (json.data) setUserEntry(json.data); })
       .catch(() => {});
+    fetch(`/api/movies/${id}/facts`)
+      .then((r) => r.json())
+      .then((json) => { setFacts(json.data?.facts || []); setFactsLoading(false); })
+      .catch(() => setFactsLoading(false));
   }, [id]);
 
   async function handleSubmitReview() {
@@ -666,6 +673,42 @@ export default function MovieDetailsPage() {
               </Group>
             </Box>
           )}
+
+          {/* Facts */}
+          {factsLoading ? (
+            <Box mb="xl">
+              <SkeletonBar width={30} />
+              <Box mt="sm"><SkeletonBar width={90} /></Box>
+            </Box>
+          ) : facts.length > 0 ? (
+            <Box mb="xl">
+              <Group justify="space-between" mb="sm">
+                <Text fw={600} size="lg">Facts & Trivia</Text>
+                <Text size="xs" c="dimmed">via Wikipedia</Text>
+              </Group>
+              <Stack gap="md">
+                {facts.map((fact) => (
+                  <Paper
+                    key={fact.id}
+                    p="md"
+                    radius="md"
+                    style={{ background: "var(--mantine-color-cineSphereDark-2)" }}
+                  >
+                    <Group gap="xs" mb="xs">
+                      <Badge variant="light" radius="xl" size="sm" color="violet">
+                        {fact.type.replace(/_/g, " ")}
+                      </Badge>
+                    </Group>
+                    <Text fw={600} size="sm" mb={4}>{fact.heading}</Text>
+                    <Text size="sm" c="dimmed" style={{ lineHeight: 1.7 }}>
+                      {fact.content.slice(0, 600)}
+                      {fact.content.length > 600 && "..."}
+                    </Text>
+                  </Paper>
+                ))}
+              </Stack>
+            </Box>
+          ) : null}
 
           {/* Reviews */}
           <Box ref={reviewRef}>
