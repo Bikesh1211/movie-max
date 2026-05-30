@@ -19,14 +19,13 @@ import {
   Maximize2,
   ChevronDown,
   Star,
-  Info,
-  Play,
   ChevronUp,
 } from "lucide-react";
 import Link from "next/link";
 import { tmdbImage } from "@/lib/tmdb/client";
 import { ReelActions } from "@/components/reels/ReelActions";
 import { CommentsSheet } from "@/components/shared/CommentsSheet";
+import { loadYouTubeAPI } from "@/lib/youtube/player";
 
 const GENRES: Record<number, string> = {
   28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy",
@@ -72,9 +71,11 @@ export function ReelsFeedPanel({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [apiReady, setApiReady] = useState(false);
 
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const playerRef = useRef<YT.Player | null>(null);
   const playerContainerRef = useRef<HTMLDivElement>(null);
+  const ytMountRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const touchStartY = useRef(0);
   const touchStartTime = useRef(0);
@@ -83,6 +84,68 @@ export function ReelsFeedPanel({
   const currentReel = reels[currentIndex];
   const prevReel = currentIndex > 0 ? reels[currentIndex - 1] : null;
   const nextReel = currentIndex < reels.length - 1 ? reels[currentIndex + 1] : null;
+
+  // Load YouTube IFrame API
+  useEffect(() => {
+    loadYouTubeAPI().then(() => setApiReady(true)).catch(() => {});
+  }, []);
+
+  // Create / destroy YT.Player when reel changes
+  useEffect(() => {
+    if (!apiReady || !currentReel) return;
+    const mount = ytMountRef.current;
+    if (!mount) return;
+
+    mount.innerHTML = "";
+
+    const player = new YT.Player(mount, {
+      videoId: currentReel.trailerKey,
+      height: "100%",
+      width: "100%",
+      playerVars: {
+        autoplay: 1,
+        controls: 0,
+        modestbranding: 1,
+        rel: 0,
+        iv_load_policy: 3,
+        fs: 0,
+        playsinline: 1,
+        loop: 1,
+        playlist: currentReel.trailerKey,
+        mute: isMuted ? 1 : 0,
+        origin: window.location.origin,
+        widget_referrer: window.location.origin,
+      },
+      events: {
+        onReady: (e: YT.PlayerEvent) => {
+          e.target.playVideo();
+        },
+      },
+    });
+
+    playerRef.current = player;
+
+    return () => {
+      try { player.destroy(); } catch { /* already destroyed */ }
+      playerRef.current = null;
+    };
+  }, [apiReady, currentReel?.trailerKey]);
+
+  // Sync mute state to player
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player) return;
+    if (isMuted) player.mute();
+    else player.unMute();
+  }, [isMuted]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      try { playerRef.current?.destroy(); } catch { /* ignore */ }
+      playerRef.current = null;
+    };
+  }, []);
 
   // Wheel handler with debounce
   const handleWheel = useCallback(
@@ -218,7 +281,7 @@ export function ReelsFeedPanel({
         </Box>
       )}
 
-      {/* Full-width uncropped YouTube Player */}
+      {/* Full-width uncropped YouTube Player (YT.Player API) */}
       <Box
         ref={playerContainerRef}
         style={{
@@ -237,20 +300,31 @@ export function ReelsFeedPanel({
             height: "100%",
             maxHeight: "min(100%, calc(100vw * 9 / 16))",
             alignSelf: "center",
+            overflow: "hidden",
           }}
         >
+          {/* YT.Player mount point */}
           <Box
-            ref={iframeRef}
-            component="iframe"
-            src={`https://www.youtube.com/embed/${currentReel.trailerKey}?autoplay=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3&fs=0&playsinline=1&loop=1&playlist=${currentReel.trailerKey}&mute=${isMuted ? "1" : "0"}&enablejsapi=1`}
+            ref={ytMountRef}
             style={{
               width: "100%",
               height: "100%",
-              border: 0,
               pointerEvents: "none",
             }}
-            allow="autoplay; encrypted-media; accelerometer; gyroscope"
-            referrerPolicy="strict-origin-when-cross-origin"
+          />
+
+          {/* Cover the YouTube logo watermark (bottom-right) */}
+          <Box
+            style={{
+              position: "absolute",
+              bottom: 0,
+              right: 0,
+              width: 120,
+              height: 28,
+              background: "linear-gradient(to left, #000 40%, transparent 100%)",
+              zIndex: 5,
+              pointerEvents: "none",
+            }}
           />
         </Box>
       </Box>

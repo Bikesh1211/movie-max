@@ -577,12 +577,34 @@ export function ReelsFeedTab() {
                   }}
                 >
                   <Box
-                    ref={reelPlayerContainerRef}
                     style={{
+                      position: "relative",
                       width: "100%",
                       height: "100%",
+                      overflow: "hidden",
                     }}
-                  />
+                  >
+                    <Box
+                      ref={reelPlayerContainerRef}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                      }}
+                    />
+                    {/* Cover the YouTube logo watermark (bottom-right) */}
+                    <Box
+                      style={{
+                        position: "absolute",
+                        bottom: 0,
+                        right: 0,
+                        width: 120,
+                        height: 28,
+                        background: "linear-gradient(to left, #000 40%, transparent 100%)",
+                        zIndex: 5,
+                        pointerEvents: "none",
+                      }}
+                    />
+                  </Box>
                   {/* Light tap hint overlay */}
                   <Box
                     style={{
