@@ -11,6 +11,7 @@ import {
   ActionIcon,
   Tooltip,
   Skeleton,
+  Tabs,
 } from "@mantine/core";
 import {
   ChevronLeft,
@@ -20,8 +21,10 @@ import {
   Search,
   Clapperboard,
   Clock,
+  MessageCircle,
 } from "lucide-react";
 import { GENRES } from "@/lib/tmdb/genres";
+import { ReviewsFeedTab } from "@/components/feed/ReviewsFeedTab";
 
 /* ---------- types ---------- */
 
@@ -191,714 +194,633 @@ export default function ReviewsPage() {
 
   const displayMovies = searchResults ?? movies;
 
-  /* ---- back to grid ---- */
-  if (!selectedMovie) {
-    return (
-      <Box mih="100dvh" style={{ background: "var(--mantine-color-body)" }}>
-        {/* header */}
-        <Box px="md" pt="md" pb="xs">
-          <Group gap="xs" mb={4}>
-            <Clapperboard size={22} color="#ef4444" />
-            <Text
-              fw={700}
-              size="xl"
-              style={{ fontFamily: "var(--font-display)" }}
+  /* ---- tabs ---- */
+  const [activeTab, setActiveTab] = useState("youtuber");
+
+  return (
+    <Box mih="100dvh" style={{ background: "var(--mantine-color-body)" }}>
+      <Tabs value={activeTab} onChange={(v) => setActiveTab(v || "youtuber")}>
+        <Box px="md" pt="md" pb={0}>
+          <Tabs.List grow>
+            <Tabs.Tab
+              value="youtuber"
+              leftSection={<Clapperboard size={16} />}
             >
               YouTuber Reviews
-            </Text>
-          </Group>
-          <Text size="sm" c="dimmed">
-            See what creators are saying about the latest movies
-          </Text>
+            </Tabs.Tab>
+            <Tabs.Tab
+              value="community"
+              leftSection={<MessageCircle size={16} />}
+            >
+              Community
+            </Tabs.Tab>
+          </Tabs.List>
         </Box>
 
-        {/* search input */}
-        <Box px="md" pb="sm">
-          <Box
-            style={{
-              position: "relative",
-              display: "flex",
-              alignItems: "center",
-            }}
-          >
-            <Search
-              size={16}
-              style={{
-                position: "absolute",
-                left: 12,
-                zIndex: 1,
-                color: "var(--mantine-color-dimmed)",
-                pointerEvents: "none",
-              }}
-            />
-            <Box
-              component="input"
-              placeholder="Search any movie..."
-              value={searchQuery}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                setSearchQuery(e.currentTarget.value)
-              }
-              style={{
-                width: "100%",
-                height: 40,
-                padding: "0 36px",
-                borderRadius: 20,
-                border: "1px solid var(--mantine-color-dark-4)",
-                background: "var(--mantine-color-dark-6)",
-                color: "var(--mantine-color-text)",
-                fontSize: 14,
-                outline: "none",
-              }}
-            />
-            {searchQuery && (
-              <Box
-                component="button"
-                onClick={clearSearch}
-                style={{
-                  position: "absolute",
-                  right: 8,
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  color: "var(--mantine-color-dimmed)",
-                  padding: 4,
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M18 6L6 18M6 6l12 12" />
-                </svg>
-              </Box>
-            )}
-            {searching && (
-              <Box
-                style={{
-                  position: "absolute",
-                  right: searchQuery ? 36 : 8,
-                  pointerEvents: "none",
-                }}
-              >
-                <Loader size="xs" color="violet" />
-              </Box>
-            )}
-          </Box>
-        </Box>
-
-        {/* movie grid */}
-        <Box px="md" pb="xl">
-          {loading ? (
-            <SimpleGrid
-              cols={{ base: 2, xs: 3, sm: 4, md: 5, lg: 6 }}
-              spacing="md"
-            >
-              {Array.from({ length: 18 }).map((_, i) => (
-                <Skeleton key={i} height={260} radius="md" />
-              ))}
-            </SimpleGrid>
-          ) : movieError ? (
-            <Text ta="center" c="dimmed" py="xl">
-              {movieError}
-            </Text>
-          ) : searchResults !== null && searchResults.length === 0 ? (
-            <Box py="xl" ta="center">
-              <Search size={32} style={{ color: "var(--mantine-color-dimmed)", margin: "0 auto 8px" }} />
-              <Text size="sm" c="dimmed">
-                No movies found for "{searchQuery}"
-              </Text>
-            </Box>
-          ) : (
-            <SimpleGrid
-              cols={{ base: 2, xs: 3, sm: 4, md: 5, lg: 6 }}
-              spacing="md"
-            >
-              {displayMovies.map((movie) => (
+        {/* ── YouTuber Reviews tab ── */}
+        <Tabs.Panel value="youtuber">
+          {!selectedMovie ? (
+            <>
+              {/* search input */}
+              <Box px="md" pt="sm" pb="sm">
                 <Box
-                  key={movie.id}
-                  onClick={() => openMovie(movie)}
                   style={{
                     position: "relative",
-                    borderRadius: 12,
-                    overflow: "hidden",
-                    cursor: "pointer",
-                    aspectRatio: "2 / 3",
-                    background: "var(--mantine-color-dark-6)",
-                    transition: "transform 0.2s, box-shadow 0.2s",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = "scale(1.03)";
-                    e.currentTarget.style.boxShadow =
-                      "0 8px 30px rgba(0,0,0,0.5)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = "scale(1)";
-                    e.currentTarget.style.boxShadow = "none";
+                    display: "flex",
+                    alignItems: "center",
                   }}
                 >
-                  {movie.poster_path ? (
-                    <Image
-                      src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`}
-                      alt={movie.title}
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                      }}
-                    />
-                  ) : (
-                    <Box
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        color: "var(--mantine-color-dimmed)",
-                        fontSize: 12,
-                        padding: 8,
-                        textAlign: "center",
-                      }}
-                    >
-                      {movie.title}
-                    </Box>
-                  )}
-
-                  {/* bottom gradient + info */}
-                  <Box
+                  <Search
+                    size={16}
                     style={{
                       position: "absolute",
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      padding: "8px 6px 6px",
-                      background:
-                        "linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.3) 60%, transparent 100%)",
+                      left: 12,
+                      zIndex: 1,
+                      color: "var(--mantine-color-dimmed)",
+                      pointerEvents: "none",
                     }}
-                  >
-                    <Text
-                      size="xs"
-                      fw={600}
-                      c="white"
-                      lineClamp={2}
-                      style={{ lineHeight: 1.3 }}
+                  />
+                  <Box
+                    component="input"
+                    placeholder="Search any movie..."
+                    value={searchQuery}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setSearchQuery(e.currentTarget.value)
+                    }
+                    style={{
+                      width: "100%",
+                      height: 40,
+                      padding: "0 36px",
+                      borderRadius: 20,
+                      border: "1px solid var(--mantine-color-dark-4)",
+                      background: "var(--mantine-color-dark-6)",
+                      color: "var(--mantine-color-text)",
+                      fontSize: 14,
+                      outline: "none",
+                    }}
+                  />
+                  {searchQuery && (
+                    <Box
+                      component="button"
+                      onClick={clearSearch}
+                      style={{
+                        position: "absolute",
+                        right: 8,
+                        background: "none",
+                        border: "none",
+                        cursor: "pointer",
+                        color: "var(--mantine-color-dimmed)",
+                        padding: 4,
+                        display: "flex",
+                        alignItems: "center",
+                      }}
                     >
-                      {movie.title}
-                    </Text>
-                    <Group gap={4} mt={2}>
-                      <Text size="10px" c="gray.4">
-                        {extractYear(movie.release_date)}
-                      </Text>
-                      {movie.vote_average > 0 && (
-                        <>
-                          <Star size={10} fill="#f59e0b" color="#f59e0b" />
-                          <Text size="10px" c="yellow.5" fw={600}>
-                            {movie.vote_average.toFixed(1)}
-                          </Text>
-                        </>
-                      )}
-                    </Group>
-                  </Box>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M18 6L6 18M6 6l12 12" />
+                      </svg>
+                    </Box>
+                  )}
+                  {searching && (
+                    <Box
+                      style={{
+                        position: "absolute",
+                        right: searchQuery ? 36 : 8,
+                        pointerEvents: "none",
+                      }}
+                    >
+                      <Loader size="xs" color="violet" />
+                    </Box>
+                  )}
+                </Box>
+              </Box>
 
-                  {/* play overlay on hover */}
+              {/* movie grid */}
+              <Box px="md" pb="xl">
+                {loading ? (
+                  <SimpleGrid
+                    cols={{ base: 2, xs: 3, sm: 4, md: 5, lg: 6 }}
+                    spacing="md"
+                  >
+                    {Array.from({ length: 18 }).map((_, i) => (
+                      <Skeleton key={i} height={260} radius="md" />
+                    ))}
+                  </SimpleGrid>
+                ) : movieError ? (
+                  <Text ta="center" c="dimmed" py="xl">
+                    {movieError}
+                  </Text>
+                ) : searchResults !== null && searchResults.length === 0 ? (
+                  <Box py="xl" ta="center">
+                    <Search size={32} style={{ color: "var(--mantine-color-dimmed)", margin: "0 auto 8px" }} />
+                    <Text size="sm" c="dimmed">
+                      No movies found for &ldquo;{searchQuery}&rdquo;
+                    </Text>
+                  </Box>
+                ) : (
+                  <SimpleGrid
+                    cols={{ base: 2, xs: 3, sm: 4, md: 5, lg: 6 }}
+                    spacing="md"
+                  >
+                    {displayMovies.map((movie) => (
+                      <Box
+                        key={movie.id}
+                        onClick={() => openMovie(movie)}
+                        style={{
+                          position: "relative",
+                          borderRadius: 12,
+                          overflow: "hidden",
+                          cursor: "pointer",
+                          aspectRatio: "2 / 3",
+                          background: "var(--mantine-color-dark-6)",
+                          transition: "transform 0.2s, box-shadow 0.2s",
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.transform = "scale(1.03)";
+                          e.currentTarget.style.boxShadow =
+                            "0 8px 30px rgba(0,0,0,0.5)";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.transform = "scale(1)";
+                          e.currentTarget.style.boxShadow = "none";
+                        }}
+                      >
+                        {movie.poster_path ? (
+                          <Image
+                            src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`}
+                            alt={movie.title}
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                            }}
+                          />
+                        ) : (
+                          <Box
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              color: "var(--mantine-color-dimmed)",
+                              fontSize: 12,
+                              padding: 8,
+                              textAlign: "center",
+                            }}
+                          >
+                            {movie.title}
+                          </Box>
+                        )}
+
+                        {/* bottom gradient + info */}
+                        <Box
+                          style={{
+                            position: "absolute",
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            padding: "8px 6px 6px",
+                            background:
+                              "linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.3) 60%, transparent 100%)",
+                          }}
+                        >
+                          <Text
+                            size="xs"
+                            fw={600}
+                            c="white"
+                            lineClamp={2}
+                            style={{ lineHeight: 1.3 }}
+                          >
+                            {movie.title}
+                          </Text>
+                          <Group gap={4} mt={2}>
+                            <Text size="10px" c="gray.4">
+                              {extractYear(movie.release_date)}
+                            </Text>
+                            {movie.vote_average > 0 && (
+                              <>
+                                <Star size={10} fill="#f59e0b" color="#f59e0b" />
+                                <Text size="10px" c="yellow.5" fw={600}>
+                                  {movie.vote_average.toFixed(1)}
+                                </Text>
+                              </>
+                            )}
+                          </Group>
+                        </Box>
+
+                        {/* play overlay on hover */}
+                        <Box
+                          style={{
+                            position: "absolute",
+                            inset: 0,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            opacity: 0,
+                            transition: "opacity 0.2s",
+                            background: "rgba(0,0,0,0.3)",
+                          }}
+                          className="poster-play-overlay"
+                          onMouseEnter={(e) =>
+                            (e.currentTarget.style.opacity = "1")
+                          }
+                          onMouseLeave={(e) =>
+                            (e.currentTarget.style.opacity = "0")
+                          }
+                        >
+                          <Box
+                            style={{
+                              width: 48,
+                              height: 48,
+                              borderRadius: "50%",
+                              background: "rgba(239,68,68,0.9)",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            <Play size={22} fill="white" color="white" />
+                          </Box>
+                        </Box>
+                      </Box>
+                    ))}
+                  </SimpleGrid>
+                )}
+              </Box>
+            </>
+          ) : (
+            /* movie detail / video browser view */
+            <Box ref={videoListRef}>
+              {/* backdrop header */}
+              <Box
+                style={{
+                  position: "relative",
+                  overflow: "hidden",
+                }}
+              >
+                {selectedMovie.backdrop_path && (
                   <Box
                     style={{
                       position: "absolute",
                       inset: 0,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      opacity: 0,
-                      transition: "opacity 0.2s",
-                      background: "rgba(0,0,0,0.3)",
-                    }}
-                    className="poster-play-overlay"
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.opacity = "1")
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.opacity = "0")
-                    }
-                  >
-                    <Box
-                      style={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: "50%",
-                        background: "rgba(239,68,68,0.9)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Play size={22} fill="white" color="white" />
-                    </Box>
-                  </Box>
-                </Box>
-              ))}
-            </SimpleGrid>
-          )}
-        </Box>
-      </Box>
-    );
-  }
-
-  /* ---- movie detail / video browser view ---- */
-  return (
-    <Box
-      mih="100dvh"
-      style={{ background: "var(--mantine-color-body)" }}
-      ref={videoListRef}
-    >
-      {/* backdrop header */}
-      <Box
-        style={{
-          position: "relative",
-          overflow: "hidden",
-        }}
-      >
-        {selectedMovie.backdrop_path && (
-          <Box
-            style={{
-              position: "absolute",
-              inset: 0,
-              height: 220,
-            }}
-          >
-            <Image
-              src={`https://image.tmdb.org/t/p/w1280${selectedMovie.backdrop_path}`}
-              alt=""
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-              }}
-            />
-            <Box
-              style={{
-                position: "absolute",
-                inset: 0,
-                background:
-                  "linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, var(--mantine-color-body) 100%)",
-              }}
-            />
-          </Box>
-        )}
-
-        {/* top bar */}
-        <Box
-          style={{
-            position: "relative",
-            zIndex: 2,
-            padding: "12px 16px",
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
-          <ActionIcon
-            variant="subtle"
-            color="white"
-            onClick={closeMovie}
-            size="lg"
-            style={{
-              background: "rgba(0,0,0,0.3)",
-              backdropFilter: "blur(8px)",
-            }}
-          >
-            <ChevronLeft size={22} />
-          </ActionIcon>
-          <Text
-            fw={600}
-            size="sm"
-            c="white"
-            style={{ textShadow: "0 1px 4px rgba(0,0,0,0.6)" }}
-          >
-            YouTuber Reviews
-          </Text>
-        </Box>
-
-        {/* movie info */}
-        <Box
-          style={{
-            position: "relative",
-            zIndex: 2,
-            padding: "0 16px 16px",
-            display: "flex",
-            gap: 12,
-            alignItems: "flex-end",
-          }}
-        >
-          {/* poster */}
-          <Box
-            style={{
-              width: 80,
-              height: 120,
-              borderRadius: 8,
-              overflow: "hidden",
-              flexShrink: 0,
-              boxShadow: "0 4px 20px rgba(0,0,0,0.4)",
-            }}
-          >
-            {selectedMovie.poster_path ? (
-              <Image
-                src={`https://image.tmdb.org/t/p/w185${selectedMovie.poster_path}`}
-                alt={selectedMovie.title}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                }}
-              />
-            ) : (
-              <Box
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  background: "var(--mantine-color-dark-6)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 10,
-                  color: "var(--mantine-color-dimmed)",
-                  padding: 4,
-                  textAlign: "center",
-                }}
-              >
-                {selectedMovie.title}
-              </Box>
-            )}
-          </Box>
-
-          {/* title + meta */}
-          <Box style={{ flex: 1, minWidth: 0 }}>
-            <Text
-              size="lg"
-              fw={700}
-              c="white"
-              style={{
-                fontFamily: "var(--font-display)",
-                textShadow: "0 2px 8px rgba(0,0,0,0.6)",
-                lineHeight: 1.2,
-              }}
-            >
-              {selectedMovie.title}
-            </Text>
-            <Group gap={6} mt={4}>
-              <Text size="xs" c="gray.4">
-                {extractYear(selectedMovie.release_date)}
-              </Text>
-              {selectedMovie.vote_average > 0 && (
-                <>
-                  <Star size={12} fill="#f59e0b" color="#f59e0b" />
-                  <Text size="xs" c="yellow.5" fw={600}>
-                    {selectedMovie.vote_average.toFixed(1)}
-                  </Text>
-                </>
-              )}
-            </Group>
-            <Text size="10px" c="gray.5" mt={2} lineClamp={1}>
-              {genreNames(selectedMovie.genre_ids)}
-            </Text>
-          </Box>
-        </Box>
-      </Box>
-
-      {/* video player (when a review is selected) */}
-      {playingVideo && (
-        <Box
-          style={{
-            position: "relative",
-            width: "100%",
-            aspectRatio: "16 / 9",
-            background: "#000",
-          }}
-        >
-          <iframe
-            src={`https://www.youtube.com/embed/${playingVideo.videoId}?autoplay=1&controls=1&rel=0`}
-            style={{
-              width: "100%",
-              height: "100%",
-              border: "none",
-            }}
-            allow="autoplay; encrypted-media"
-            allowFullScreen
-          />
-        </Box>
-      )}
-
-      {/* content area */}
-      <Box px="md" pb="xl">
-        {/* header row */}
-        <Group
-          justify="space-between"
-          mt="md"
-          mb="sm"
-        >
-          <Group gap={6}>
-            <Search size={16} color="var(--mantine-color-dimmed)" />
-            <Text size="sm" c="dimmed">
-              {videos.length > 0
-                ? `${videos.length} review${videos.length === 1 ? "" : "s"} found`
-                : "YouTube reviews"}
-            </Text>
-          </Group>
-
-          {!youtubeKeyMissing && !youtubeKeyBlocked && !youtubeApiNotEnabled && (
-            <Tooltip label="Refresh">
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                onClick={refreshVideos}
-                loading={videosLoading}
-              >
-                <RefreshCw size={16} />
-              </ActionIcon>
-            </Tooltip>
-          )}
-        </Group>
-
-        {/* content */}
-        {youtubeApiNotEnabled ? (
-          <Box py="xl" style={{ textAlign: "center" }}>
-            <Clapperboard size={40} color="#ef4444" style={{ margin: "0 auto 12px" }} />
-            <Text fw={600} size="md" mb={4}>
-              YouTube Data API not enabled
-            </Text>
-            <Text size="sm" c="dimmed" mb="md">
-              Enable the YouTube Data API v3 for your Google Cloud project
-              to see YouTuber reviews:
-            </Text>
-            <Text
-              component="a"
-              href={`https://console.developers.google.com/apis/api/youtube.googleapis.com/overview?project=${youtubeProjectId || "your-project"}`}
-              target="_blank"
-              style={{
-                display: "inline-block",
-                background: "var(--mantine-color-violet-6)",
-                color: "white",
-                borderRadius: 8,
-                padding: "10px 20px",
-                fontWeight: 600,
-                fontSize: 14,
-                textDecoration: "none",
-              }}
-            >
-              Enable YouTube Data API
-            </Text>
-            <Text size="xs" c="dimmed" mt="md">
-              Once enabled, wait a few minutes then try again.
-            </Text>
-          </Box>
-        ) : youtubeKeyBlocked ? (
-          <Box py="xl" style={{ textAlign: "center" }}>
-            <Clapperboard size={40} color="#ef4444" style={{ margin: "0 auto 12px" }} />
-            <Text fw={600} size="md" mb={4}>
-              YouTube API key restricted
-            </Text>
-            <Text size="sm" c="dimmed" mb="md">
-              Your YouTube API key has restrictions that block the
-              YouTube Data API. Update your key in Google Cloud Console:
-            </Text>
-            <Text
-              component="a"
-              href="https://console.cloud.google.com/apis/credentials"
-              target="_blank"
-              style={{
-                display: "inline-block",
-                background: "var(--mantine-color-violet-6)",
-                color: "white",
-                borderRadius: 8,
-                padding: "10px 20px",
-                fontWeight: 600,
-                fontSize: 14,
-                textDecoration: "none",
-              }}
-            >
-              Edit API Key Restrictions
-            </Text>
-            <Text size="xs" c="dimmed" mt="md">
-              Under "API restrictions", select "YouTube Data API v3" or set to "None".
-            </Text>
-          </Box>
-        ) : youtubeKeyMissing ? (
-          <Box
-            py="xl"
-            style={{ textAlign: "center" }}
-          >
-            <Clapperboard size={40} color="#ef4444" style={{ margin: "0 auto 12px" }} />
-            <Text fw={600} size="md" mb={4}>
-              YouTube API key required
-            </Text>
-            <Text size="sm" c="dimmed" mb="md">
-              To see YouTuber reviews, add your YouTube Data API key to
-              the <code>.env</code> file:
-            </Text>
-            <Box
-              style={{
-                background: "var(--mantine-color-dark-6)",
-                borderRadius: 8,
-                padding: "10px 16px",
-                display: "inline-block",
-                fontFamily: "monospace",
-                fontSize: 13,
-                color: "var(--mantine-color-violet-4)",
-              }}
-            >
-              YOUTUBE_API_KEY=your_key_here
-            </Box>
-            <Text size="xs" c="dimmed" mt="md">
-              Get a free key at{" "}
-              <Text
-                component="a"
-                href="https://console.cloud.google.com/apis/credentials"
-                target="_blank"
-                c="violet.4"
-                style={{ textDecoration: "underline" }}
-              >
-                Google Cloud Console
-              </Text>
-            </Text>
-          </Box>
-        ) : videosLoading ? (
-          <Box py="xl" ta="center">
-            <Loader color="violet" />
-            <Text size="sm" c="dimmed" mt="sm">
-              Searching YouTube for reviews...
-            </Text>
-          </Box>
-        ) : videosError ? (
-          <Box py="xl" ta="center">
-            <Text size="sm" c="red">
-              {videosError}
-            </Text>
-          </Box>
-        ) : videos.length === 0 ? (
-          <Box py="xl" ta="center">
-            <Search size={32} color="var(--mantine-color-dimmed)" />
-            <Text size="sm" c="dimmed" mt="sm">
-              No review videos found for this movie
-            </Text>
-          </Box>
-        ) : (
-          <SimpleGrid
-            cols={{ base: 1, sm: 2, lg: 3 }}
-            spacing="md"
-          >
-            {videos.map((video) => {
-              const isPlaying = playingVideo?.videoId === video.videoId;
-
-              return (
-                <Box
-                  key={video.videoId}
-                  onClick={() =>
-                    setPlayingVideo(
-                      isPlaying ? null : video,
-                    )
-                  }
-                  style={{
-                    borderRadius: 12,
-                    overflow: "hidden",
-                    cursor: "pointer",
-                    background: "var(--mantine-color-dark-6)",
-                    border: isPlaying
-                      ? "2px solid var(--mantine-color-violet-6)"
-                      : "2px solid transparent",
-                    transition:
-                      "border-color 0.2s, transform 0.15s",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isPlaying)
-                      e.currentTarget.style.transform =
-                        "translateY(-2px)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform =
-                      "translateY(0)";
-                  }}
-                >
-                  {/* thumbnail */}
-                  <Box
-                    style={{
-                      position: "relative",
-                      aspectRatio: "16 / 9",
-                      background: "#000",
+                      height: 220,
                     }}
                   >
                     <Image
-                      src={video.thumbnailUrl}
-                      alt={video.title}
+                      src={`https://image.tmdb.org/t/p/w1280${selectedMovie.backdrop_path}`}
+                      alt=""
                       style={{
                         width: "100%",
                         height: "100%",
                         objectFit: "cover",
                       }}
                     />
-                    {/* play icon overlay */}
                     <Box
                       style={{
                         position: "absolute",
                         inset: 0,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        background: isPlaying
-                          ? "rgba(124,58,237,0.2)"
-                          : "rgba(0,0,0,0.15)",
-                        transition: "background 0.2s",
+                        background:
+                          "linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, var(--mantine-color-body) 100%)",
                       }}
-                    >
+                    />
+                  </Box>
+                )}
+
+                {/* top bar */}
+                <Box
+                  style={{
+                    position: "relative",
+                    zIndex: 2,
+                    padding: "12px 16px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <ActionIcon
+                    variant="subtle"
+                    color="white"
+                    onClick={closeMovie}
+                    size="lg"
+                    style={{
+                      background: "rgba(0,0,0,0.3)",
+                      backdropFilter: "blur(8px)",
+                    }}
+                  >
+                    <ChevronLeft size={22} />
+                  </ActionIcon>
+                  <Text
+                    fw={600}
+                    size="sm"
+                    c="white"
+                    style={{ textShadow: "0 1px 4px rgba(0,0,0,0.6)" }}
+                  >
+                    YouTuber Reviews
+                  </Text>
+                </Box>
+
+                {/* movie info */}
+                <Box
+                  style={{
+                    position: "relative",
+                    zIndex: 2,
+                    padding: "0 16px 16px",
+                    display: "flex",
+                    gap: 12,
+                    alignItems: "flex-end",
+                  }}
+                >
+                  {/* poster */}
+                  <Box
+                    style={{
+                      width: 80,
+                      height: 120,
+                      borderRadius: 8,
+                      overflow: "hidden",
+                      flexShrink: 0,
+                      boxShadow: "0 4px 20px rgba(0,0,0,0.4)",
+                    }}
+                  >
+                    {selectedMovie.poster_path ? (
+                      <Image
+                        src={`https://image.tmdb.org/t/p/w185${selectedMovie.poster_path}`}
+                        alt={selectedMovie.title}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                        }}
+                      />
+                    ) : (
                       <Box
                         style={{
-                          width: 40,
-                          height: 40,
-                          borderRadius: "50%",
-                          background: isPlaying
-                            ? "rgba(124,58,237,0.9)"
-                            : "rgba(239,68,68,0.9)",
+                          width: "100%",
+                          height: "100%",
+                          background: "var(--mantine-color-dark-6)",
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
+                          fontSize: 10,
+                          color: "var(--mantine-color-dimmed)",
+                          padding: 4,
+                          textAlign: "center",
                         }}
                       >
-                        <Play
-                          size={18}
-                          fill="white"
-                          color="white"
-                        />
+                        {selectedMovie.title}
                       </Box>
-                    </Box>
+                    )}
                   </Box>
 
-                  {/* info */}
-                  <Box p="xs">
-                    <Text size="xs" c="gray.5" mb={2}>
-                      {video.channelTitle}
-                    </Text>
+                  {/* title + meta */}
+                  <Box style={{ flex: 1, minWidth: 0 }}>
                     <Text
-                      size="sm"
-                      fw={500}
+                      size="lg"
+                      fw={700}
                       c="white"
-                      lineClamp={2}
-                      style={{ lineHeight: 1.3 }}
+                      style={{
+                        fontFamily: "var(--font-display)",
+                        textShadow: "0 2px 8px rgba(0,0,0,0.6)",
+                        lineHeight: 1.2,
+                      }}
                     >
-                      {video.title}
+                      {selectedMovie.title}
                     </Text>
                     <Group gap={6} mt={4}>
-                      <Clock
-                        size={10}
-                        color="var(--mantine-color-dimmed)"
-                      />
-                      <Text size="10px" c="dimmed">
-                        {timeAgo(video.publishedAt)}
+                      <Text size="xs" c="gray.4">
+                        {extractYear(selectedMovie.release_date)}
                       </Text>
+                      {selectedMovie.vote_average > 0 && (
+                        <>
+                          <Star size={12} fill="#f59e0b" color="#f59e0b" />
+                          <Text size="xs" c="yellow.5" fw={600}>
+                            {selectedMovie.vote_average.toFixed(1)}
+                          </Text>
+                        </>
+                      )}
                     </Group>
+                    <Text size="10px" c="gray.5" mt={2} lineClamp={1}>
+                      {genreNames(selectedMovie.genre_ids)}
+                    </Text>
                   </Box>
                 </Box>
-              );
-            })}
-          </SimpleGrid>
-        )}
-      </Box>
+              </Box>
+
+              {/* video player (when a review is selected) */}
+              {playingVideo && (
+                <Box
+                  style={{
+                    position: "relative",
+                    width: "100%",
+                    aspectRatio: "16 / 9",
+                    background: "#000",
+                  }}
+                >
+                  <iframe
+                    src={`https://www.youtube.com/embed/${playingVideo.videoId}?autoplay=1&controls=1&rel=0`}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      border: "none",
+                    }}
+                    allow="autoplay; encrypted-media"
+                    allowFullScreen
+                  />
+                </Box>
+              )}
+
+              {/* content area */}
+              <Box px="md" pb="xl">
+                {/* header row */}
+                <Group justify="space-between" mt="md" mb="sm">
+                  <Group gap={6}>
+                    <Search size={16} color="var(--mantine-color-dimmed)" />
+                    <Text size="sm" c="dimmed">
+                      {videos.length > 0
+                        ? `${videos.length} review${videos.length === 1 ? "" : "s"} found`
+                        : "YouTube reviews"}
+                    </Text>
+                  </Group>
+
+                  {!youtubeKeyMissing && !youtubeKeyBlocked && !youtubeApiNotEnabled && (
+                    <Tooltip label="Refresh">
+                      <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        onClick={refreshVideos}
+                        loading={videosLoading}
+                      >
+                        <RefreshCw size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
+                </Group>
+
+                {/* content */}
+                {youtubeApiNotEnabled ? (
+                  <Box py="xl" style={{ textAlign: "center" }}>
+                    <Clapperboard size={40} color="#ef4444" style={{ margin: "0 auto 12px" }} />
+                    <Text fw={600} size="md" mb={4}>YouTube Data API not enabled</Text>
+                    <Text size="sm" c="dimmed" mb="md">
+                      Enable the YouTube Data API v3 for your Google Cloud project to see YouTuber reviews:
+                    </Text>
+                    <Text
+                      component="a"
+                      href={`https://console.developers.google.com/apis/api/youtube.googleapis.com/overview?project=${youtubeProjectId || "your-project"}`}
+                      target="_blank"
+                      style={{
+                        display: "inline-block",
+                        background: "var(--mantine-color-violet-6)",
+                        color: "white",
+                        borderRadius: 8,
+                        padding: "10px 20px",
+                        fontWeight: 600,
+                        fontSize: 14,
+                        textDecoration: "none",
+                      }}
+                    >
+                      Enable YouTube Data API
+                    </Text>
+                    <Text size="xs" c="dimmed" mt="md">Once enabled, wait a few minutes then try again.</Text>
+                  </Box>
+                ) : youtubeKeyBlocked ? (
+                  <Box py="xl" style={{ textAlign: "center" }}>
+                    <Clapperboard size={40} color="#ef4444" style={{ margin: "0 auto 12px" }} />
+                    <Text fw={600} size="md" mb={4}>YouTube API key restricted</Text>
+                    <Text size="sm" c="dimmed" mb="md">
+                      Your YouTube API key has restrictions that block the YouTube Data API. Update your key in Google Cloud Console:
+                    </Text>
+                    <Text
+                      component="a"
+                      href="https://console.cloud.google.com/apis/credentials"
+                      target="_blank"
+                      style={{
+                        display: "inline-block",
+                        background: "var(--mantine-color-violet-6)",
+                        color: "white",
+                        borderRadius: 8,
+                        padding: "10px 20px",
+                        fontWeight: 600,
+                        fontSize: 14,
+                        textDecoration: "none",
+                      }}
+                    >
+                      Edit API Key Restrictions
+                    </Text>
+                    <Text size="xs" c="dimmed" mt="md">Under "API restrictions", select "YouTube Data API v3" or set to "None".</Text>
+                  </Box>
+                ) : youtubeKeyMissing ? (
+                  <Box py="xl" style={{ textAlign: "center" }}>
+                    <Clapperboard size={40} color="#ef4444" style={{ margin: "0 auto 12px" }} />
+                    <Text fw={600} size="md" mb={4}>YouTube API key required</Text>
+                    <Text size="sm" c="dimmed" mb="md">
+                      To see YouTuber reviews, add your YouTube Data API key to the <code>.env</code> file:
+                    </Text>
+                    <Box
+                      style={{
+                        background: "var(--mantine-color-dark-6)",
+                        borderRadius: 8,
+                        padding: "10px 16px",
+                        display: "inline-block",
+                        fontFamily: "monospace",
+                        fontSize: 13,
+                        color: "var(--mantine-color-violet-4)",
+                      }}
+                    >
+                      YOUTUBE_API_KEY=your_key_here
+                    </Box>
+                    <Text size="xs" c="dimmed" mt="md">
+                      Get a free key at{" "}
+                      <Text component="a" href="https://console.cloud.google.com/apis/credentials" target="_blank" c="violet.4" style={{ textDecoration: "underline" }}>
+                        Google Cloud Console
+                      </Text>
+                    </Text>
+                  </Box>
+                ) : videosLoading ? (
+                  <Box py="xl" ta="center">
+                    <Loader color="violet" />
+                    <Text size="sm" c="dimmed" mt="sm">Searching YouTube for reviews...</Text>
+                  </Box>
+                ) : videosError ? (
+                  <Box py="xl" ta="center">
+                    <Text size="sm" c="red">{videosError}</Text>
+                  </Box>
+                ) : videos.length === 0 ? (
+                  <Box py="xl" ta="center">
+                    <Search size={32} color="var(--mantine-color-dimmed)" />
+                    <Text size="sm" c="dimmed" mt="sm">No review videos found for this movie</Text>
+                  </Box>
+                ) : (
+                  <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+                    {videos.map((video) => {
+                      const isPlaying = playingVideo?.videoId === video.videoId;
+                      return (
+                        <Box
+                          key={video.videoId}
+                          onClick={() => setPlayingVideo(isPlaying ? null : video)}
+                          style={{
+                            borderRadius: 12,
+                            overflow: "hidden",
+                            cursor: "pointer",
+                            background: "var(--mantine-color-dark-6)",
+                            border: isPlaying ? "2px solid var(--mantine-color-violet-6)" : "2px solid transparent",
+                            transition: "border-color 0.2s, transform 0.15s",
+                          }}
+                          onMouseEnter={(e) => { if (!isPlaying) e.currentTarget.style.transform = "translateY(-2px)"; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.transform = "translateY(0)"; }}
+                        >
+                          <Box style={{ position: "relative", aspectRatio: "16 / 9", background: "#000" }}>
+                            <Image src={video.thumbnailUrl} alt={video.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                            <Box
+                              style={{
+                                position: "absolute",
+                                inset: 0,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                background: isPlaying ? "rgba(124,58,237,0.2)" : "rgba(0,0,0,0.15)",
+                                transition: "background 0.2s",
+                              }}
+                            >
+                              <Box
+                                style={{
+                                  width: 40,
+                                  height: 40,
+                                  borderRadius: "50%",
+                                  background: isPlaying ? "rgba(124,58,237,0.9)" : "rgba(239,68,68,0.9)",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                }}
+                              >
+                                <Play size={18} fill="white" color="white" />
+                              </Box>
+                            </Box>
+                          </Box>
+                          <Box p="xs">
+                            <Text size="xs" c="gray.5" mb={2}>{video.channelTitle}</Text>
+                            <Text size="sm" fw={500} c="white" lineClamp={2} style={{ lineHeight: 1.3 }}>{video.title}</Text>
+                            <Group gap={6} mt={4}>
+                              <Clock size={10} color="var(--mantine-color-dimmed)" />
+                              <Text size="10px" c="dimmed">{timeAgo(video.publishedAt)}</Text>
+                            </Group>
+                          </Box>
+                        </Box>
+                      );
+                    })}
+                  </SimpleGrid>
+                )}
+              </Box>
+            </Box>
+          )}
+        </Tabs.Panel>
+
+        {/* ── Community Reviews tab ── */}
+        <Tabs.Panel value="community">
+          <Box px="md" pt="md" pb="xl">
+            <ReviewsFeedTab />
+          </Box>
+        </Tabs.Panel>
+      </Tabs>
     </Box>
   );
 }
