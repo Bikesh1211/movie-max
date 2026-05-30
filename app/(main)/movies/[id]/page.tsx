@@ -30,6 +30,7 @@ import {
   Share2,
   Star,
 } from "lucide-react";
+import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
 import type {
@@ -397,7 +398,14 @@ export default function MovieDetailsPage() {
               {movie.overview || "No overview available."}
             </Text>
             {director && (
-              <Text size="sm" c="cineSphereViolet" mt="xs" style={{ cursor: "pointer" }}>
+              <Text
+                component={Link}
+                href={`/person/${director.id}`}
+                size="sm"
+                c="cineSphereViolet"
+                mt="xs"
+                style={{ cursor: "pointer", textDecoration: "none" }}
+              >
                 Directed by {director.name}
               </Text>
             )}
@@ -476,8 +484,10 @@ export default function MovieDetailsPage() {
                 <Group gap="md" wrap="nowrap">
                   {cast.map((actor: TMDBCastMember) => (
                     <Box key={actor.id} ta="center" style={{ minWidth: 80 }}>
-                      <Image src={tmdbImage.profile(actor.profile_path) ?? ""} alt={actor.name} w={72} h={72} radius="xl" style={{ objectFit: "cover", margin: "0 auto" }} />
-                      <Text size="xs" fw={500} mt={4} lineClamp={1}>{actor.name}</Text>
+                      <Link href={`/person/${actor.id}`} style={{ textDecoration: "none" }}>
+                        <Image src={tmdbImage.profile(actor.profile_path) ?? ""} alt={actor.name} w={72} h={72} radius="xl" style={{ objectFit: "cover", margin: "0 auto" }} />
+                        <Text size="xs" fw={500} mt={4} lineClamp={1}>{actor.name}</Text>
+                      </Link>
                       <Text size="xs" c="dimmed" lineClamp={1}>{actor.character}</Text>
                     </Box>
                   ))}

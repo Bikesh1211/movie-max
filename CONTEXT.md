@@ -157,7 +157,13 @@
 - **Battle Share**: Share action copies/shares the battle page URL (`/battles/[id]`). OG meta tags show the first matchup's movie posters side by side.
 - **Battle Notification**: Creator gets notified when someone votes on their battle (one notification per voter, no duplicate spam). Voter does not get notified on battle creation or when others vote.
 
-## User Types
+## Person
+
+- **Person**: A TMDB person entity — any individual credited in a movie or TV show (actor, director, writer, producer, composer, cinematographer, etc.). Not restricted to acting roles. Profiles serve all roles and display both movie and TV credits, sourced from TMDB's combined_credits endpoint.
+- **Person Profile Page** (`/person/[id]`): Layout order — Hero (photo, name, birth/death info) → Quick Stats → Known For (horizontal carousel of popular credits) → Biography → Filmography (All / Acting / Crew tabs) → Collaborations (Co-Actors + Frequent Directors, computed server-side from top-20 credits, cached 24h) → Social Links (IMDb, Instagram, Facebook, Twitter, Wikipedia from external_ids) → Photos gallery.
+- **Actor Timeline**: A chronological view of a Person's career milestones, surfaced via their TMDB credits ordered by release/air date.
+- **Collaboration**: A relationship between two Persons who have worked together on a movie or TV show. Derived by analyzing shared credits in the TMDB data.
+
 
 - **User**: Any registered person on the platform.
 - **Creator**: Public-facing user with verification and content-production focus.

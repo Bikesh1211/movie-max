@@ -14,6 +14,7 @@ import {
   Title,
 } from "@mantine/core";
 import { Star } from "lucide-react";
+import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
 import type {
@@ -185,7 +186,15 @@ export default function TVShowDetailsPage() {
             </Text>
             {show.created_by && show.created_by.length > 0 && (
               <Text size="sm" c="cineSphereViolet" mt="xs">
-                Created by {show.created_by.map((c) => c.name).join(", ")}
+                Created by{" "}
+                {show.created_by.map((c, i) => (
+                  <span key={c.id}>
+                    {i > 0 && <span>, </span>}
+                    <Link href={`/person/${c.id}`} style={{ color: "inherit", textDecoration: "none" }}>
+                      {c.name}
+                    </Link>
+                  </span>
+                ))}
               </Text>
             )}
           </Box>
@@ -217,8 +226,10 @@ export default function TVShowDetailsPage() {
                 <Group gap="md" wrap="nowrap">
                   {cast.map((actor: TMDBCastMember) => (
                     <Box key={actor.id} ta="center" style={{ minWidth: 80 }}>
-                      <Image src={tmdbImage.profile(actor.profile_path) ?? ""} alt={actor.name} w={72} h={72} radius="xl" style={{ objectFit: "cover", margin: "0 auto" }} />
-                      <Text size="xs" fw={500} mt={4} lineClamp={1}>{actor.name}</Text>
+                      <Link href={`/person/${actor.id}`} style={{ textDecoration: "none" }}>
+                        <Image src={tmdbImage.profile(actor.profile_path) ?? ""} alt={actor.name} w={72} h={72} radius="xl" style={{ objectFit: "cover", margin: "0 auto" }} />
+                        <Text size="xs" fw={500} mt={4} lineClamp={1}>{actor.name}</Text>
+                      </Link>
                       <Text size="xs" c="dimmed" lineClamp={1}>{actor.character}</Text>
                     </Box>
                   ))}

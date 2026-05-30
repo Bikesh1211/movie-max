@@ -138,6 +138,77 @@ export interface TMDBCollectionDetail {
   parts: TMDBMovieListItem[];
 }
 
+// ─── Person Types ───
+
+export interface TMDBPerson {
+  id: number;
+  name: string;
+  biography: string;
+  profile_path: string | null;
+  birthday: string | null;
+  deathday: string | null;
+  place_of_birth: string | null;
+  known_for_department: string;
+  also_known_as: string[];
+  gender: number;
+  popularity: number;
+  adult: boolean;
+  imdb_id: string | null;
+  homepage: string | null;
+}
+
+export interface TMDBPersonCombinedCredit {
+  id: number;
+  title?: string;
+  name?: string;
+  media_type: "movie" | "tv";
+  character?: string;
+  job?: string;
+  department: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  release_date?: string;
+  first_air_date?: string;
+  vote_average: number;
+  vote_count: number;
+  popularity: number;
+  genre_ids: number[];
+  overview: string;
+  credit_id: string;
+  episode_count?: number;
+}
+
+export interface TMDBPersonCreditsResponse {
+  cast: TMDBPersonCombinedCredit[];
+  crew: TMDBPersonCombinedCredit[];
+}
+
+export interface TMDBPersonImage {
+  file_path: string;
+  width: number;
+  height: number;
+  aspect_ratio: number;
+  vote_average: number;
+  vote_count: number;
+}
+
+export interface TMDBPersonImagesResponse {
+  profiles: TMDBPersonImage[];
+}
+
+export interface PersonCollaborator {
+  personId: number;
+  name: string;
+  profile_path: string | null;
+  roles: string[];
+  count: number;
+}
+
+export interface PersonCollaborations {
+  coActors: PersonCollaborator[];
+  frequentDirectors: PersonCollaborator[];
+}
+
 // ─── TV Show Types ───
 
 export interface TMDBCreatedBy {
