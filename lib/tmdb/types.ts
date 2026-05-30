@@ -303,3 +303,37 @@ export interface TMDBTVShow {
   external_ids: TMDBExternalIds;
   keywords: { results: TMDBKeyword[] };
 }
+
+// ─── Search Types ───
+
+export interface TMDBTVListItem {
+  id: number;
+  name: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  first_air_date: string;
+  vote_average: number;
+  vote_count: number;
+  popularity: number;
+  overview: string;
+  genre_ids: number[];
+  origin_country: string[];
+}
+
+export interface TMDBSearchPersonResult {
+  id: number;
+  name: string;
+  profile_path: string | null;
+  known_for_department: string;
+  popularity: number;
+  adult: boolean;
+  known_for: (
+    | (TMDBMovieListItem & { media_type: "movie" })
+    | (TMDBTVListItem & { media_type: "tv" })
+  )[];
+}
+
+export type TMDBMultiSearchResult =
+  | (TMDBMovieListItem & { media_type: "movie" })
+  | (TMDBTVListItem & { media_type: "tv" })
+  | (TMDBSearchPersonResult & { media_type: "person" });

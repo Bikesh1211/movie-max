@@ -1,20 +1,7 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { cacheGet, cacheSet } from "@/lib/cache";
-
-interface TMDBTVListItem {
-  id: number;
-  name: string;
-  poster_path: string | null;
-  backdrop_path: string | null;
-  first_air_date: string;
-  vote_average: number;
-  vote_count: number;
-  popularity: number;
-  overview: string;
-  genre_ids: number[];
-  origin_country: string[];
-}
+import type { TMDBTVListItem } from "@/lib/tmdb/types";
 
 interface TMDBListResponse {
   results: TMDBTVListItem[];
