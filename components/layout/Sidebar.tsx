@@ -52,7 +52,6 @@ const discoverItems = [
   { label: "Reviews", icon: MessageSquare, href: "/reviews" },
   { label: "Upcoming", icon: Calendar, href: "/upcoming" },
   { label: "Battles", icon: Swords, href: "/battles" },
-  { label: "Diary", icon: BookMarked, href: "/diary" },
 ];
 
 const socialItems = [
@@ -202,7 +201,7 @@ export function AppSidebar({
 
         <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
           {libraryItems.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive = pathname === item.href.split("?")[0];
             const link = (
               <NavLink
                 key={item.href}
