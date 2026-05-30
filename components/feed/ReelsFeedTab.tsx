@@ -487,7 +487,7 @@ export function ReelsFeedTab() {
           background: "#000",
         }}
       >
-        <Text c="dimmed">No reels available</Text>
+        <Text c="dimmed">No trailers available</Text>
       </Box>
     );
   }

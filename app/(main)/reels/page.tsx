@@ -169,7 +169,7 @@ export default function ReelsPage() {
       <Center h="calc(100dvh - 64px)" style={{ background: "#0a0a0f" }}>
         <Box style={{ textAlign: "center" }}>
           <Loader color="violet" size="lg" />
-          <Text size="sm" c="dimmed" mt="md">Loading reels...</Text>
+          <Text size="sm" c="dimmed" mt="md">Loading trailers...</Text>
         </Box>
       </Center>
     );
@@ -178,7 +178,7 @@ export default function ReelsPage() {
   if (!reels[currentIndex]) {
     return (
       <Center h="calc(100dvh - 64px)" style={{ background: "#0a0a0f" }}>
-        <Text c="dimmed" size="sm">No reels available right now.</Text>
+        <Text c="dimmed" size="sm">No trailers available right now.</Text>
       </Center>
     );
   }

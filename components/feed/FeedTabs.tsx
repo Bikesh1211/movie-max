@@ -17,7 +17,7 @@ export function FeedTabs({ activeTab, onTabChange }: FeedTabsProps) {
         onChange={(val) => onTabChange(val as FeedTab)}
         data={[
           { label: "For You", value: "home" },
-          { label: "Reels", value: "reels" },
+          { label: "Trailers", value: "reels" },
         ]}
         radius="xl"
         size="sm"

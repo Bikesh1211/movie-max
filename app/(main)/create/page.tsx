@@ -29,7 +29,7 @@ import {
 
 const CREATE_OPTIONS = [
   { label: "Write a Review", icon: Film, description: "Share your thoughts on a movie", color: "cineSphereViolet" },
-  { label: "Upload a Reel", icon: Clapperboard, description: "Short-form video about movies", color: "pink" },
+  { label: "Upload a Trailer", icon: Clapperboard, description: "Share a movie trailer", color: "pink" },
   { label: "Create a Post", icon: Image, description: "Share your movie-related thoughts", color: "blue" },
   { label: "Start a Discussion", icon: MessageCircle, description: "Get a conversation going", color: "green" },
   { label: "Create a Battle", icon: Swords, description: "Pit movies against each other", color: "violet" },

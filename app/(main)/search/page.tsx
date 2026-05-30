@@ -23,7 +23,7 @@ const SEARCH_TABS = [
   { label: "Movies", value: "movies" },
   { label: "People", value: "people" },
   { label: "Reviews", value: "reviews" },
-  { label: "Reels", value: "reels" },
+  { label: "Trailers", value: "reels" },
 ];
 
 export default function SearchPage() {
@@ -188,7 +188,7 @@ export default function SearchPage() {
               <Text c="dimmed" mt="md">
                 {tab === "people" && "Search for users by username or display name."}
                 {tab === "reviews" && "Browse reviews by movie or user."}
-                {tab === "reels" && "Reels search coming soon."}
+                {tab === "reels" && "Trailer search coming soon."}
               </Text>
             </Box>
           )}
