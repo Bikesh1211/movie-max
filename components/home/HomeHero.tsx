@@ -9,16 +9,16 @@ import {
   Button,
   Image,
   Paper,
-  Anchor,
 } from "@mantine/core";
 import {
-  ChevronRight,
+  Play,
   Star,
   TrendingUp,
   Trophy,
-  Sparkles,
+  Bookmark,
 } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
+import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { tmdbImage } from "@/lib/tmdb/client";
 import { GENRES } from "@/lib/tmdb/genres";
@@ -66,6 +66,7 @@ export function HomeHero() {
   const [current, setCurrent] = useState(0);
   const [xpData, setXpData] = useState<UserXPData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [paused, setPaused] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
   useEffect(() => {
@@ -84,37 +85,33 @@ export function HomeHero() {
   }, [isSignedIn]);
 
   useEffect(() => {
-    if (movies.length < 2) return;
+    if (movies.length < 2 || paused) return;
     timerRef.current = setInterval(() => {
       setCurrent((p) => (p + 1) % movies.length);
-    }, 6000);
+    }, 7000);
     return () => clearInterval(timerRef.current);
-  }, [movies.length]);
+  }, [movies.length, paused]);
 
   const movie = movies[current];
 
   return (
     <Box
-      style={{
-        position: "relative",
-        height: 440,
-        overflow: "hidden",
-      }}
+      style={{ position: "relative", height: 520, overflow: "hidden" }}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
     >
-      {/* ─── Backdrop layer ─── */}
-      {movies.map((m, i) => (
-        <Box
-          key={m.id}
-          style={{
-            position: "absolute",
-            inset: 0,
-            opacity: i === current ? 1 : 0,
-            transition: "opacity 1s ease",
-          }}
-        >
-          {m.backdrop_path && (
+      <AnimatePresence mode="wait">
+        {movie?.backdrop_path && (
+          <motion.div
+            key={movie.id}
+            initial={{ opacity: 0, scale: 1.05 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 1.2, ease: "easeInOut" }}
+            style={{ position: "absolute", inset: 0 }}
+          >
             <Image
-              src={tmdbImage.backdrop(m.backdrop_path, "w1280") ?? ""}
+              src={tmdbImage.backdrop(movie.backdrop_path, "w1280") ?? ""}
               alt=""
               style={{
                 width: "100%",
@@ -122,29 +119,19 @@ export function HomeHero() {
                 objectFit: "cover",
               }}
             />
-          )}
-        </Box>
-      ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* ─── Gradient overlays ─── */}
       <Box
         style={{
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(to bottom, rgba(10,10,15,0.3) 0%, rgba(10,10,15,0.85) 80%, #0a0a0f 100%)",
-        }}
-      />
-      <Box
-        style={{
-          position: "absolute",
-          inset: 0,
-          background:
-            "linear-gradient(to right, rgba(124,58,237,0.08) 0%, transparent 50%)",
+            "linear-gradient(to bottom, rgba(7,7,10,0.25) 0%, rgba(7,7,10,0.8) 70%, #07070a 100%)",
         }}
       />
 
-      {/* ─── Content ─── */}
       <Box
         style={{
           position: "relative",
@@ -153,32 +140,39 @@ export function HomeHero() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "24px 20px 20px",
+          padding: "28px 24px 20px",
         }}
       >
-        {/* ─── Top bar: greeting + XP ─── */}
         <Box>
-          <Text
-            size="xs"
-            c="gray.5"
-            fw={500}
-            mb={2}
-            style={{ letterSpacing: 0.3 }}
+          <motion.div
+            key={`date-${current}`}
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
           >
-            {formatDate()}
-          </Text>
-          <Group gap="sm" align="center" wrap="wrap">
-            <Text
-              size="28px"
-              fw={700}
-              c="white"
-              style={{
-                lineHeight: 1.15,
-                fontFamily: "var(--font-display)",
-              }}
-            >
-              {getGreeting()}, {displayName}
+            <Text size="xs" c="gray.5" fw={500} mb={2} style={{ letterSpacing: 0.3 }}>
+              {formatDate()}
             </Text>
+          </motion.div>
+          <Group gap="sm" align="center" wrap="wrap">
+            <motion.div
+              key={`greeting-${current}`}
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.4, delay: 0.1 }}
+            >
+              <Text
+                size="28px"
+                fw={700}
+                c="white"
+                style={{
+                  lineHeight: 1.15,
+                  fontFamily: "var(--font-display)",
+                }}
+              >
+                {getGreeting()}, {displayName}
+              </Text>
+            </motion.div>
 
             {xpData && (
               <Paper
@@ -186,15 +180,15 @@ export function HomeHero() {
                 py={4}
                 radius="xl"
                 style={{
-                  background: "rgba(124,58,237,0.2)",
-                  border: "1px solid rgba(124,58,237,0.3)",
+                  background: "rgba(245,158,11,0.15)",
+                  border: "1px solid rgba(245,158,11,0.25)",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 6,
                 }}
               >
-                <Trophy size={14} color="#a78bfa" />
-                <Text size="xs" c="violet.3" fw={600}>
+                <Trophy size={14} color="#f59e0b" />
+                <Text size="xs" c="amber.5" fw={600}>
                   Lvl {xpData.level}
                 </Text>
                 <Box
@@ -210,8 +204,7 @@ export function HomeHero() {
                     style={{
                       height: "100%",
                       width: `${xpData.progress}%`,
-                      background:
-                        "linear-gradient(90deg, #7c3aed, #ec4899)",
+                      background: "#d97706",
                       borderRadius: 2,
                       transition: "width 0.5s ease",
                     }}
@@ -225,7 +218,6 @@ export function HomeHero() {
           </Group>
         </Box>
 
-        {/* ─── Featured movie ─── */}
         <Box>
           {loading ? (
             <Box>
@@ -254,137 +246,169 @@ export function HomeHero() {
               />
             </Box>
           ) : movie ? (
-            <Box style={{ animation: "fadeIn 0.5s ease" }} key={movie.id}>
-              <Group gap="xs" mb={6} align="center">
-                <Badge
-                  size="sm"
-                  radius="xl"
-                  variant="light"
-                  color="violet"
-                  leftSection={<TrendingUp size={10} />}
-                  styles={{ label: { fontWeight: 600, fontSize: 10 } }}
-                >
-                  Trending Now
-                </Badge>
-                <Badge
-                  size="sm"
-                  radius="xl"
-                  variant="light"
-                  color="orange"
-                  leftSection={<Sparkles size={10} />}
-                  styles={{ label: { fontWeight: 600, fontSize: 10 } }}
-                >
-                  #{current + 1} in feed
-                </Badge>
-              </Group>
-
-              <Group gap="md" align="flex-end" wrap="nowrap">
-                <Box style={{ flexShrink: 0 }}>
-                  <Image
-                    src={tmdbImage.poster(movie.poster_path, "w185") ?? ""}
-                    alt={movie.title}
-                    w={76}
-                    h={114}
-                    fit="cover"
-                    radius="md"
-                    fallbackSrc="/placeholder-poster.svg"
-                    style={{
-                      boxShadow: "0 8px 30px rgba(0,0,0,0.5)",
-                    }}
-                  />
-                </Box>
-
-                <Box style={{ flex: 1, minWidth: 0 }}>
-                  <Text
-                    size="xl"
-                    fw={700}
-                    c="white"
-                    style={{
-                      fontFamily: "var(--font-display)",
-                      lineHeight: 1.2,
-                    }}
+            <Box>
+              <motion.div
+                key={movie.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.15 }}
+              >
+                <Group gap="xs" mb={8} align="center">
+                  <Badge
+                    size="sm"
+                    radius="xl"
+                    variant="light"
+                    color="amber"
+                    leftSection={<TrendingUp size={10} />}
+                    styles={{ label: { fontWeight: 600, fontSize: 10 } }}
                   >
-                    {movie.title}
-                  </Text>
-
-                  <Group gap={8} mt={4} align="center" wrap="wrap">
-                    <Group gap={4} align="center">
-                      <Star
-                        size={14}
-                        fill="var(--mantine-color-yellow-6)"
-                        color="var(--mantine-color-yellow-6)"
-                      />
-                      <Text size="sm" fw={600} c="yellow.5">
-                        {movie.vote_average.toFixed(1)}
-                      </Text>
-                    </Group>
-                    {movie.release_date && (
-                      <Text size="sm" c="gray.5">
-                        {movie.release_date.slice(0, 4)}
-                      </Text>
-                    )}
-                    <Text size="sm" c="gray.5">
-                      {genreNames(movie.genre_ids)}
-                    </Text>
-                  </Group>
-
-                  <Text
-                    size="xs"
-                    c="gray.5"
-                    lineClamp={2}
-                    mt={6}
-                    style={{ maxWidth: 480, lineHeight: 1.5 }}
+                    Trending Now
+                  </Badge>
+                  <Badge
+                    size="sm"
+                    radius="xl"
+                    variant="light"
+                    color="gray"
+                    styles={{ label: { fontWeight: 600, fontSize: 10 } }}
                   >
-                    {movie.overview}
-                  </Text>
+                    #{current + 1}
+                  </Badge>
+                </Group>
 
-                  <Group gap="sm" mt="sm">
-                    <Button
-                      component={Link}
-                      href={`/movies/${movie.id}`}
-                      variant="gradient"
-                      gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
-                      size="sm"
-                      radius="xl"
-                      rightSection={<ChevronRight size={16} />}
-                      styles={{
-                        root: {
-                          boxShadow: "0 4px 16px rgba(124,58,237,0.35)",
-                        },
+                <Group gap="lg" align="flex-end" wrap="nowrap">
+                  <Box style={{ flexShrink: 0 }}>
+                    <Image
+                      src={tmdbImage.poster(movie.poster_path, "w342") ?? ""}
+                      alt={movie.title}
+                      w={90}
+                      h={135}
+                      fit="cover"
+                      radius="md"
+                      fallbackSrc="/placeholder-poster.svg"
+                      style={{
+                        boxShadow: "0 12px 40px rgba(0,0,0,0.6)",
+                        borderRadius: 8,
+                      }}
+                    />
+                  </Box>
+
+                  <Box style={{ flex: 1, minWidth: 0 }}>
+                    <Text
+                      size="28px"
+                      fw={700}
+                      c="white"
+                      style={{
+                        fontFamily: "var(--font-display)",
+                        lineHeight: 1.15,
                       }}
                     >
-                      View Movie
-                    </Button>
-                  </Group>
-                </Box>
-              </Group>
+                      {movie.title}
+                    </Text>
+
+                    <Group gap={10} mt={6} align="center" wrap="wrap">
+                      <Group gap={4} align="center">
+                        <Star
+                          size={15}
+                          fill="var(--mantine-color-yellow-6)"
+                          color="var(--mantine-color-yellow-6)"
+                        />
+                        <Text size="sm" fw={600} c="yellow.5">
+                          {movie.vote_average.toFixed(1)}
+                        </Text>
+                      </Group>
+                      {movie.release_date && (
+                        <Text size="sm" c="gray.5">
+                          {movie.release_date.slice(0, 4)}
+                        </Text>
+                      )}
+                      <Text size="sm" c="gray.5">
+                        {genreNames(movie.genre_ids)}
+                      </Text>
+                    </Group>
+
+                    <Text
+                      size="sm"
+                      c="gray.5"
+                      lineClamp={2}
+                      mt={8}
+                      style={{ maxWidth: 520, lineHeight: 1.6 }}
+                    >
+                      {movie.overview}
+                    </Text>
+
+                    <Group gap="sm" mt="md">
+                      <Button
+                        component={Link}
+                        href={`/movies/${movie.id}`}
+                        color="#d97706"
+                        size="md"
+                        radius="xl"
+                        rightSection={<Play size={16} />}
+                      >
+                        Watch Now
+                      </Button>
+                      <Button
+                        variant="outline"
+                        color="gray"
+                        size="md"
+                        radius="xl"
+                        leftSection={<Bookmark size={16} />}
+                        styles={{
+                          root: {
+                            borderColor: "rgba(255,255,255,0.15)",
+                            color: "rgba(255,255,255,0.7)",
+                          },
+                        }}
+                      >
+                        Save
+                      </Button>
+                    </Group>
+                  </Box>
+                </Group>
+              </motion.div>
             </Box>
           ) : null}
         </Box>
 
-        {/* ─── Dot navigation ─── */}
         {movies.length > 1 && (
-          <Group gap={6} justify="center">
-            {movies.slice(0, 7).map((_, i) => (
-              <Box
-                key={i}
-                component="button"
-                onClick={() => setCurrent(i)}
-                style={{
-                  width: i === current ? 24 : 8,
-                  height: 8,
-                  borderRadius: 4,
-                  border: "none",
-                  cursor: "pointer",
-                  transition: "all 0.3s ease",
-                  background:
-                    i === current
-                      ? "linear-gradient(90deg, #7c3aed, #ec4899)"
-                      : "rgba(255,255,255,0.2)",
-                }}
-              />
-            ))}
-          </Group>
+          <Box>
+            <Group gap={8} justify="flex-start" wrap="nowrap">
+              {movies.slice(0, 7).map((m, i) => (
+                <Box
+                  key={m.id}
+                  component="button"
+                  onClick={() => setCurrent(i)}
+                  style={{
+                    position: "relative",
+                    width: i === current ? 80 : 60,
+                    height: 40,
+                    borderRadius: 6,
+                    overflow: "hidden",
+                    border: i === current
+                      ? "2px solid #f59e0b"
+                      : "2px solid rgba(255,255,255,0.1)",
+                    cursor: "pointer",
+                    transition: "all 0.3s ease",
+                    padding: 0,
+                    flexShrink: 0,
+                    opacity: i === current ? 1 : 0.5,
+                  }}
+                >
+                  {m.backdrop_path && (
+                    <Image
+                      src={tmdbImage.backdrop(m.backdrop_path, "w300") ?? ""}
+                      alt=""
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                      }}
+                    />
+                  )}
+                </Box>
+              ))}
+            </Group>
+          </Box>
         )}
       </Box>
     </Box>
