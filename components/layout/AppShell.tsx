@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import {
   AppShell,
+  Drawer,
   useMantineTheme,
 } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
@@ -17,7 +18,7 @@ interface AppShellLayoutProps {
 }
 
 export function AppShellLayout({ children }: AppShellLayoutProps) {
-  const [mobileOpened, { toggle: toggleMobile }] = useDisclosure();
+  const [mobileOpened, { toggle: toggleMobile, close: closeMobile }] = useDisclosure();
   const [desktopOpened, { toggle: toggleDesktop }] = useDisclosure(true);
   const theme = useMantineTheme();
   const isDesktop = useMediaQuery(`(min-width: ${theme.breakpoints?.lg ?? "62em"})`);
@@ -28,14 +29,14 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
   }, [toggleDesktop]);
 
   return (
-    <SidebarContext.Provider value={{ desktopOpened, toggleDesktop: handleToggleDesktop, toggleMobile, mobileOpened }}>
+    <SidebarContext.Provider value={{ desktopOpened, toggleDesktop: handleToggleDesktop, toggleMobile, closeMobile, mobileOpened }}>
       <AppShell
         layout="alt"
         header={{ height: 0 }}
         navbar={{
           width: desktopOpened ? 240 : 64,
           breakpoint: "lg",
-          collapsed: { mobile: !mobileOpened, desktop: false },
+          collapsed: { mobile: true, desktop: false },
         }}
         footer={{
           height: isDesktop ? 0 : 64,
@@ -44,14 +45,31 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
         transitionDuration={250}
         transitionTimingFunction="ease"
       >
-        <AppShell.Navbar>
+        <AppShell.Navbar visibleFrom="lg">
           <AppSidebar
             desktopOpened={desktopOpened}
             onToggleDesktop={handleToggleDesktop}
-            mobileOpened={mobileOpened}
-            onToggleMobile={toggleMobile}
           />
         </AppShell.Navbar>
+
+        <Drawer
+          opened={mobileOpened}
+          onClose={closeMobile}
+          size="80%"
+          padding={0}
+          withCloseButton={false}
+          styles={{
+            body: { padding: 0 },
+            inner: { left: 0 },
+            content: { borderRadius: 0 },
+          }}
+        >
+          <AppSidebar
+            desktopOpened={desktopOpened}
+            onToggleDesktop={handleToggleDesktop}
+            onCloseMobile={closeMobile}
+          />
+        </Drawer>
 
         <AppShell.Main>
           {children}

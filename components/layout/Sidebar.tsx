@@ -41,8 +41,7 @@ import { usePathname } from "next/navigation";
 interface SidebarProps {
   desktopOpened: boolean;
   onToggleDesktop: () => void;
-  mobileOpened: boolean;
-  onToggleMobile: () => void;
+  onCloseMobile?: () => void;
 }
 
 const discoverItems = [
@@ -70,8 +69,7 @@ const libraryItems = [
 export function AppSidebar({
   desktopOpened,
   onToggleDesktop,
-  mobileOpened,
-  onToggleMobile,
+  onCloseMobile,
 }: SidebarProps) {
   const pathname = usePathname();
   const { isSignedIn } = useAuth();
@@ -80,7 +78,7 @@ export function AppSidebar({
   const isDark = colorScheme === "dark";
 
   const closeMobile = () => {
-    if (mobileOpened) onToggleMobile();
+    onCloseMobile?.();
   };
 
   return (
@@ -101,7 +99,7 @@ export function AppSidebar({
           </ActionIcon>
           <ActionIcon
             variant="subtle"
-            onClick={onToggleMobile}
+            onClick={closeMobile}
             size="lg"
             hiddenFrom="lg"
           >
