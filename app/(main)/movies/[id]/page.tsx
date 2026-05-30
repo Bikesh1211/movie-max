@@ -279,7 +279,7 @@ export default function MovieDetailsPage() {
                       >
                         {userEntry
                           ? userEntry.status === "plan_to_watch"
-                            ? "Plan to Watch"
+                            ? "Watchlist"
                             : userEntry.status === "watching"
                               ? "Watching"
                               : "Watched"
@@ -292,7 +292,7 @@ export default function MovieDetailsPage() {
                         onClick={() => updateMovieStatus("plan_to_watch")}
                         color={userEntry?.status === "plan_to_watch" ? "violet" : undefined}
                       >
-                        Plan to Watch
+                        Watchlist
                       </Menu.Item>
                       <Menu.Item
                         leftSection={<PlayCircle size={16} />}

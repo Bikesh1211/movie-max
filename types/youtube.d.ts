@@ -11,6 +11,11 @@ declare namespace YT {
     loop?: 0 | 1;
     playlist?: string;
     start?: number;
+    origin?: string;
+    widget_referrer?: string;
+    cc_load_policy?: 0 | 1;
+    disablekb?: 0 | 1;
+    enablejsapi?: 0 | 1;
   }
 
   interface PlayerEvent {

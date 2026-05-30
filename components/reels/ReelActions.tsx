@@ -69,15 +69,15 @@ export function ReelActions({
     setSubmitting(true);
     try {
       if (saved) {
-        await fetch(`/api/watchlist?movieId=${movieId}`, { method: "DELETE" });
+        await fetch(`/api/user-movies/${movieId}`, { method: "DELETE" });
         setSaved(false);
       } else {
-        const res = await fetch("/api/watchlist", {
+        const res = await fetch("/api/user-movies", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ movieId }),
+          body: JSON.stringify({ movieId, status: "plan_to_watch" }),
         });
-        if (res.ok || res.status === 409) setSaved(true);
+        if (res.ok) setSaved(true);
       }
     } catch {
       // silent

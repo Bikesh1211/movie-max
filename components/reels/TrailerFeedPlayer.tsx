@@ -88,16 +88,40 @@ export function TrailerFeedPlayer({
         }}
       >
         <Box
-          ref={iframeRef}
-          component="iframe"
-          src={`${EMBED_BASE}/${current.trailerKey}?autoplay=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3&fs=0&playsinline=1&loop=0&mute=${isMuted ? "1" : "0"}&enablejsapi=1`}
           style={{
+            position: "relative",
             width: "100%",
             height: "100%",
-            border: 0,
+            overflow: "hidden",
           }}
-          allow="autoplay; encrypted-media"
-        />
+        >
+          <Box
+            ref={iframeRef}
+            component="iframe"
+            src={`${EMBED_BASE}/${current.trailerKey}?autoplay=1&controls=0&modestbranding=1&rel=0&iv_load_policy=3&fs=0&playsinline=1&loop=0&mute=${isMuted ? "1" : "0"}&enablejsapi=1&origin=${typeof window !== "undefined" ? window.location.origin : ""}&widget_referrer=${typeof window !== "undefined" ? window.location.origin : ""}`}
+            style={{
+              width: "100%",
+              height: "100%",
+              border: 0,
+              pointerEvents: "none",
+            }}
+            allow="autoplay; encrypted-media"
+          />
+
+          {/* Cover the YouTube logo watermark (bottom-right) */}
+          <Box
+            style={{
+              position: "absolute",
+              bottom: 0,
+              right: 0,
+              width: 110,
+              height: 26,
+              background: "linear-gradient(to left, #000 40%, transparent 100%)",
+              zIndex: 5,
+              pointerEvents: "none",
+            }}
+          />
+        </Box>
 
         <Box
           style={{

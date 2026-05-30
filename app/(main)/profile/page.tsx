@@ -551,7 +551,7 @@ export default function ProfilePage() {
               <Tabs.List mb="md">
                 <Tabs.Tab value="watched">Watched ({user.stats.watchedCount})</Tabs.Tab>
                 <Tabs.Tab value="watching">Watching ({user.stats.watchingCount})</Tabs.Tab>
-                <Tabs.Tab value="plan_to_watch">Plan to Watch ({user.stats.planToWatchCount})</Tabs.Tab>
+                <Tabs.Tab value="plan_to_watch">Watchlist ({user.stats.planToWatchCount})</Tabs.Tab>
               </Tabs.List>
 
               {(["watched", "watching", "plan_to_watch"] as const).map((status) => (
