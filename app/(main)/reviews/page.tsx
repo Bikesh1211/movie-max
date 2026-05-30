@@ -159,6 +159,38 @@ export default function ReviewsPage() {
     openMovie(selectedMovie);
   }, [selectedMovie, openMovie]);
 
+  /* ---- search (immediate, no debounce — matches /search page) ---- */
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<Movie[] | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    if (searchQuery.trim().length < 2) {
+      setSearchResults(null);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    fetch(`/api/movies?query=${encodeURIComponent(searchQuery.trim())}`)
+      .then((r) => r.json())
+      .then((json) => {
+        setSearchResults(json.data || []);
+        setSearching(false);
+      })
+      .catch(() => {
+        setSearchResults([]);
+        setSearching(false);
+      });
+  }, [searchQuery]);
+
+  const clearSearch = useCallback(() => {
+    setSearchQuery("");
+    setSearchResults(null);
+    setSearching(false);
+  }, []);
+
+  const displayMovies = searchResults ?? movies;
+
   /* ---- back to grid ---- */
   if (!selectedMovie) {
     return (
@@ -180,6 +212,79 @@ export default function ReviewsPage() {
           </Text>
         </Box>
 
+        {/* search input */}
+        <Box px="md" pb="sm">
+          <Box
+            style={{
+              position: "relative",
+              display: "flex",
+              alignItems: "center",
+            }}
+          >
+            <Search
+              size={16}
+              style={{
+                position: "absolute",
+                left: 12,
+                zIndex: 1,
+                color: "var(--mantine-color-dimmed)",
+                pointerEvents: "none",
+              }}
+            />
+            <Box
+              component="input"
+              placeholder="Search any movie..."
+              value={searchQuery}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setSearchQuery(e.currentTarget.value)
+              }
+              style={{
+                width: "100%",
+                height: 40,
+                padding: "0 36px",
+                borderRadius: 20,
+                border: "1px solid var(--mantine-color-dark-4)",
+                background: "var(--mantine-color-dark-6)",
+                color: "var(--mantine-color-text)",
+                fontSize: 14,
+                outline: "none",
+              }}
+            />
+            {searchQuery && (
+              <Box
+                component="button"
+                onClick={clearSearch}
+                style={{
+                  position: "absolute",
+                  right: 8,
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer",
+                  color: "var(--mantine-color-dimmed)",
+                  padding: 4,
+                  display: "flex",
+                  alignItems: "center",
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
+              </Box>
+            )}
+            {searching && (
+              <Box
+                style={{
+                  position: "absolute",
+                  right: searchQuery ? 36 : 8,
+                  pointerEvents: "none",
+                }}
+              >
+                <Loader size="xs" color="violet" />
+              </Box>
+            )}
+          </Box>
+        </Box>
+
         {/* movie grid */}
         <Box px="md" pb="xl">
           {loading ? (
@@ -195,12 +300,19 @@ export default function ReviewsPage() {
             <Text ta="center" c="dimmed" py="xl">
               {movieError}
             </Text>
+          ) : searchResults !== null && searchResults.length === 0 ? (
+            <Box py="xl" ta="center">
+              <Search size={32} style={{ color: "var(--mantine-color-dimmed)", margin: "0 auto 8px" }} />
+              <Text size="sm" c="dimmed">
+                No movies found for "{searchQuery}"
+              </Text>
+            </Box>
           ) : (
             <SimpleGrid
               cols={{ base: 2, xs: 3, sm: 4, md: 5, lg: 6 }}
               spacing="md"
             >
-              {movies.map((movie) => (
+              {displayMovies.map((movie) => (
                 <Box
                   key={movie.id}
                   onClick={() => openMovie(movie)}
