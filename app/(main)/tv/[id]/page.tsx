@@ -21,7 +21,10 @@ import type {
   TMDBTVShow,
   TMDBTVSeason,
   TMDBCastMember,
+  TMDBMovieImage,
 } from "@/lib/tmdb/types";
+import { MovieVideos } from "@/components/movies/MovieVideos";
+import { MediaGallery } from "@/components/movies/MediaGallery";
 
 function formatRuntime(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -50,12 +53,25 @@ export default function TVShowDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const [show, setShow] = useState<TMDBTVShow | null>(null);
   const [loading, setLoading] = useState(true);
+  const [backdrops, setBackdrops] = useState<TMDBMovieImage[]>([]);
+  const [posters, setPosters] = useState<TMDBMovieImage[]>([]);
+  const [mediaLoading, setMediaLoading] = useState(true);
 
   useEffect(() => {
     fetch(`/api/tv/${id}`)
       .then((r) => r.json())
       .then((json) => { setShow(json.data); setLoading(false); })
       .catch(() => setLoading(false));
+    fetch(`/api/tv/${id}/images`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data) {
+          setBackdrops(json.data.backdrops || []);
+          setPosters(json.data.posters || []);
+        }
+        setMediaLoading(false);
+      })
+      .catch(() => setMediaLoading(false));
   }, [id]);
 
   if (loading) {
@@ -401,6 +417,22 @@ export default function TVShowDetailsPage() {
                 );
               })}
             </Box>
+          )}
+
+          {/* Videos */}
+          {!loading && show?.videos && show.videos.length > 0 && (
+            <MovieVideos movieId={Number(id)} videos={show.videos} compact />
+          )}
+
+          {/* Media */}
+          {!mediaLoading && (backdrops.length > 0 || posters.length > 0) && (
+            <MediaGallery
+              movieId={Number(id)}
+              backdrops={backdrops}
+              posters={posters}
+              compact
+              kind="tv"
+            />
           )}
         </Stack>
       </Box>

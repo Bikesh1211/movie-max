@@ -41,12 +41,18 @@ import type {
   TMDBExternalIds,
   TMDBProductionCompany,
   TMDBWatchProviders,
+  TMDBVideo,
 } from "@/lib/tmdb/types";
+import type { MovieFact } from "@/lib/wikipedia/client";
+import { MovieVideos } from "@/components/movies/MovieVideos";
+import { MediaGallery } from "@/components/movies/MediaGallery";
+import type { TMDBMovieImage } from "@/lib/tmdb/types";
 
 interface MovieResponse extends TMDBMovie {
   releaseDates: TMDBReleaseDatesResult[];
   keywords: TMDBKeyword[];
   externalIds: TMDBExternalIds;
+  videos: TMDBVideo[];
 }
 
 function formatRuntime(minutes: number): string {
@@ -115,6 +121,11 @@ export default function MovieDetailsPage() {
   const reviewRef = useRef<HTMLDivElement>(null);
   const [recommendOpen, setRecommendOpen] = useState(false);
   const [friends, setFriends] = useState<{ id: string; displayName: string; avatarUrl: string | null }[]>([]);
+  const [facts, setFacts] = useState<MovieFact[]>([]);
+  const [factsLoading, setFactsLoading] = useState(true);
+  const [backdrops, setBackdrops] = useState<TMDBMovieImage[]>([]);
+  const [posters, setPosters] = useState<TMDBMovieImage[]>([]);
+  const [mediaLoading, setMediaLoading] = useState(true);
   const [recommending, setRecommending] = useState(false);
   const [userEntry, setUserEntry] = useState<{
     id: string;
@@ -185,6 +196,20 @@ export default function MovieDetailsPage() {
       .then((r) => r.json())
       .then((json) => { if (json.data) setUserEntry(json.data); })
       .catch(() => {});
+    fetch(`/api/movies/${id}/facts`)
+      .then((r) => r.json())
+      .then((json) => { setFacts(json.data?.facts || []); setFactsLoading(false); })
+      .catch(() => setFactsLoading(false));
+    fetch(`/api/movies/${id}/images`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data) {
+          setBackdrops(json.data.backdrops || []);
+          setPosters(json.data.posters || []);
+        }
+        setMediaLoading(false);
+      })
+      .catch(() => setMediaLoading(false));
   }, [id]);
 
   async function handleSubmitReview() {
@@ -665,6 +690,58 @@ export default function MovieDetailsPage() {
                 )}
               </Group>
             </Box>
+          )}
+
+          {/* Facts */}
+          {factsLoading ? (
+            <Box mb="xl">
+              <SkeletonBar width={30} />
+              <Box mt="sm"><SkeletonBar width={90} /></Box>
+            </Box>
+          ) : facts.length > 0 ? (
+            <Box mb="xl">
+              <Group justify="space-between" mb="sm">
+                <Text fw={600} size="lg">Facts & Trivia</Text>
+                <Text size="xs" c="dimmed">via Wikipedia</Text>
+              </Group>
+              <Stack gap="md">
+                {facts.map((fact) => (
+                  <Paper
+                    key={fact.id}
+                    p="md"
+                    radius="md"
+                    style={{ background: "var(--mantine-color-cineSphereDark-2)" }}
+                  >
+                    <Group gap="xs" mb="xs">
+                      <Badge variant="light" radius="xl" size="sm" color="violet">
+                        {fact.type.replace(/_/g, " ")}
+                      </Badge>
+                    </Group>
+                    <Text fw={600} size="sm" mb={4}>{fact.heading}</Text>
+                    <Text size="sm" c="dimmed" style={{ lineHeight: 1.7 }}>
+                      {fact.content.slice(0, 600)}
+                      {fact.content.length > 600 && "..."}
+                    </Text>
+                  </Paper>
+                ))}
+              </Stack>
+            </Box>
+          ) : null}
+
+          {/* Videos */}
+          {!loading && movie?.videos && movie.videos.length > 0 && (
+            <MovieVideos movieId={Number(id)} videos={movie.videos} compact />
+          )}
+
+          {/* Media */}
+          {!mediaLoading && (backdrops.length > 0 || posters.length > 0) && (
+            <MediaGallery
+              movieId={Number(id)}
+              backdrops={backdrops}
+              posters={posters}
+              compact
+              kind="movie"
+            />
           )}
 
           {/* Reviews */}

@@ -196,6 +196,24 @@ export interface TMDBPersonImagesResponse {
   profiles: TMDBPersonImage[];
 }
 
+// ─── Media Types ───
+
+export interface TMDBMovieImage {
+  file_path: string;
+  width: number;
+  height: number;
+  aspect_ratio: number;
+  vote_average: number;
+  vote_count: number;
+  iso_639_1: string | null;
+}
+
+export interface TMDBMovieImagesResponse {
+  backdrops: TMDBMovieImage[];
+  posters: TMDBMovieImage[];
+  logos: TMDBMovieImage[];
+}
+
 export interface PersonCollaborator {
   personId: number;
   name: string;
