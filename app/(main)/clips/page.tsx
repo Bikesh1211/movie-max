@@ -9,16 +9,22 @@ import {
   Loader,
   Tooltip,
   Badge,
+  Indicator,
 } from "@mantine/core";
 import {
   Heart,
   MessageCircle,
   Share2,
-  Info,
   Volume2,
   VolumeX,
+  Star,
 } from "lucide-react";
+import { useAuth } from "@clerk/nextjs";
 import { loadYouTubeAPI } from "@/lib/youtube/player";
+import { GENRES } from "@/lib/tmdb/genres";
+import { CommentsSheet } from "@/components/shared/CommentsSheet";
+
+/* ---------- types ---------- */
 
 interface ClipItem {
   id: string;
@@ -30,57 +36,100 @@ interface ClipItem {
   moviePoster: string | null;
   movieBackdrop: string | null;
   caption: string | null;
+  voteAverage: number;
+  releaseDate: string | null;
+  genreIds: number[];
 }
 
+interface Meta {
+  page: number;
+  seed: number;
+  hasMore: boolean;
+}
+
+/* ---------- helpers ---------- */
+
 const TYPE_COLORS: Record<string, string> = {
+  Trailer: "#ef4444",
+  Teaser: "#f97316",
   Clip: "#7c3aed",
   "Behind the Scenes": "#f59e0b",
   Featurette: "#22c55e",
-  Bloopers: "#ef4444",
+  Bloopers: "#ec4899",
+  "Opening Credits": "#06b6d4",
+  Interview: "#8b5cf6",
 };
 
+const TYPE_ICONS: Record<string, string> = {
+  Trailer: "🎬",
+  Teaser: "👀",
+  Clip: "🎞️",
+  "Behind the Scenes": "🎥",
+  Featurette: "📺",
+  Bloopers: "😂",
+  "Opening Credits": "🌟",
+  Interview: "🎙️",
+};
+
+function typeColor(type: string): string {
+  return TYPE_COLORS[type] || "#64748b";
+}
+
+function typeIcon(type: string): string {
+  return TYPE_ICONS[type] || "🎬";
+}
+
+function genreNames(ids: number[]): string {
+  return ids
+    .map((id) => GENRES.find((g) => g.id === id)?.name)
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(" · ");
+}
+
+function extractYear(date: string | null): string {
+  if (!date) return "";
+  return date.slice(0, 4);
+}
+
+function formatCount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(n);
+}
+
+/* ---------- component ---------- */
+
 export default function ClipsPage() {
+  const { isSignedIn } = useAuth();
+
   const [clips, setClips] = useState<ClipItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [muted, setMuted] = useState(true);
   const [showInfo, setShowInfo] = useState(false);
   const [apiReady, setApiReady] = useState(false);
+  const [meta, setMeta] = useState<Meta | null>(null);
+
+  const [likedClips, setLikedClips] = useState<Set<string>>(new Set());
+  const [submittingLikes, setSubmittingLikes] = useState<Set<string>>(new Set());
+
+  const [commentsTarget, setCommentsTarget] = useState<{
+    targetId: string;
+  } | null>(null);
 
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YT.Player | null>(null);
   const touchStartY = useRef(0);
-  const seedRef = useRef(0);
   const currentIndexRef = useRef(currentIndex);
+
   const seed = useMemo(() => Math.floor(Math.random() * 100), []);
-
-  useEffect(() => {
-    seedRef.current = seed;
-  }, [seed]);
-
-  useEffect(() => {
-    currentIndexRef.current = currentIndex;
-  }, [currentIndex]);
+  const pageRef = useRef(1);
 
   const ch = "calc(100dvh - var(--app-shell-footer-height, 0px))";
 
-  useEffect(() => {
-    setLoading(true);
-    fetch(`/api/clips?seed=${seed}`)
-      .then((r) => r.json())
-      .then((json) => {
-        setClips(json.data || []);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    loadYouTubeAPI()
-      .then(() => setApiReady(true))
-      .catch(() => {});
-  }, []);
-
+  /* ---- auto-advance on video end ---- */
   const goTo = useCallback(
     (index: number) => {
       if (index < 0 || index >= clips.length) return;
@@ -90,6 +139,51 @@ export default function ClipsPage() {
     [clips.length],
   );
 
+  /* ---- infinite scroll: load more when near end ---- */
+  useEffect(() => {
+    currentIndexRef.current = currentIndex;
+  }, [currentIndex]);
+
+  useEffect(() => {
+    if (!meta?.hasMore || loadingMore || loading) return;
+    if (currentIndex < clips.length - 4) return;
+    setLoadingMore(true);
+    const p = pageRef.current + 1;
+    fetch(`/api/clips?page=${p}&seed=${seed}`)
+      .then((r) => r.json())
+      .then((json) => {
+        const newClips: ClipItem[] = json.data || [];
+        if (newClips.length > 0) {
+          setClips((prev) => [...prev, ...newClips]);
+          pageRef.current = p;
+        }
+        setMeta(json.meta || null);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingMore(false));
+  }, [currentIndex, meta, loadingMore, loading, clips.length, seed]);
+
+  /* ---- initial fetch ---- */
+  useEffect(() => {
+    setLoading(true);
+    fetch(`/api/clips?page=1&seed=${seed}`)
+      .then((r) => r.json())
+      .then((json) => {
+        setClips(json.data || []);
+        setMeta(json.meta || null);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, [seed]);
+
+  /* ---- YT API init ---- */
+  useEffect(() => {
+    loadYouTubeAPI()
+      .then(() => setApiReady(true))
+      .catch(() => {});
+  }, []);
+
+  /* ---- swipe / wheel / keyboard ---- */
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     touchStartY.current = e.touches[0].clientY;
   }, []);
@@ -126,6 +220,7 @@ export default function ClipsPage() {
     return () => window.removeEventListener("keydown", handler);
   }, [currentIndex, goTo]);
 
+  /* ---- YouTube player ---- */
   useEffect(() => {
     if (!apiReady) return;
     const container = playerContainerRef.current;
@@ -146,6 +241,8 @@ export default function ClipsPage() {
         iv_load_policy: 3,
         fs: 0,
         playsinline: 1,
+        origin: window.location.origin,
+        widget_referrer: window.location.origin,
       },
       events: {
         onReady: (e: YT.PlayerEvent) => {
@@ -167,19 +264,75 @@ export default function ClipsPage() {
     };
   }, [apiReady, currentIndex, clips]);
 
+  /* ---- mute toggle (no player recreation) ---- */
   useEffect(() => {
     const player = playerRef.current;
-    if (!player) return;
+    if (!player || !player.unMute) return;
     if (muted) player.mute();
     else player.unMute();
   }, [muted]);
 
+  /* ---- cleanup ---- */
   useEffect(() => {
     return () => {
       playerRef.current?.destroy();
       playerRef.current = null;
     };
   }, []);
+
+  /* ---- like handler ---- */
+  const handleLike = useCallback(
+    async (clip: ClipItem) => {
+      if (!isSignedIn || submittingLikes.has(clip.id)) return;
+      const isLiked = likedClips.has(clip.id);
+      setSubmittingLikes((prev) => new Set(prev).add(clip.id));
+      try {
+        if (isLiked) {
+          const res = await fetch(
+            `/api/social/like?targetType=reel&targetId=${clip.id}`,
+            { method: "DELETE" },
+          );
+          if (res.ok) {
+            setLikedClips((prev) => {
+              const next = new Set(prev);
+              next.delete(clip.id);
+              return next;
+            });
+          }
+        } else {
+          const res = await fetch("/api/social/like", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ targetType: "reel", targetId: clip.id }),
+          });
+          if (res.ok || res.status === 409) {
+            setLikedClips((prev) => new Set(prev).add(clip.id));
+          }
+        }
+      } catch {
+        // silent
+      } finally {
+        setSubmittingLikes((prev) => {
+          const next = new Set(prev);
+          next.delete(clip.id);
+          return next;
+        });
+      }
+    },
+    [isSignedIn, likedClips, submittingLikes],
+  );
+
+  /* ---- share handler ---- */
+  const handleShare = useCallback((clip: ClipItem) => {
+    const url = `${window.location.origin}/movies/${clip.movieId}`;
+    if (navigator.share) {
+      navigator.share({ title: clip.movieTitle, url }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+  }, []);
+
+  /* ---- render ---- */
 
   if (loading) {
     return (
@@ -241,12 +394,15 @@ export default function ClipsPage() {
           display: "flex",
           flexDirection: "column",
           transition: "transform 0.35s cubic-bezier(0.2, 0, 0, 1)",
-          transform: `translateY(calc(-${currentIndex} * (100dvh - var(--app-shell-footer-height, 0px))))`,
+          transform: `translateY(calc(-${currentIndex} * ${ch}))`,
           willChange: "transform",
         }}
       >
         {clips.map((clip, i) => {
           const isActive = i === currentIndex;
+          const isLiked = likedClips.has(clip.id);
+          const year = extractYear(clip.releaseDate);
+          const genres = genreNames(clip.genreIds);
 
           return (
             <Box
@@ -259,22 +415,39 @@ export default function ClipsPage() {
                 flexShrink: 0,
               }}
             >
-              {/* Backdrop */}
-              {clip.movieBackdrop && (
-                <Image
-                  src={`https://image.tmdb.org/t/p/w1280${clip.movieBackdrop}`}
-                  alt=""
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                  }}
-                />
-              )}
+              {/* ---- ambient blurred backdrop ---- */}
+              <Box
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  zIndex: 0,
+                }}
+              >
+                {clip.movieBackdrop && (
+                  <>
+                    <Image
+                      src={`https://image.tmdb.org/t/p/w1280${clip.movieBackdrop}`}
+                      alt=""
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                      }}
+                    />
+                    <Box
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        backdropFilter: "blur(48px) saturate(1.4)",
+                        background:
+                          "linear-gradient(to right, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.3) 50%, rgba(0,0,0,0.7) 100%)",
+                      }}
+                    />
+                  </>
+                )}
+              </Box>
 
-              {/* YouTube Player (active only) */}
+              {/* ---- YouTube player (active only) ---- */}
               {isActive && clip.videoKey && (
                 <Box
                   style={{
@@ -291,36 +464,80 @@ export default function ClipsPage() {
                     style={{
                       width: "100%",
                       height: "100%",
+                      pointerEvents: "none",
+                    }}
+                  />
+                  {/* YouTube logo cover */}
+                  <Box
+                    style={{
+                      position: "absolute",
+                      bottom: 8,
+                      right: 12,
+                      width: 80,
+                      height: 24,
+                      background:
+                        "linear-gradient(to left, #000 0%, transparent 100%)",
+                      zIndex: 3,
+                      pointerEvents: "none",
                     }}
                   />
                 </Box>
               )}
 
-              {/* Bottom gradient */}
+              {/* ---- gradients overlays ---- */}
               <Box
                 style={{
                   position: "absolute",
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  height: "30%",
+                  inset: 0,
                   background:
-                    "linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 100%)",
+                    "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 40%, rgba(0,0,0,0.1) 60%, transparent 80%)",
                   pointerEvents: "none",
                   zIndex: 3,
                 }}
               />
 
-              {/* Caption overlay */}
+              {/* ---- top bar: counter ---- */}
+              <Box
+                style={{
+                  position: "absolute",
+                  top: 12,
+                  left: 16,
+                  zIndex: 20,
+                }}
+              >
+                <Box
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "4px 12px",
+                    borderRadius: 20,
+                    background: "rgba(0,0,0,0.5)",
+                    backdropFilter: "blur(8px)",
+                  }}
+                >
+                  <Text size="xs" c="white" fw={600}>
+                    {i + 1}
+                  </Text>
+                  <Text size="xs" c="gray.5">
+                    /
+                  </Text>
+                  <Text size="xs" c="gray.5">
+                    {clips.length}
+                  </Text>
+                </Box>
+              </Box>
+
+              {/* ---- info overlay toggle ---- */}
               {showInfo && clip.caption && (
                 <Box
                   style={{
                     position: "absolute",
-                    top: 80,
+                    top: 60,
                     left: 16,
                     right: 16,
                     zIndex: 12,
-                    background: "rgba(0,0,0,0.75)",
+                    background: "rgba(0,0,0,0.8)",
                     backdropFilter: "blur(8px)",
                     padding: 16,
                     borderRadius: 12,
@@ -332,7 +549,7 @@ export default function ClipsPage() {
                 </Box>
               )}
 
-              {/* Bottom section */}
+              {/* ---- bottom info section ---- */}
               <Box
                 style={{
                   position: "absolute",
@@ -342,20 +559,20 @@ export default function ClipsPage() {
                   zIndex: 10,
                 }}
               >
-                {/* Clip type badge */}
+                {/* type badge */}
                 {clip.videoType && (
                   <Badge
                     size="sm"
                     style={{
-                      background: TYPE_COLORS[clip.videoType] || "#7c3aed",
+                      background: typeColor(clip.videoType),
                       marginBottom: 8,
                     }}
                   >
-                    {clip.videoType}
+                    {typeIcon(clip.videoType)} {clip.videoType}
                   </Badge>
                 )}
 
-                {/* Movie title */}
+                {/* movie title */}
                 <Text
                   size="xl"
                   fw={700}
@@ -368,14 +585,41 @@ export default function ClipsPage() {
                   {clip.movieTitle}
                 </Text>
 
-                {clip.videoName && (
+                {/* year · genres */}
+                {(year || genres) && (
                   <Text size="xs" c="gray.4" mt={2}>
+                    {year}
+                    {year && genres ? " · " : ""}
+                    {genres}
+                  </Text>
+                )}
+
+                {/* rating */}
+                {clip.voteAverage > 0 && (
+                  <Box
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                      marginTop: 4,
+                    }}
+                  >
+                    <Star size={12} fill="#f59e0b" color="#f59e0b" />
+                    <Text size="xs" c="yellow.5" fw={600}>
+                      {clip.voteAverage.toFixed(1)}
+                    </Text>
+                  </Box>
+                )}
+
+                {/* video name */}
+                {clip.videoName && (
+                  <Text size="xs" c="gray.4" mt={4} lineClamp={2}>
                     {clip.videoName}
                   </Text>
                 )}
               </Box>
 
-              {/* Right action column */}
+              {/* ---- right action column ---- */}
               <Box
                 style={{
                   position: "absolute",
@@ -384,58 +628,130 @@ export default function ClipsPage() {
                   display: "flex",
                   flexDirection: "column",
                   alignItems: "center",
-                  gap: 18,
+                  gap: 2,
                   zIndex: 10,
                 }}
               >
-                <Tooltip label="Like" position="left" withArrow>
-                  <ActionIcon variant="transparent" size="xl" c="white">
-                    <Heart size={28} />
-                  </ActionIcon>
-                </Tooltip>
-                <Text size="xs" c="white" style={{ marginTop: -14 }}>
-                  0
+                <ActionIcon
+                  variant="transparent"
+                  color="white"
+                  style={{
+                    width: 44,
+                    height: 44,
+                    background: "rgba(0,0,0,0.35)",
+                    backdropFilter: "blur(8px)",
+                    borderRadius: "50%",
+                  }}
+                  onClick={() => handleLike(clip)}
+                >
+                  <Heart
+                    size={24}
+                    fill={isLiked ? "#f43f5e" : "none"}
+                    color={isLiked ? "#f43f5e" : "white"}
+                  />
+                </ActionIcon>
+                <Text
+                  size="xs"
+                  c="white"
+                  style={{ textShadow: "0 1px 4px rgba(0,0,0,0.6)" }}
+                >
+                  {formatCount(isLiked ? 1 : 0)}
                 </Text>
 
-                <Tooltip label="Comments" position="left" withArrow>
-                  <ActionIcon variant="transparent" size="xl" c="white">
-                    <MessageCircle size={28} />
-                  </ActionIcon>
-                </Tooltip>
-                <Text size="xs" c="white" style={{ marginTop: -14 }}>
-                  0
-                </Text>
-
-                <Tooltip label="Share" position="left" withArrow>
-                  <ActionIcon variant="transparent" size="xl" c="white">
-                    <Share2 size={28} />
-                  </ActionIcon>
-                </Tooltip>
-
-                <Tooltip label={muted ? "Unmute" : "Mute"} position="left" withArrow>
+                <Box mt={6}>
                   <ActionIcon
                     variant="transparent"
-                    size="xl"
-                    c="white"
-                    onClick={() => setMuted(!muted)}
+                    color="white"
+                    style={{
+                      width: 44,
+                      height: 44,
+                      background: "rgba(0,0,0,0.35)",
+                      backdropFilter: "blur(8px)",
+                      borderRadius: "50%",
+                    }}
+                    onClick={() =>
+                      setCommentsTarget({ targetId: clip.id })
+                    }
                   >
-                    {muted ? <VolumeX size={26} /> : <Volume2 size={26} />}
+                    <MessageCircle size={24} />
                   </ActionIcon>
-                </Tooltip>
+                </Box>
 
-                <Tooltip label={showInfo ? "Hide info" : "Show info"} position="left" withArrow>
-                  <ActionIcon
-                    variant="transparent"
-                    size="xl"
-                    c={showInfo ? "violet" : "white"}
-                    onClick={() => setShowInfo(!showInfo)}
+                <Box mt={6}>
+                  <Tooltip label="Share" position="left">
+                    <ActionIcon
+                      variant="transparent"
+                      color="white"
+                      style={{
+                        width: 44,
+                        height: 44,
+                        background: "rgba(0,0,0,0.35)",
+                        backdropFilter: "blur(8px)",
+                        borderRadius: "50%",
+                      }}
+                      onClick={() => handleShare(clip)}
+                    >
+                      <Share2 size={22} />
+                    </ActionIcon>
+                  </Tooltip>
+                </Box>
+
+                <Box mt={6}>
+                  <Tooltip label={muted ? "Unmute" : "Mute"} position="left">
+                    <ActionIcon
+                      variant="transparent"
+                      color="white"
+                      style={{
+                        width: 44,
+                        height: 44,
+                        background: "rgba(0,0,0,0.35)",
+                        backdropFilter: "blur(8px)",
+                        borderRadius: "50%",
+                      }}
+                      onClick={() => setMuted(!muted)}
+                    >
+                      {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
+                    </ActionIcon>
+                  </Tooltip>
+                </Box>
+
+                <Box mt={6}>
+                  <Tooltip
+                    label={showInfo ? "Hide info" : "Show info"}
+                    position="left"
                   >
-                    <Info size={24} />
-                  </ActionIcon>
-                </Tooltip>
+                    <ActionIcon
+                      variant="transparent"
+                      color={showInfo ? "violet" : "white"}
+                      style={{
+                        width: 44,
+                        height: 44,
+                        background: "rgba(0,0,0,0.35)",
+                        backdropFilter: "blur(8px)",
+                        borderRadius: "50%",
+                      }}
+                      onClick={() => setShowInfo(!showInfo)}
+                    >
+                      <svg
+                        width="22"
+                        height="22"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M12 16v-4" />
+                        <path d="M12 8h.01" />
+                      </svg>
+                    </ActionIcon>
+                  </Tooltip>
+                </Box>
               </Box>
 
-              {/* Dot indicators */}
+              {/* ---- dot indicators ---- */}
               <Box
                 style={{
                   position: "absolute",
@@ -448,7 +764,7 @@ export default function ClipsPage() {
                   zIndex: 10,
                 }}
               >
-                {clips.slice(0, 20).map((_, di) => (
+                {clips.slice(0, 30).map((_, di) => (
                   <Box
                     key={di}
                     style={{
@@ -456,16 +772,45 @@ export default function ClipsPage() {
                       height: 4,
                       borderRadius: "50%",
                       background:
-                        di === i ? "white" : "rgba(255,255,255,0.3)",
+                        di === i
+                          ? typeColor(currentClip.videoType)
+                          : "rgba(255,255,255,0.25)",
                       transition: "background 0.2s",
                     }}
                   />
                 ))}
               </Box>
+
+              {/* ---- loading more indicator ---- */}
+              {loadingMore && i === clips.length - 1 && (
+                <Box
+                  style={{
+                    position: "absolute",
+                    bottom: 80,
+                    left: 0,
+                    right: 0,
+                    display: "flex",
+                    justifyContent: "center",
+                    zIndex: 15,
+                  }}
+                >
+                  <Loader size="sm" color="violet" />
+                </Box>
+              )}
             </Box>
           );
         })}
       </Box>
+
+      {/* ---- Comments sheet ---- */}
+      {commentsTarget && (
+        <CommentsSheet
+          opened={!!commentsTarget}
+          onClose={() => setCommentsTarget(null)}
+          targetType="reel"
+          targetId={commentsTarget.targetId}
+        />
+      )}
     </Box>
   );
 }
