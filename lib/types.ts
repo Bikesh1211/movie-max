@@ -109,3 +109,16 @@ export interface BattleMatchupDetail {
 }
 
 export type FeedItem = FeedItemReview | FeedItemTrailer | FeedItemReel | FeedItemDiscussion | FeedItemBattle;
+
+// ─── Movie Quote ───
+export interface MovieQuote {
+  id: string;
+  movieId: number;
+  quote: string;
+  character: string | null;
+  actor: string | null;
+  movieTitle: string;
+  moviePosterPath: string | null;
+  movieReleaseDate: string | null;
+  createdAt: string;
+}

@@ -22,6 +22,13 @@
       "when": 1780066855457,
       "tag": "0002_chubby_domino",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1780132633937,
+      "tag": "0003_sharp_annihilus",
+      "breakpoints": true
     }
   ]
 }

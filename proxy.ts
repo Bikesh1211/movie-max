@@ -10,6 +10,7 @@ const isPublicRoute = createRouteMatcher([
   "/api/movies(.*)",
   "/api/reels(.*)",
   "/api/person(.*)",
+  "/api/quotes(.*)",
 ]);
 
 export default clerkMiddleware(async (auth, req) => {
