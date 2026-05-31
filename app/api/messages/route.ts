@@ -5,6 +5,7 @@ import {
   conversationMessages,
   users,
   movies,
+  follows,
   notifications,
 } from "@/lib/db/schema";
 import {
@@ -14,14 +15,14 @@ import {
   badRequest,
 } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/clerk";
-import { eq, or, and, desc, sql, inArray } from "drizzle-orm";
+import { eq, or, and, desc, sql, inArray, not } from "drizzle-orm";
 import { logActivity } from "@/lib/activity";
 
 function sortedPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
 }
 
-// GET /api/messages — list conversations for current user
+// GET /api/messages — list conversations + followed users for current user
 export async function GET() {
   const userId = await requireAuth();
   if (!userId) return unauthorized();
@@ -70,12 +71,37 @@ export async function GET() {
     lastMessageAt: c.lastMessageAt,
     lastMessagePreview: c.lastMessagePreview,
     otherUser: userMap.get(c.otherUserId) || null,
+    hasConversation: true,
   }));
 
-  return successResponse(enriched);
+  // Also fetch followed users who don't have conversations yet
+  const conditions = [eq(follows.followerId, userId)];
+  if (otherIds.length) conditions.push(not(inArray(users.id, otherIds)));
+
+  const followedUsers = await db
+    .select({
+      id: users.id,
+      username: users.username,
+      displayName: users.displayName,
+      avatarUrl: users.avatarUrl,
+    })
+    .from(follows)
+    .innerJoin(users, eq(follows.followingId, users.id))
+    .where(and(...conditions))
+    .orderBy(users.displayName);
+
+  const followedEnriched = followedUsers.map((u) => ({
+    id: u.id,
+    lastMessageAt: null,
+    lastMessagePreview: null,
+    otherUser: u,
+    hasConversation: false,
+  }));
+
+  return successResponse([...enriched, ...followedEnriched]);
 }
 
-// POST /api/messages — send a message (movie recommendation or text reply)
+// POST /api/messages — send a movie recommendation (text-only disabled)
 export async function POST(request: NextRequest) {
   const userId = await requireAuth();
   if (!userId) return unauthorized();
@@ -89,7 +115,7 @@ export async function POST(request: NextRequest) {
 
   if (!recipientId) return badRequest("recipientId is required");
   if (recipientId === userId) return badRequest("Cannot send message to yourself");
-  if (!movieId && !content) return badRequest("movieId or content is required");
+  if (!movieId) return badRequest("movieId is required — only movie recommendations are supported");
 
   const [p1, p2] = sortedPair(userId, recipientId);
 
@@ -116,20 +142,15 @@ export async function POST(request: NextRequest) {
       .returning();
   }
 
-  const type = movieId ? "movie" : "text";
-  const preview = movieId
-    ? "Shared a movie recommendation"
-    : content
-      ? (content.length > 80 ? content.slice(0, 80) + "…" : content)
-      : "";
+  const preview = "Shared a movie recommendation";
 
   const msg = await db
     .insert(conversationMessages)
     .values({
       conversationId: conv.id,
       senderId: userId,
-      type,
-      movieId: movieId || null,
+      type: "movie",
+      movieId,
       content: content || null,
     })
     .returning()
@@ -142,16 +163,13 @@ export async function POST(request: NextRequest) {
     .where(eq(conversations.id, conv.id));
 
   // Determine movie title for notification
-  let movieTitle = "";
-  if (movieId) {
-    const movie = await db
-      .select({ title: movies.title })
-      .from(movies)
-      .where(eq(movies.id, movieId))
-      .limit(1)
-      .then((r) => r[0]);
-    movieTitle = movie?.title || "";
-  }
+  const movie = await db
+    .select({ title: movies.title })
+    .from(movies)
+    .where(eq(movies.id, movieId))
+    .limit(1)
+    .then((r) => r[0]);
+  const movieTitle = movie?.title || "";
 
   // Create notification for recipient
   const sender = await db
@@ -166,18 +184,14 @@ export async function POST(request: NextRequest) {
     senderId: userId,
     type: "message",
     title: `New message from ${sender?.displayName || "someone"}`,
-    message: movieTitle
-      ? `recommended ${movieTitle}`
-      : content
-        ? (content.length > 100 ? content.slice(0, 100) + "…" : content)
-        : "sent you a message",
+    message: `recommended ${movieTitle}`,
     link: `/messages/${userId}`,
   });
 
   logActivity(userId, "message", {
     recipientId,
-    movieId: movieId || null,
-    movieTitle: movieTitle || null,
+    movieId,
+    movieTitle,
   });
 
   return createdResponse(msg);

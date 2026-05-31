@@ -9,10 +9,9 @@ import {
 import {
   successResponse,
   unauthorized,
-  notFound,
 } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/clerk";
-import { eq, or, and, desc, asc, inArray } from "drizzle-orm";
+import { eq, and, asc, inArray } from "drizzle-orm";
 
 function sortedPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
@@ -41,8 +40,6 @@ export async function GET(
     .limit(1)
     .then((r) => r[0] || null);
 
-  if (!conv) return notFound("No conversation yet");
-
   // Get friend info
   const friend = await db
     .select({
@@ -55,6 +52,10 @@ export async function GET(
     .where(eq(users.id, friendId))
     .limit(1)
     .then((r) => r[0] || null);
+
+  if (!conv) {
+    return successResponse({ friend, messages: [] });
+  }
 
   // Get messages
   const messages = await db

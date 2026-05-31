@@ -4,7 +4,6 @@ import { useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   Container,
-  Title,
   Text,
   Stack,
   Paper,
@@ -17,8 +16,11 @@ import {
   ActionIcon,
   Image,
   Box,
+  ScrollArea,
+  Badge,
 } from "@mantine/core";
-import { ArrowLeft, Send, Film } from "lucide-react";
+import { useDebouncedValue } from "@mantine/hooks";
+import { ArrowLeft, Search, Film, Send } from "lucide-react";
 import Link from "next/link";
 
 interface Message {
@@ -39,6 +41,22 @@ interface FriendInfo {
   avatarUrl: string | null;
 }
 
+interface MovieResult {
+  id: number;
+  title: string;
+  poster_path: string | null;
+  release_date: string;
+}
+
+const SUGGESTIONS = [
+  { label: "Want to watch this together?", emoji: "🎬" },
+  { label: "Have you seen this?", emoji: "🍿" },
+  { label: "Great movie!", emoji: "⭐" },
+  { label: "You'd love this!", emoji: "🔥" },
+  { label: "Check it out!", emoji: "👀" },
+  { label: "One of my favorites", emoji: "❤️" },
+];
+
 export default function ConversationThreadPage() {
   const params = useParams<{ friendId: string }>();
   const router = useRouter();
@@ -46,9 +64,14 @@ export default function ConversationThreadPage() {
   const [friend, setFriend] = useState<FriendInfo | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
-  const [textInput, setTextInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch] = useDebouncedValue(searchQuery, 400);
+  const [searchResults, setSearchResults] = useState<MovieResult[]>([]);
+  const [searching, setSearching] = useState(false);
   const [sending, setSending] = useState(false);
+  const [selectedSuggestion, setSelectedSuggestion] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!friendId) return;
@@ -68,44 +91,56 @@ export default function ConversationThreadPage() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const sendText = async () => {
-    if (!textInput.trim()) return;
+  useEffect(() => {
+    if (!debouncedSearch.trim()) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setSearching(true);
+    fetch(`/api/movies?query=${encodeURIComponent(debouncedSearch)}`)
+      .then((r) => r.json())
+      .then((json) => {
+        setSearchResults((json.data || []).slice(0, 8));
+        setSearching(false);
+      })
+      .catch(() => {
+        setSearchResults([]);
+        setSearching(false);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch]);
+
+  const sendMovie = async (movie: MovieResult) => {
     setSending(true);
     try {
+      const body: Record<string, unknown> = { recipientId: friendId, movieId: movie.id };
+      if (selectedSuggestion) {
+        body.content = selectedSuggestion;
+      }
       const res = await fetch("/api/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipientId: friendId, content: textInput.trim() }),
+        body: JSON.stringify(body),
       });
       const json = await res.json();
       if (json.data) {
+        const posterPath = movie.poster_path;
         setMessages((prev) => [
           ...prev,
-          { ...json.data, isMine: true, movie: null },
+          {
+            ...json.data,
+            isMine: true,
+            movie: { id: movie.id, title: movie.title, posterPath },
+          },
         ]);
-        setTextInput("");
+        setSearchQuery("");
+        setSearchResults([]);
+        setSelectedSuggestion(null);
       }
     } catch {}
     setSending(false);
-  };
-
-  const sendMovie = (movie: { id: number; title: string }) => {
-    // Called from movie detail page — navigates here first then sends
-    fetch("/api/messages", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recipientId: friendId, movieId: movie.id }),
-    })
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.data) {
-          setMessages((prev) => [
-            ...prev,
-            { ...json.data, isMine: true, movie: { id: movie.id, title: movie.title, posterPath: null } },
-          ]);
-        }
-      })
-      .catch(() => {});
   };
 
   if (loading) {
@@ -144,13 +179,13 @@ export default function ConversationThreadPage() {
       </Group>
 
       {/* Messages list */}
-      <Box style={{ flex: 1, overflowY: "auto", marginBottom: 12 }}>
+      <Box style={{ flex: 1, overflowY: "auto", marginBottom: 8 }}>
         {messages.length === 0 ? (
           <Center py="xl">
             <Stack align="center" gap="sm">
               <Film size={48} style={{ opacity: 0.3 }} />
               <Text c="dimmed" ta="center" size="sm">
-                Send a movie recommendation to start the conversation!
+                Search a movie below to recommend to {friend?.displayName || "your friend"}!
               </Text>
             </Stack>
           </Center>
@@ -225,23 +260,47 @@ export default function ConversationThreadPage() {
         )}
       </Box>
 
-      {/* Input */}
+      {/* Suggestion chips */}
+      <ScrollArea mb="xs" type="never">
+        <Group gap="xs" wrap="nowrap">
+          {SUGGESTIONS.map((s) => {
+            const active = selectedSuggestion === s.label;
+            return (
+              <Badge
+                key={s.label}
+                variant={active ? "filled" : "light"}
+                color={active ? "violet" : "gray"}
+                size="lg"
+                style={{
+                  cursor: "pointer",
+                  padding: "8px 14px",
+                  whiteSpace: "nowrap",
+                  borderRadius: 100,
+                  transition: "all 0.15s",
+                }}
+                onClick={() =>
+                  setSelectedSuggestion(active ? null : s.label)
+                }
+              >
+                {s.emoji} {s.label}
+              </Badge>
+            );
+          })}
+        </Group>
+      </ScrollArea>
+
+      {/* Movie search input */}
       <Paper
         p="xs"
         radius="xl"
-        style={{ background: "var(--mantine-color-gray-8)" }}
+        style={{ background: "var(--mantine-color-gray-8)", position: "relative" }}
       >
         <Group gap="sm" wrap="nowrap">
           <TextInput
-            placeholder="Type a message..."
-            value={textInput}
-            onChange={(e) => setTextInput(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                sendText();
-              }
-            }}
+            ref={searchRef}
+            placeholder="Search movies to recommend..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.currentTarget.value)}
             variant="unstyled"
             size="sm"
             style={{ flex: 1 }}
@@ -250,13 +309,83 @@ export default function ConversationThreadPage() {
             variant="filled"
             color="violet"
             radius="xl"
-            onClick={sendText}
             loading={sending}
-            disabled={!textInput.trim()}
+            disabled={!searchQuery.trim()}
           >
-            <Send size={18} />
+            <Search size={18} />
           </ActionIcon>
         </Group>
+
+        {/* Search results dropdown */}
+        {(searchResults.length > 0 || searching) && (
+          <Paper
+            shadow="lg"
+            radius="md"
+            style={{
+              position: "absolute",
+              bottom: "100%",
+              left: 0,
+              right: 0,
+              marginBottom: 8,
+              background: "var(--mantine-color-cineSphereDark-1)",
+              border: "1px solid var(--mantine-color-gray-7)",
+              maxHeight: 320,
+              overflowY: "auto",
+              zIndex: 100,
+            }}
+          >
+            {searching ? (
+              <Center py="md"><Loader size="sm" /></Center>
+            ) : (
+              <Stack gap={2} p={4}>
+                {searchResults.map((movie) => (
+                  <Paper
+                    key={movie.id}
+                    p="sm"
+                    radius="md"
+                    style={{
+                      cursor: "pointer",
+                      background: "transparent",
+                      transition: "background 0.1s",
+                    }}
+                    onClick={() => sendMovie(movie)}
+                  >
+                    <Group gap="sm" wrap="nowrap">
+                      <Image
+                        src={
+                          movie.poster_path
+                            ? `https://image.tmdb.org/t/p/w92${movie.poster_path}`
+                            : undefined
+                        }
+                        alt={movie.title}
+                        w={36}
+                        h={54}
+                        fit="cover"
+                        radius="sm"
+                      />
+                      <Stack gap={0} style={{ flex: 1 }} miw={0}>
+                        <Text size="sm" fw={500} truncate>
+                          {movie.title}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                          {movie.release_date?.slice(0, 4) || ""}
+                        </Text>
+                      </Stack>
+                      <ActionIcon
+                        variant="light"
+                        color="violet"
+                        radius="xl"
+                        size="sm"
+                      >
+                        <Send size={14} />
+                      </ActionIcon>
+                    </Group>
+                  </Paper>
+                ))}
+              </Stack>
+            )}
+          </Paper>
+        )}
       </Paper>
     </Container>
   );

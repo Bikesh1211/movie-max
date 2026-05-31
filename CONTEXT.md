@@ -136,9 +136,10 @@
 - **Movie Diary**: Personal tracking of watched movies with date, rating, mood, rewatch count, theater flag, and notes.
 - **Community**: User-created themed groups (genre, director, franchise, anime, discussion) with feed, moderators, pinned posts, events, and live discussions.
 - **User Preference**: A key-value pair stored in `user_preferences` table (composite PK on `userId` + `key`). Used for user-configurable settings like `favorite_genres`. Stored as JSONB for type flexibility.
-- **Conversation**: A persistent 1:1 thread between two users for movie recommendations. Stored in `conversations` table with sorted participant pair (unique constraint prevents duplicate conversations between the same pair).
-- **Conversation Message**: A single unit within a conversation. Can be type `"movie"` (references a movie via `movieId`) or `"text"` (plain text reply). Movie-type messages display the poster, title, and a "View Movie" link. Stored in `conversation_messages` table chronologically.
-- **Recommend**: The action of sharing a movie recommendation to a followed friend. Triggered from the movie detail page via a "Recommend" button that opens a friend selector modal. Creates a conversation (or reuses existing), inserts a movie-type message, and navigates to the thread.
+- **Conversation**: A persistent 1:1 thread between two users for movie recommendations. Stored in `conversations` table with sorted participant pair. Only movie recommendations are supported — free-text messages are disabled.
+- **Conversation Message**: A single unit within a conversation. Always type `"movie"` (references a movie via `movieId`) with optional `content` text. Displays the poster, title, and a "View Movie" link. Stored in `conversation_messages` table chronologically.
+- **Message Suggestion**: Pre-defined context chips (e.g., "Want to watch this together?", "Great movie!") shown above the movie search input. Selecting one sets the `content` field on the next sent movie recommendation.
+- **Recommend**: The action of sharing a movie recommendation to a followed friend. Can be triggered from the movie detail page via a "Recommend" button or from the chat input by searching and selecting a movie inline.
 - **Creator**: A user with a verified/public profile who produces content (reviews, reels, posts) and may access analytics, monetization, and brand collaboration features.
 
 ## Battle
@@ -194,7 +195,9 @@
 
 ## Relationships
 
-- **Follow**: Directed relationship between two users enabling feed curation.
+- **Follow**: Directed relationship between two users enabling feed curation. One-way (like Instagram/Twitter) — no bidirectional acceptance required.
+- **Friend**: UI label for the collection view of follow relationships. The Friends page at `/friends` shows three tabs: Followers (users who follow you), Following (users you follow), and Discover (suggested users + search). The underlying model remains directed follows.
+- **Mutual**: A user who both follows you and is followed by you. Indicated by a "Follows you" badge on the Followers tab.
 - **Like**: Positive reaction to content (reel, review, post, comment).
 - **Comment**: Textual response attached to content, supports nesting.
 - **Share**: Repost or forward content to external platforms via native OS share sheet (Web Share API / clipboard copy). Distinct from **Recommend**, which sends a movie directly into a friend's conversation thread.
