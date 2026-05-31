@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, type ReactNode } from "react";
+import { useState, useRef, useCallback, forwardRef, useImperativeHandle, type ReactNode } from "react";
 import { Box, Paper, Text } from "@mantine/core";
 import { ChevronUp } from "lucide-react";
 
@@ -8,13 +8,23 @@ interface MobileReelDrawerProps {
   children: ReactNode;
 }
 
+export interface MobileReelDrawerHandle {
+  open: () => void;
+  close: () => void;
+}
+
 const HANDLE_HEIGHT = 36;
 const SNAP_POSITIONS = [36, 40, 65]; // handle, mid, full in vh
 
-export function MobileReelDrawer({ children }: MobileReelDrawerProps) {
+export const MobileReelDrawer = forwardRef<MobileReelDrawerHandle, MobileReelDrawerProps>(function MobileReelDrawer({ children }, ref) {
   const [position, setPosition] = useState(0); // 0 = closed (handle only), 1 = open
   const touchStartY = useRef(0);
   const touchStartPos = useRef(0);
+
+  useImperativeHandle(ref, () => ({
+    open: () => setPosition(1),
+    close: () => setPosition(0),
+  }));
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     touchStartY.current = e.touches[0].clientY;
@@ -128,4 +138,4 @@ export function MobileReelDrawer({ children }: MobileReelDrawerProps) {
       </Paper>
     </Box>
   );
-}
+});

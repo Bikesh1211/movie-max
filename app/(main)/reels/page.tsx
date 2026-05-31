@@ -6,7 +6,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { useMantineTheme } from "@mantine/core";
 import { ReelsFeedPanel } from "@/components/reels/ReelsFeedPanel";
 import { DiscoveryPanel } from "@/components/reels/DiscoveryPanel";
-import { MobileReelDrawer } from "@/components/reels/MobileReelDrawer";
+import { MobileReelDrawer, type MobileReelDrawerHandle } from "@/components/reels/MobileReelDrawer";
 
 interface ReelItem {
   id: string;
@@ -37,6 +37,7 @@ export default function ReelsPage() {
   const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(1);
   const fetchedPages = useRef(new Set<number>());
+  const drawerRef = useRef<MobileReelDrawerHandle>(null);
 
   // Fetch reels
   const fetchReels = useCallback(async (pageNum: number, append = false) => {
@@ -97,6 +98,13 @@ export default function ReelsPage() {
     if (currentIndex > 0) setCurrentIndex((i) => i - 1);
   }, [currentIndex]);
 
+  const handleSearch = useCallback(() => {
+    drawerRef.current?.open();
+    setTimeout(() => {
+      document.getElementById("reel-search-input")?.focus();
+    }, 350);
+  }, []);
+
   // Play a movie's trailer in the main left reels player
   const handlePlayReel = useCallback(
     (movie: { id: number; title: string; poster_path: string | null; backdrop_path: string | null; overview: string | null; vote_average: number; release_date: string | null; genre_ids: number[] }, trailerKey: string) => {
@@ -116,6 +124,7 @@ export default function ReelsPage() {
       };
       setReels((prev) => [...prev, newReel]);
       setCurrentIndex(reels.length);
+      drawerRef.current?.close();
     },
     [reels.length],
   );
@@ -193,10 +202,11 @@ export default function ReelsPage() {
         onPrev={goPrev}
         loading={loading}
         loadingMore={loadingMore}
+        onSearch={handleSearch}
       />
 
       {/* Bottom drawer for discovery */}
-      <MobileReelDrawer>
+      <MobileReelDrawer ref={drawerRef}>
         <DiscoveryPanel onPlayReel={handlePlayReel} />
       </MobileReelDrawer>
     </Box>

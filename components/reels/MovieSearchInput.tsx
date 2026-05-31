@@ -46,13 +46,26 @@ export function MovieSearchInput({ onSelectMovie }: MovieSearchInputProps) {
   );
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+    const handler = (e: MouseEvent | TouchEvent) => {
+      const target = "touches" in e ? (e as TouchEvent).changedTouches[0] : (e as MouseEvent);
+      if (containerRef.current && !containerRef.current.contains(target.target as Node)) {
         setFocused(false);
       }
     };
+    const keyHandler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setFocused(false);
+        (document.activeElement as HTMLElement)?.blur();
+      }
+    };
     document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    document.addEventListener("touchstart", handler, { passive: true });
+    document.addEventListener("keydown", keyHandler);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("touchstart", handler);
+      document.removeEventListener("keydown", keyHandler);
+    };
   }, []);
 
   const showDropdown = focused && (results.length > 0 || (searching && query.trim().length >= 2));
@@ -60,6 +73,7 @@ export function MovieSearchInput({ onSelectMovie }: MovieSearchInputProps) {
   return (
     <Box ref={containerRef} style={{ position: "relative" }}>
       <TextInput
+        id="reel-search-input"
         placeholder="Search movies..."
         value={query}
         onChange={(e) => handleChange(e.currentTarget.value)}

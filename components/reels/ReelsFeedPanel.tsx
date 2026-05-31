@@ -18,6 +18,7 @@ import {
   ChevronDown,
   Star,
   ChevronUp,
+  Search,
 } from "lucide-react";
 import Link from "next/link";
 import { tmdbImage } from "@/lib/tmdb/client";
@@ -55,6 +56,7 @@ interface ReelsFeedPanelProps {
   onPrev: () => void;
   loading: boolean;
   loadingMore: boolean;
+  onSearch?: () => void;
 }
 
 export function ReelsFeedPanel({
@@ -64,6 +66,7 @@ export function ReelsFeedPanel({
   onPrev,
   loading,
   loadingMore,
+  onSearch,
 }: ReelsFeedPanelProps) {
   const [isMuted, setIsMuted] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -403,6 +406,24 @@ export function ReelsFeedPanel({
           </Badge>
         </Group>
         <Group gap={6}>
+          {onSearch && (
+            <ActionIcon
+              variant="transparent"
+              c="white"
+              size="md"
+              onClick={onSearch}
+              style={{
+                background: "rgba(0,0,0,0.45)",
+                backdropFilter: "blur(12px)",
+                borderRadius: "50%",
+                width: 36,
+                height: 36,
+                transition: "transform 0.15s",
+              }}
+            >
+              <Search size={15} />
+            </ActionIcon>
+          )}
           <ActionIcon
             variant="transparent"
             c="white"
