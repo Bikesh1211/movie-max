@@ -11,21 +11,24 @@ import {
   Group,
   Loader,
   Center,
+  Badge,
 } from "@mantine/core";
-import { MessageCircle, Inbox } from "lucide-react";
+import { Inbox } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
+interface FriendUser {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
 
 interface Conversation {
   id: string;
-  lastMessageAt: string;
+  lastMessageAt: string | null;
   lastMessagePreview: string | null;
-  otherUser: {
-    id: string;
-    username: string;
-    displayName: string;
-    avatarUrl: string | null;
-  } | null;
+  otherUser: FriendUser | null;
+  hasConversation: boolean;
 }
 
 export default function MessagesPage() {
@@ -40,8 +43,6 @@ export default function MessagesPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const router = useRouter();
-
   if (loading) {
     return (
       <Container size="sm" py="xl">
@@ -49,6 +50,9 @@ export default function MessagesPage() {
       </Container>
     );
   }
+
+  const existing = conversations.filter((c) => c.hasConversation);
+  const available = conversations.filter((c) => !c.hasConversation);
 
   return (
     <Container size="sm" py="xl">
@@ -60,52 +64,103 @@ export default function MessagesPage() {
             <Inbox size={48} style={{ opacity: 0.3 }} />
             <Text c="dimmed" ta="center">No conversations yet</Text>
             <Text c="dimmed" size="sm" ta="center">
-              Go to a movie page and recommend it to a friend!
+              Follow someone to start recommending movies!
             </Text>
           </Stack>
         </Center>
       ) : (
         <Stack gap="xs">
-          {conversations.map((conv) => (
-            <Paper
-              key={conv.id}
-              p="sm"
-              radius="md"
-              component={Link}
-              href={`/messages/${conv.otherUser?.id || ""}`}
-              style={{
-                cursor: "pointer",
-                textDecoration: "none",
-                background: "var(--mantine-color-gray-8)",
-                transition: "background 0.15s",
-              }}
-            >
-              <Group gap="sm" wrap="nowrap">
-                <Avatar
-                  src={conv.otherUser?.avatarUrl}
-                  alt={conv.otherUser?.displayName}
-                  size="md"
-                  radius="xl"
-                  color="violet"
+          {existing.length > 0 && (
+            <>
+              <Text size="xs" fw={600} c="dimmed" px="sm" style={{ letterSpacing: 1, textTransform: "uppercase" }}>
+                Conversations
+              </Text>
+              {existing.map((conv) => (
+                <Paper
+                  key={conv.id}
+                  p="sm"
+                  radius="md"
+                  component={Link}
+                  href={`/messages/${conv.otherUser?.id || ""}`}
+                  style={{
+                    cursor: "pointer",
+                    textDecoration: "none",
+                    background: "var(--mantine-color-gray-8)",
+                    transition: "background 0.15s",
+                  }}
                 >
-                  {conv.otherUser?.displayName?.charAt(0) || "?"}
-                </Avatar>
-                <Stack gap={0} style={{ flex: 1 }} miw={0}>
-                  <Group justify="space-between" wrap="nowrap">
-                    <Text size="sm" fw={600} truncate>
-                      {conv.otherUser?.displayName || "Unknown"}
-                    </Text>
-                    <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                      {formatRelativeTime(conv.lastMessageAt)}
-                    </Text>
+                  <Group gap="sm" wrap="nowrap">
+                    <Avatar
+                      src={conv.otherUser?.avatarUrl}
+                      alt={conv.otherUser?.displayName}
+                      size="md"
+                      radius="xl"
+                      color="violet"
+                    >
+                      {conv.otherUser?.displayName?.charAt(0) || "?"}
+                    </Avatar>
+                    <Stack gap={0} style={{ flex: 1 }} miw={0}>
+                      <Group justify="space-between" wrap="nowrap">
+                        <Text size="sm" fw={600} truncate>
+                          {conv.otherUser?.displayName || "Unknown"}
+                        </Text>
+                        <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                          {formatRelativeTime(conv.lastMessageAt || "")}
+                        </Text>
+                      </Group>
+                      <Text size="xs" c="dimmed" truncate lineClamp={1}>
+                        {conv.lastMessagePreview || "No messages"}
+                      </Text>
+                    </Stack>
                   </Group>
-                  <Text size="xs" c="dimmed" truncate lineClamp={1}>
-                    {conv.lastMessagePreview || "No messages"}
-                  </Text>
-                </Stack>
-              </Group>
-            </Paper>
-          ))}
+                </Paper>
+              ))}
+            </>
+          )}
+
+          {available.length > 0 && (
+            <>
+              <Text size="xs" fw={600} c="dimmed" px="sm" pt={existing.length > 0 ? "md" : 0} style={{ letterSpacing: 1, textTransform: "uppercase" }}>
+                People You Follow
+              </Text>
+              {available.map((user) => (
+                <Paper
+                  key={user.id}
+                  p="sm"
+                  radius="md"
+                  component={Link}
+                  href={`/messages/${user.otherUser?.id || ""}`}
+                  style={{
+                    cursor: "pointer",
+                    textDecoration: "none",
+                    background: "var(--mantine-color-gray-8)",
+                    transition: "background 0.15s",
+                  }}
+                >
+                  <Group gap="sm" wrap="nowrap">
+                    <Avatar
+                      src={user.otherUser?.avatarUrl}
+                      alt={user.otherUser?.displayName}
+                      size="md"
+                      radius="xl"
+                      color="violet"
+                    >
+                      {user.otherUser?.displayName?.charAt(0) || "?"}
+                    </Avatar>
+                    <Stack gap={0} style={{ flex: 1 }} miw={0}>
+                      <Text size="sm" fw={600} truncate>
+                        {user.otherUser?.displayName || "Unknown"}
+                      </Text>
+                      <Text size="xs" c="dimmed" truncate>@{user.otherUser?.username || ""}</Text>
+                    </Stack>
+                    <Badge size="sm" variant="light" color="violet">
+                      Start Chat
+                    </Badge>
+                  </Group>
+                </Paper>
+              ))}
+            </>
+          )}
         </Stack>
       )}
     </Container>
