@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { BottomTabBar } from "@/components/layout/BottomTabBar";
 import { AppSidebar } from "@/components/layout/Sidebar";
 import { SidebarContext } from "@/components/layout/SidebarContext";
+import { XpProvider } from "@/components/xp/XpProvider";
 
 interface AppShellLayoutProps {
   children: ReactNode;
@@ -72,7 +73,9 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
         </Drawer>
 
         <AppShell.Main>
-          {children}
+          <XpProvider>
+            {children}
+          </XpProvider>
         </AppShell.Main>
 
         <AppShell.Footer hiddenFrom="lg">

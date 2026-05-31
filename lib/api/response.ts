@@ -8,8 +8,8 @@ export function successResponse<T>(data: T, extras?: Record<string, unknown>, ca
   return NextResponse.json({ data, ...extras }, { status: 200, headers });
 }
 
-export function createdResponse<T>(data: T) {
-  return NextResponse.json({ data }, { status: 201 });
+export function createdResponse<T>(data: T, extras?: Record<string, unknown>) {
+  return NextResponse.json({ data, ...extras }, { status: 201 });
 }
 
 export function errorResponse(

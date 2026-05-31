@@ -17,6 +17,7 @@ import {
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { CreateBattleModal } from "@/components/battles/CreateBattleModal";
+import { useXp } from "@/components/xp/XpProvider";
 import {
   Clapperboard,
   Film,
@@ -43,6 +44,7 @@ interface MovieSearchResult {
 }
 
 export default function CreatePage() {
+  const { triggerXpGain } = useXp();
   const [showReview, { open: openReview, close: closeReview }] = useDisclosure(false);
   const [showBattle, { open: openBattle, close: closeBattle }] = useDisclosure(false);
   const [reviewText, setReviewText] = useState("");
@@ -96,6 +98,8 @@ export default function CreatePage() {
         }),
       });
       if (res.ok) {
+        const json = await res.json();
+        if (json.xp) triggerXpGain(json.xp);
         setReviewText("");
         setRating(0);
         setSelectedMovie(null);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   ActionIcon,
@@ -47,6 +47,22 @@ import type { MovieFact } from "@/lib/wikipedia/client";
 import { MovieVideos } from "@/components/movies/MovieVideos";
 import { MediaGallery } from "@/components/movies/MediaGallery";
 import type { TMDBMovieImage } from "@/lib/tmdb/types";
+import { useXp } from "@/components/xp/XpProvider";
+import { NextWatchCard } from "@/components/next-watch/NextWatchCard";
+
+interface NextWatchMovie {
+  id: number;
+  title: string;
+  posterPath: string | null;
+  backdropPath: string | null;
+  releaseDate: string;
+  voteAverage: number;
+  overview: string;
+  genres: { id: number; name: string }[];
+  genreOverlap: number;
+  score: number;
+  trailerKey: string | null;
+}
 
 interface MovieResponse extends TMDBMovie {
   releaseDates: TMDBReleaseDatesResult[];
@@ -133,6 +149,31 @@ export default function MovieDetailsPage() {
     rating: number | null;
   } | null>(null);
 
+  const { triggerXpGain } = useXp();
+  const [showNextWatch, setShowNextWatch] = useState(false);
+  const [nextWatchRecs, setNextWatchRecs] = useState<NextWatchMovie[]>([]);
+  const [nextWatchLoading, setNextWatchLoading] = useState(false);
+
+  const fetchNextWatch = useCallback(async () => {
+    if (nextWatchLoading || showNextWatch) return;
+    setNextWatchLoading(true);
+    try {
+      const res = await fetch("/api/next-watch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ movieId: Number(id) }),
+      });
+      const json = await res.json();
+      if (json.data && json.data.length > 0) {
+        setNextWatchRecs(json.data);
+        setShowNextWatch(true);
+      }
+    } catch {
+      // silent
+    }
+    setNextWatchLoading(false);
+  }, [id, nextWatchLoading, showNextWatch]);
+
   const updateMovieStatus = async (
     status: "plan_to_watch" | "watching" | "watched",
   ) => {
@@ -147,7 +188,11 @@ export default function MovieDetailsPage() {
         }),
       });
       const json = await res.json();
-      if (json.data) setUserEntry(json.data);
+      if (json.data) {
+        setUserEntry(json.data);
+        if (json.xp) triggerXpGain(json.xp);
+        if (status === "watched") fetchNextWatch();
+      }
     } catch {}
   };
 
@@ -226,9 +271,12 @@ export default function MovieDetailsPage() {
         }),
       });
       if (res.ok) {
+        const json = await res.json();
+        if (json.xp) triggerXpGain(json.xp);
         setReviewText("");
         setRating(0);
         setReviewsLoading(true);
+        fetchNextWatch();
         fetch(`/api/reviews?movieId=${id}&limit=20`)
           .then((r) => r.json())
           .then((json) => { setReviews(json.data || []); setReviewsLoading(false); })
@@ -411,6 +459,17 @@ export default function MovieDetailsPage() {
           </Box>
         </Box>
       </Box>
+
+      {/* ─── Next Watch Engine ─── */}
+      {showNextWatch && nextWatchRecs.length > 0 && (
+        <Box maw={1280} mx="auto" px="md" pt="xl">
+          <NextWatchCard
+            sourceTitle={movie.title}
+            recommendations={nextWatchRecs}
+            onDismiss={() => setShowNextWatch(false)}
+          />
+        </Box>
+      )}
 
       {/* ─── Content ─── */}
       <Box maw={1280} mx="auto" px="md" py="xl">

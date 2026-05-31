@@ -201,3 +201,14 @@
 - **Like**: Positive reaction to content (reel, review, post, comment).
 - **Comment**: Textual response attached to content, supports nesting.
 - **Share**: Repost or forward content to external platforms via native OS share sheet (Web Share API / clipboard copy). Distinct from **Recommend**, which sends a movie directly into a friend's conversation thread.
+
+## XP & Gamification
+
+- **XP (Experience Points)**: Numeric progress currency earned by movie-related activity. Awarded server-side by `addXP()` in `lib/xp/index.ts`. XP values: watch=50, rating=10, review=25, comment=5, like_received=2.
+- **Level**: Derived from total XP via `floor(sqrt(xp/50))`. Displayed in profile and XP bar. Triggers a Level Up modal on increase.
+- **Level Title**: Readable label for a level range. Ranges: 1→New Viewer, 2-4→Casual Watcher, 5-9→Cinephile, 10-19→Film Addict, 20-49→Movie Critic, 50+→Legendary Director.
+- **XP Log**: Audit trail in `xp_logs` table. Unique index on `(userId, actionType, referenceId)` prevents duplicate XP for the same action (anti-spam).
+- **User Stats**: 1:1 row in `user_stats` table keyed on `userId`. Tracks running totals: `totalXp`, `currentLevel`, `moviesWatched`, `reviewsCount`, `commentsCount`, `likesReceived`.
+- **XP Gain Toast**: Floating gradient pill "+50 XP" that appears at bottom-center when XP is earned. Uses spring animation. Auto-dismisses after 2.2s.
+- **Level Up Modal**: Fullscreen overlay with trophy icon, old→new level animation, level title, and "Continue" button. Triggered when `addXP()` returns `leveledUp: true`.
+- **XP Provider**: React context (`XpProvider`) wrapping the AppShell. Exposes `triggerXpGain(payload)` for client components to show toasts and modals. API routes return `xp` payload alongside regular response data.

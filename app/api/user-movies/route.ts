@@ -195,13 +195,16 @@ export async function POST(request: NextRequest) {
     });
   }
 
+  let xpResult = null;
+
   if (finalStatus === "watched") {
-    addXP(userId, "watch", "user_movie_entry", entry.id);
+    xpResult = await addXP(userId, "watch", "user_movie_entry", entry.id);
   }
 
   if (rating !== undefined && rating !== null) {
-    addXP(userId, "rating", "user_movie_entry", entry.id);
+    const ratingXp = await addXP(userId, "rating", "user_movie_entry", entry.id);
+    if (ratingXp.awarded) xpResult = ratingXp;
   }
 
-  return createdResponse(entry);
+  return createdResponse(entry, xpResult ? { xp: xpResult } : undefined);
 }
