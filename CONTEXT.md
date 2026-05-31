@@ -194,7 +194,9 @@
 
 ## Relationships
 
-- **Follow**: Directed relationship between two users enabling feed curation.
+- **Follow**: Directed relationship between two users enabling feed curation. One-way (like Instagram/Twitter) — no bidirectional acceptance required.
+- **Friend**: UI label for the collection view of follow relationships. The Friends page at `/friends` shows three tabs: Followers (users who follow you), Following (users you follow), and Discover (suggested users + search). The underlying model remains directed follows.
+- **Mutual**: A user who both follows you and is followed by you. Indicated by a "Follows you" badge on the Followers tab.
 - **Like**: Positive reaction to content (reel, review, post, comment).
 - **Comment**: Textual response attached to content, supports nesting.
 - **Share**: Repost or forward content to external platforms via native OS share sheet (Web Share API / clipboard copy). Distinct from **Recommend**, which sends a movie directly into a friend's conversation thread.

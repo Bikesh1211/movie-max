@@ -34,6 +34,7 @@ import {
   Swords,
   Tv,
   User,
+  Users,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -60,6 +61,7 @@ const discoverItems = [
 ];
 
 const socialItems = [
+  { label: "Friends", icon: Users, href: "/friends" },
   { label: "Messages", icon: Mail, href: "/messages" },
   { label: "Notifications", icon: Bell, href: "/notifications" },
 ];
