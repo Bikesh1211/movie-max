@@ -54,6 +54,7 @@ interface ReelsFeedPanelProps {
   currentIndex: number;
   onNext: () => void;
   onPrev: () => void;
+  onSkip?: () => void;
   loading: boolean;
   loadingMore: boolean;
   onSearch?: () => void;
@@ -64,6 +65,7 @@ export function ReelsFeedPanel({
   currentIndex,
   onNext,
   onPrev,
+  onSkip,
   loading,
   loadingMore,
   onSearch,
@@ -575,6 +577,7 @@ export function ReelsFeedPanel({
           reelId={currentReel.id}
           movieTitle={currentReel.movieTitle}
           onComment={() => setCommentsOpen(true)}
+          onSkip={onSkip}
           muted={isMuted}
           onToggleMute={() => setIsMuted(!isMuted)}
           size="sm"

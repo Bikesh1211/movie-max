@@ -63,6 +63,8 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
   const seed = Math.min(Math.max(0, Number(searchParams.get("seed")) || 0), 99);
+  const excludeRaw = searchParams.get("exclude");
+  const excludeSet = excludeRaw ? new Set(excludeRaw.split(",").map(Number).filter(Boolean)) : new Set<number>();
 
   const cacheKey = `reels:v2:${page}:${seed}`;
   const cached = cacheGet<{ reels: unknown[]; hasMore: boolean }>(cacheKey);
@@ -104,7 +106,10 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const movieIds = merged.map((m) => m.id);
+    // Filter out excluded movies
+    const filtered = excludeSet.size > 0 ? merged.filter((m) => !excludeSet.has(m.id)) : merged;
+
+    const movieIds = filtered.map((m) => m.id);
 
     // Batch query DB for cached trailers
     const dbCached = await db
@@ -167,7 +172,7 @@ export async function GET(request: NextRequest) {
     }
 
     const allReels: unknown[] = [];
-    for (const movie of merged) {
+    for (const movie of filtered) {
       if (allReels.length >= PER_PAGE) break;
       const t = trailerMap.get(movie.id);
       if (t?.key) {

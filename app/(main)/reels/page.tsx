@@ -38,6 +38,18 @@ export default function ReelsPage() {
   const [page, setPage] = useState(1);
   const fetchedPages = useRef(new Set<number>());
   const drawerRef = useRef<MobileReelDrawerHandle>(null);
+  const skippedRef = useRef<Set<number>>(new Set());
+
+  // Load skipped trailers from localStorage on mount
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("skippedTrailers");
+      if (raw) {
+        const ids: number[] = JSON.parse(raw);
+        skippedRef.current = new Set(ids);
+      }
+    } catch { /* ignore */ }
+  }, []);
 
   // Fetch reels
   const fetchReels = useCallback(async (pageNum: number, append = false) => {
@@ -48,7 +60,8 @@ export default function ReelsPage() {
       if (append) setLoadingMore(true);
       else setLoading(true);
 
-      const res = await fetch(`/api/reels?page=${pageNum}&seed=0`);
+      const exclude = [...skippedRef.current].join(",");
+      const res = await fetch(`/api/reels?page=${pageNum}&seed=0${exclude ? `&exclude=${exclude}` : ""}`);
       const json = await res.json();
       const items: ReelItem[] = json.data || [];
 
@@ -97,6 +110,16 @@ export default function ReelsPage() {
   const goPrev = useCallback(() => {
     if (currentIndex > 0) setCurrentIndex((i) => i - 1);
   }, [currentIndex]);
+
+  const handleSkip = useCallback(() => {
+    const reel = reels[currentIndex];
+    if (!reel) return;
+    skippedRef.current.add(reel.movieId);
+    try {
+      localStorage.setItem("skippedTrailers", JSON.stringify([...skippedRef.current]));
+    } catch { /* ignore */ }
+    setReels((prev) => prev.filter((r) => r.id !== reel.id));
+  }, [reels, currentIndex]);
 
   const handleSearch = useCallback(() => {
     drawerRef.current?.open();
@@ -152,6 +175,7 @@ export default function ReelsPage() {
             currentIndex={currentIndex}
             onNext={goNext}
             onPrev={goPrev}
+            onSkip={handleSkip}
             loading={loading}
             loadingMore={loadingMore}
           />
@@ -200,6 +224,7 @@ export default function ReelsPage() {
         currentIndex={currentIndex}
         onNext={goNext}
         onPrev={goPrev}
+        onSkip={handleSkip}
         loading={loading}
         loadingMore={loadingMore}
         onSearch={handleSearch}

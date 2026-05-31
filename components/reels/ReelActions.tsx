@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ActionIcon, Text, Box, Tooltip } from "@mantine/core";
-import { Heart, MessageCircle, Share2, Bookmark, BookmarkCheck, Volume2, VolumeX } from "lucide-react";
+import { Heart, MessageCircle, Share2, Bookmark, BookmarkCheck, Volume2, VolumeX, X } from "lucide-react";
 import { useAuth } from "@clerk/nextjs";
 
 interface ReelActionsProps {
@@ -10,6 +10,7 @@ interface ReelActionsProps {
   reelId: string;
   movieTitle: string;
   onComment: () => void;
+  onSkip?: () => void;
   muted?: boolean;
   onToggleMute?: () => void;
   size?: "sm" | "md";
@@ -22,6 +23,7 @@ export function ReelActions({
   reelId,
   movieTitle,
   onComment,
+  onSkip,
   muted,
   onToggleMute,
   size = "md",
@@ -196,6 +198,15 @@ export function ReelActions({
         )}
       </Box>
 
+      {onSkip && (
+        <Box mt={6}>
+          <Tooltip label="Skip this trailer" position="left">
+            <ActionIcon variant="transparent" color="white" style={btnStyle} onClick={onSkip}>
+              <X size={iconSize} />
+            </ActionIcon>
+          </Tooltip>
+        </Box>
+      )}
 
     </Box>
   );
