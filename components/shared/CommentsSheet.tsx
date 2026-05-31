@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useXp } from "@/components/xp/XpProvider";
 import {
   Box,
   Stack,
@@ -40,6 +41,7 @@ export function CommentsSheet({
   targetType,
   targetId,
 }: CommentsSheetProps) {
+  const { triggerXpGain } = useXp();
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState("");
@@ -68,6 +70,7 @@ export function CommentsSheet({
         const json = await res.json();
         setComments((prev) => [json.data, ...prev]);
         setText("");
+        if (json.xp) triggerXpGain(json.xp);
       }
     } catch {
       // fail silently

@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
     reviewPreview: content.slice(0, 200),
   });
 
-  addXP(userId, "review", "movie", String(movieId));
+  const xpResult = await addXP(userId, "review", "movie", String(movieId));
 
-  return createdResponse(review[0]);
+  return createdResponse(review[0], xpResult.awarded ? { xp: xpResult } : undefined);
 }

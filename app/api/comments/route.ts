@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
     commentPreview: content.slice(0, 200),
   });
 
-  addXP(userId, "comment", "comment", comment[0].id);
+  const xpResult = await addXP(userId, "comment", "comment", comment[0].id);
 
-  return createdResponse(comment[0]);
+  return createdResponse(comment[0], xpResult.awarded ? { xp: xpResult } : undefined);
 }

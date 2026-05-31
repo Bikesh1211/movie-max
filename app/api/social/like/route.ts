@@ -126,11 +126,12 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  let xpResult = null;
   if (ownerId && ownerId !== userId) {
-    addXP(ownerId, "like_received", targetType, targetId);
+    xpResult = await addXP(ownerId, "like_received", targetType, targetId);
   }
 
-  return createdResponse({ liked: true });
+  return createdResponse({ liked: true }, xpResult?.awarded ? { xp: xpResult } : undefined);
 }
 
 export async function DELETE(request: NextRequest) {

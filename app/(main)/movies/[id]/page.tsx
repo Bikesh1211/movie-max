@@ -47,6 +47,7 @@ import type { MovieFact } from "@/lib/wikipedia/client";
 import { MovieVideos } from "@/components/movies/MovieVideos";
 import { MediaGallery } from "@/components/movies/MediaGallery";
 import type { TMDBMovieImage } from "@/lib/tmdb/types";
+import { useXp } from "@/components/xp/XpProvider";
 
 interface MovieResponse extends TMDBMovie {
   releaseDates: TMDBReleaseDatesResult[];
@@ -133,6 +134,8 @@ export default function MovieDetailsPage() {
     rating: number | null;
   } | null>(null);
 
+  const { triggerXpGain } = useXp();
+
   const updateMovieStatus = async (
     status: "plan_to_watch" | "watching" | "watched",
   ) => {
@@ -147,7 +150,10 @@ export default function MovieDetailsPage() {
         }),
       });
       const json = await res.json();
-      if (json.data) setUserEntry(json.data);
+      if (json.data) {
+        setUserEntry(json.data);
+        if (json.xp) triggerXpGain(json.xp);
+      }
     } catch {}
   };
 
@@ -226,6 +232,8 @@ export default function MovieDetailsPage() {
         }),
       });
       if (res.ok) {
+        const json = await res.json();
+        if (json.xp) triggerXpGain(json.xp);
         setReviewText("");
         setRating(0);
         setReviewsLoading(true);
