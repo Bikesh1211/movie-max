@@ -467,21 +467,50 @@ export default function ClipsPage() {
                       pointerEvents: "none",
                     }}
                   />
-                  {/* YouTube logo cover */}
+                  {/* Subtle mask to hide YouTube's internal UI (play/pause/prev/next buttons) */}
                   <Box
                     style={{
                       position: "absolute",
-                      bottom: 8,
-                      right: 12,
-                      width: 80,
-                      height: 24,
-                      background:
-                        "linear-gradient(to left, #000 0%, transparent 100%)",
-                      zIndex: 3,
+                      inset: 0,
+                      background: "rgba(0,0,0,0.12)",
                       pointerEvents: "none",
                     }}
                   />
                 </Box>
+              )}
+
+              {/* ---- YouTube brand covers ---- */}
+              {isActive && clip.videoKey && (
+                <>
+                  {/* Cover YouTube logo + "Watch on YouTube" (bottom-right) */}
+                  <Box
+                    style={{
+                      position: "absolute",
+                      bottom: 0,
+                      right: 0,
+                      width: 240,
+                      height: 40,
+                      zIndex: 5,
+                      pointerEvents: "none",
+                      background:
+                        "linear-gradient(to left, #000 0%, transparent 50%)",
+                    }}
+                  />
+                  {/* Cover YouTube video title overlay (bottom-left) */}
+                  <Box
+                    style={{
+                      position: "absolute",
+                      bottom: 0,
+                      left: 0,
+                      width: 200,
+                      height: 40,
+                      zIndex: 5,
+                      pointerEvents: "none",
+                      background:
+                        "linear-gradient(to right, #000 0%, transparent 50%)",
+                    }}
+                  />
+                </>
               )}
 
               {/* ---- gradients overlays ---- */}
