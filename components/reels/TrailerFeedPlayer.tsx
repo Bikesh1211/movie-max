@@ -107,21 +107,43 @@ export function TrailerFeedPlayer({
             }}
             allow="autoplay; encrypted-media"
           />
-
-          {/* Cover the YouTube logo watermark (bottom-right) */}
+          {/* Subtle mask to hide YouTube's internal UI (play/pause/prev/next buttons) */}
           <Box
             style={{
               position: "absolute",
-              bottom: 0,
-              right: 0,
-              width: 110,
-              height: 26,
-              background: "linear-gradient(to left, #000 40%, transparent 100%)",
-              zIndex: 5,
+              inset: 0,
+              background: "rgba(0,0,0,0.12)",
               pointerEvents: "none",
             }}
           />
         </Box>
+
+        {/* Cover YouTube branding (logo + "Watch on YouTube") */}
+        <Box
+          style={{
+            position: "absolute",
+            bottom: 0,
+            right: 0,
+            width: 260,
+            height: 44,
+            zIndex: 5,
+            pointerEvents: "none",
+            background: "linear-gradient(to left, #000 0%, transparent 50%)",
+          }}
+        />
+        {/* Cover YouTube video title overlay */}
+        <Box
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            width: 220,
+            height: 44,
+            zIndex: 5,
+            pointerEvents: "none",
+            background: "linear-gradient(to right, #000 0%, transparent 50%)",
+          }}
+        />
 
         <Box
           style={{

@@ -14,8 +14,6 @@ import {
   Badge,
 } from "@mantine/core";
 import {
-  Volume2,
-  VolumeX,
   Maximize2,
   ChevronDown,
   Star,
@@ -281,7 +279,7 @@ export function ReelsFeedPanel({
         </Box>
       )}
 
-      {/* Full-width uncropped YouTube Player (YT.Player API) */}
+      {/* Full-screen YouTube Player — same approach as ClipsPage */}
       <Box
         ref={playerContainerRef}
         style={{
@@ -294,39 +292,22 @@ export function ReelsFeedPanel({
         }}
       >
         <Box
+          ref={ytMountRef}
           style={{
-            position: "relative",
             width: "100%",
             height: "100%",
-            maxHeight: "min(100%, calc(100vw * 9 / 16))",
-            alignSelf: "center",
-            overflow: "hidden",
+            pointerEvents: "none",
           }}
-        >
-          {/* YT.Player mount point */}
-          <Box
-            ref={ytMountRef}
-            style={{
-              width: "100%",
-              height: "100%",
-              pointerEvents: "none",
-            }}
-          />
-
-          {/* Cover the YouTube logo watermark (bottom-right) */}
-          <Box
-            style={{
-              position: "absolute",
-              bottom: 0,
-              right: 0,
-              width: 120,
-              height: 28,
-              background: "linear-gradient(to left, #000 40%, transparent 100%)",
-              zIndex: 5,
-              pointerEvents: "none",
-            }}
-          />
-        </Box>
+        />
+        {/* Subtle mask to hide YouTube's internal UI (play/pause/prev/next buttons) */}
+        <Box
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: "rgba(0,0,0,0.12)",
+            pointerEvents: "none",
+          }}
+        />
       </Box>
 
       {/* Cinematic letterbox vignette overlay */}
@@ -355,6 +336,33 @@ export function ReelsFeedPanel({
             "linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.4) 40%, transparent 100%)",
           pointerEvents: "none",
           zIndex: 3,
+        }}
+      />
+
+      {/* Cover YouTube branding (logo + "Watch on YouTube" — bottom-right) */}
+      <Box
+        style={{
+          position: "absolute",
+          bottom: 0,
+          right: 0,
+          width: 260,
+          height: 44,
+          zIndex: 5,
+          pointerEvents: "none",
+          background: "linear-gradient(to left, #000 0%, transparent 50%)",
+        }}
+      />
+      {/* Cover YouTube video title overlay (bottom-left) */}
+      <Box
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          width: 220,
+          height: 44,
+          zIndex: 5,
+          pointerEvents: "none",
+          background: "linear-gradient(to right, #000 0%, transparent 50%)",
         }}
       />
 
@@ -395,22 +403,6 @@ export function ReelsFeedPanel({
           </Badge>
         </Group>
         <Group gap={6}>
-          <ActionIcon
-            variant="transparent"
-            c="white"
-            size="md"
-            onClick={() => setIsMuted(!isMuted)}
-            style={{
-              background: "rgba(0,0,0,0.45)",
-              backdropFilter: "blur(12px)",
-              borderRadius: "50%",
-              width: 36,
-              height: 36,
-              transition: "transform 0.15s",
-            }}
-          >
-            {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          </ActionIcon>
           <ActionIcon
             variant="transparent"
             c="white"
@@ -562,6 +554,8 @@ export function ReelsFeedPanel({
           reelId={currentReel.id}
           movieTitle={currentReel.movieTitle}
           onComment={() => setCommentsOpen(true)}
+          muted={isMuted}
+          onToggleMute={() => setIsMuted(!isMuted)}
           size="sm"
         />
       </Box>
