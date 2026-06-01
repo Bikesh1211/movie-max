@@ -1,6 +1,6 @@
 @import "tailwind-preset-mantine";
 
-/* CineSphere custom theme tokens */
+/* CineLinq custom theme tokens */
 @theme {
   --color-surface-primary: #0a0a0f;
   --color-surface-secondary: #12121a;
@@ -79,6 +79,80 @@
   );
   background-size: 200% 100%;
 }
+
+/* ─── Auth Page — Movie Universe ─── */
+
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes titleShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes posterFloat {
+  0%, 100% { transform: translateY(0px) rotate(var(--float-rotation, 0deg)); }
+  33% { transform: translateY(-6px) rotate(calc(var(--float-rotation, 0deg) + 0.5deg)); }
+  66% { transform: translateY(-3px) rotate(calc(var(--float-rotation, 0deg) - 0.5deg)); }
+}
+
+.auth-gradient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(124,58,237,0.12) 0%, transparent 60%),
+    radial-gradient(ellipse at 70% 80%, rgba(236,72,153,0.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 10% 90%, rgba(249,115,22,0.06) 0%, transparent 40%),
+    #0a0a0f;
+  animation: gradientShift 20s ease infinite;
+  background-size: 200% 200%;
+}
+
+.film-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 200px 200px;
+}
+
+.auth-title {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 42px;
+  letter-spacing: 0.02em;
+  background: linear-gradient(135deg, #7c3aed, #ec4899, #f97316, #7c3aed);
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: titleShift 6s ease infinite;
+}
+
+.auth-card {
+  background: rgba(18, 18, 26, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(124, 58, 237, 0.15);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), 0 0 60px rgba(124, 58, 237, 0.05);
+}
+
+.auth-floating-poster {
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+
+.auth-floating-poster--visible {
+  opacity: 0.15;
+  animation: posterFloat 7s ease-in-out infinite;
+}
+
+
 
 /* ─── Onboarding Page ─── */
 .onboarding-page {

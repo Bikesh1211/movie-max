@@ -130,7 +130,7 @@ export function ReelsFeed() {
   const handleShare = useCallback((item: FeedItemData) => {
     const url = `${window.location.origin}/feed/${item.id}`;
     if (navigator.share) {
-      navigator.share({ title: `${item.displayName} on CineSphere`, text: item.caption || item.content || "", url }).catch(() => {});
+      navigator.share({ title: `${item.displayName} on CineLinq`, text: item.caption || item.content || "", url }).catch(() => {});
     } else {
       navigator.clipboard.writeText(url).catch(() => {});
     }
