@@ -57,7 +57,7 @@ const discoverItems = [
   // { label: "Quotes", icon: BookOpen, href: "/quotes" },
   { label: "Upcoming", icon: Calendar, href: "/upcoming" },
   // { label: "Battles", icon: Swords, href: "/battles" },
-  { label: "Pick for Me", icon: Shuffle, href: "/pick" },
+  { label: "Recommend Movie", icon: Shuffle, href: "/pick" },
 ];
 
 const socialItems = [
