@@ -1,9 +1,7 @@
 import { db } from "@/lib/db";
 import { movies, userMovieEntries } from "@/lib/db/schema";
 import { eq, and, ne, desc, sql, inArray } from "drizzle-orm";
-
-const TMDB_BASE = "https://api.themoviedb.org/3";
-const TMDB_API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+import { tmdbFetch, tmdbUrl } from "@/lib/tmdb/fetch";
 
 export interface NextWatchMovie {
   id: number;
@@ -67,15 +65,18 @@ export async function getNextWatchRecommendations(
     }
   }
 
-  const similarRes = await fetch(
-    `${TMDB_BASE}/movie/${sourceMovieId}/similar?api_key=${TMDB_API_KEY}&language=en-US&page=1`,
-  );
+  const [similarRes, genreRes] = await Promise.all([
+    tmdbFetch(`movie/${sourceMovieId}/similar`, { language: "en-US", page: "1" }, { retries: 1 }),
+    tmdbFetch("discover/movie", {
+      language: "en-US",
+      with_genres: [...sourceGenreIds].slice(0, 3).join(","),
+      sort_by: "vote_average.desc",
+      "vote_count.gte": "200",
+      page: "1",
+    }, { retries: 1 }),
+  ]);
   const similarData = similarRes.ok ? await similarRes.json() : { results: [] };
   const similarCandidates: TMDBResult[] = (similarData.results || []).slice(0, 20);
-
-  const genreRes = await fetch(
-    `${TMDB_BASE}/discover/movie?api_key=${TMDB_API_KEY}&language=en-US&with_genres=${[...sourceGenreIds].slice(0, 3).join(",")}&sort_by=vote_average.desc&vote_count.gte=200&page=1`,
-  );
   const genreData = genreRes.ok ? await genreRes.json() : { results: [] };
   const genreCandidates: TMDBResult[] = (genreData.results || []).slice(0, 20);
 
@@ -161,13 +162,11 @@ interface TMDBResult {
 
 async function fetchTrailerKey(movieId: number): Promise<string | null> {
   try {
-    const res = await fetch(
-      `${TMDB_BASE}/movie/${movieId}/videos?api_key=${TMDB_API_KEY}&language=en-US`,
-    );
+    const res = await tmdbFetch(`movie/${movieId}/videos`, { language: "en-US" });
     if (!res.ok) return null;
     const data = await res.json();
     const trailer = (data.results || []).find(
-      (v: any) => v.type === "Trailer" && v.site === "YouTube",
+      (v: { type: string; site: string }) => v.type === "Trailer" && v.site === "YouTube",
     );
     return trailer?.key || null;
   } catch {
@@ -178,9 +177,7 @@ async function fetchTrailerKey(movieId: number): Promise<string | null> {
 async function getGenreMap(): Promise<Map<number, string>> {
   const map = new Map<number, string>();
   try {
-    const res = await fetch(
-      `${TMDB_BASE}/genre/movie/list?api_key=${TMDB_API_KEY}&language=en-US`,
-    );
+    const res = await tmdbFetch("genre/movie/list", { language: "en-US" });
     if (res.ok) {
       const data = await res.json();
       for (const g of data.genres || []) {
@@ -195,15 +192,13 @@ async function getGenreMap(): Promise<Map<number, string>> {
 
 async function fetchGenreNames(
   movieId: number,
-  genreMap: Map<number, string>,
+  _genreMap: Map<number, string>,
 ): Promise<{ id: number; name: string }[] | null> {
   try {
-    const res = await fetch(
-      `${TMDB_BASE}/movie/${movieId}?api_key=${TMDB_API_KEY}&language=en-US`,
-    );
+    const res = await tmdbFetch(`movie/${movieId}`, { language: "en-US" });
     if (!res.ok) return null;
     const data = await res.json();
-    return (data.genres || []).map((g: any) => ({ id: g.id, name: g.name }));
+    return (data.genres || []).map((g: { id: number; name: string }) => ({ id: g.id, name: g.name }));
   } catch {
     return null;
   }
