@@ -2,7 +2,7 @@ import { Paper, Skeleton, Stack } from "@mantine/core";
 
 export default function AuthLoading() {
   return (
-    <Paper p="lg" radius="lg" bg="var(--mantine-color-cineSphereDark-1)">
+    <Paper p="lg" radius="lg" className="auth-card">
       <Stack gap="md">
         <Skeleton height={24} width="60%" mx="auto" />
         <Skeleton height={40} radius="md" />

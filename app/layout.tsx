@@ -26,7 +26,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CineSphere — Your Cinema. Your Sphere.",
+  title: "CineLinq — Your Cinema. Your Connection.",
   description:
     "A movie-focused social platform. Discover, review, and discuss movies with fellow cinephiles.",
   icons: {
@@ -39,6 +39,14 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const localization = {
+  signIn: {
+    start: {
+      title: "Sign in to CineLinq",
+      subtitle: "Welcome back",
+    },
+  },
+} as const;
   return (
     <html
       lang="en"
@@ -50,9 +58,9 @@ export default function RootLayout({
         <link rel="preconnect" href="https://discrete-monkey-27.clerk.accounts.dev" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://discrete-monkey-27.clerk.accounts.dev" />
       </head>
-      <body>
-        <ClerkProvider>
-          <MantineProvider theme={theme} defaultColorScheme="dark">
+      <body suppressHydrationWarning>
+        <ClerkProvider localization={localization}>
+          <MantineProvider theme={theme} defaultColorScheme="dark" >
             <QueryProvider>
               {children}
             </QueryProvider>

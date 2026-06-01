@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Button, Center, Paper, Stack, Text } from "@mantine/core";
+import { Button, Paper, Stack, Text } from "@mantine/core";
 
 export default function AuthError({
   error,
@@ -15,7 +15,7 @@ export default function AuthError({
   }, [error]);
 
   return (
-    <Paper p="lg" radius="lg" bg="var(--mantine-color-cineSphereDark-1)">
+    <Paper p="lg" radius="lg" className="auth-card">
       <Stack align="center" gap="md" py="lg">
         <Text c="red" size="sm" fw={600}>
           Something went wrong

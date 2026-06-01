@@ -20,7 +20,7 @@ export function validateEnv() {
   const pk = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || "";
   if (pk.includes("_test_")) {
     console.warn(
-      "[CineSphere] Clerk is using development keys. " +
+      "[CineLinq] Clerk is using development keys. " +
         "Create a production application at https://dashboard.clerk.com and update keys before deploying.",
     );
   }

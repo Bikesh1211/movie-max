@@ -118,7 +118,7 @@ export function AppSidebar({
               variant="gradient"
               gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
             >
-              CineSphere
+              CineLinq
             </Text>
           )}
         </Box>
