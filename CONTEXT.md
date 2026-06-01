@@ -202,6 +202,14 @@
 - **Comment**: Textual response attached to content, supports nesting.
 - **Share**: Repost or forward content to external platforms via native OS share sheet (Web Share API / clipboard copy). Distinct from **Recommend**, which sends a movie directly into a friend's conversation thread.
 
+## Recommendations
+
+- **Recommend Movie page** (`/recommend`): Two-tab feature replacing the old `/pick` page. Tab 1: **Search a Movie** — user searches a title and gets a horizontal scroll row of similar movies via the TMDB Similar Movies endpoint. Tab 2: **By Mood** — user selects mood/type/genre and gets a personalized recommendation via the Content-Based Filtering engine.
+- **Content-Based Filtering**: Algorithm powering the By Mood tab. Analyzes a user's watched history (highly-rated movies) to build a taste profile (preferred genres with weights), then scores TMDB candidates across three weighted factors: genre overlap (50%), TMDB rating (30%), and popularity (20%). Returns the single best match with a human-readable explanation. Falls back to TMDB trending when no history exists.
+- **TMDB Similar Movies**: Algorithm powering the Search a Movie tab. Uses TMDB's proprietary hybrid algorithm (genre overlap, keywords, cast/crew connections, and collaborative co-viewing patterns) to find movies related to a user-selected seed movie. Returns up to 12 results in a horizontal scroll row.
+- **Taste Profile**: A user's personal preference model built from their `userMovieEntries` where `rating >= 4`. Contains preferred genre IDs, per-genre average ratings, and a list of top genres sorted by weight. Used exclusively by the content-based filtering engine.
+- **Algorithm Metadata**: Score breakdown and explanation returned alongside each recommendation. Includes total score, genre/rating/popularity sub-scores, explanation text, number of candidates evaluated, and taste profile summary (watched count, top genres).
+
 ## XP & Gamification
 
 - **XP (Experience Points)**: Numeric progress currency earned by movie-related activity. Awarded server-side by `addXP()` in `lib/xp/index.ts`. XP values: watch=50, rating=10, review=25, comment=5, like_received=2.

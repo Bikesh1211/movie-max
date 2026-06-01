@@ -1,8 +1,6 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
-
-const TMDB_BASE = "https://api.themoviedb.org/3";
-const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+import { tmdbFetch } from "@/lib/tmdb/fetch";
 
 const SEARCH_ENDPOINTS: Record<string, string> = {
   all: "search/multi",
@@ -30,22 +28,20 @@ export async function GET(request: NextRequest) {
     return errorResponse(`Invalid search type: ${type}`, 400);
   }
 
-  const params = new URLSearchParams({
-    api_key: API_KEY!,
+  const params: Record<string, string> = {
     language: "en-US",
     query,
     page,
-  });
+  };
 
   if (type === "all") {
-    params.set("include_adult", "false");
+    params.include_adult = "false";
   }
 
   try {
-    const url = `${TMDB_BASE}/${endpoint}?${params}`;
-    const res = await fetch(url, {
-      headers: { accept: "application/json" },
-      next: { revalidate: ttlForType(type) / 1000 },
+    const res = await tmdbFetch(endpoint, params, {
+      revalidate: ttlForType(type) / 1000,
+      retries: 2,
     });
 
     if (!res.ok) {
@@ -62,6 +58,6 @@ export async function GET(request: NextRequest) {
     }, ttlForType(type) / 1000);
   } catch (error) {
     console.error("Search API error:", error);
-    return errorResponse("Internal server error", 500);
+    return errorResponse("Search service temporarily unavailable. Please try again.", 503);
   }
 }

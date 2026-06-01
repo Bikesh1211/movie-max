@@ -54,10 +54,10 @@ const discoverItems = [
   { label: "Trailers", icon: Clapperboard, href: "/reels" },
   { label: "Clips", icon: Film, href: "/clips" },
   { label: "Reviews", icon: MessageSquare, href: "/reviews" },
-  { label: "Quotes", icon: BookOpen, href: "/quotes" },
+  // { label: "Quotes", icon: BookOpen, href: "/quotes" },
   { label: "Upcoming", icon: Calendar, href: "/upcoming" },
-  { label: "Battles", icon: Swords, href: "/battles" },
-  { label: "Pick for Me", icon: Shuffle, href: "/pick" },
+  // { label: "Battles", icon: Swords, href: "/battles" },
+  { label: "Recommend Movie", icon: Shuffle, href: "/recommend" },
 ];
 
 const socialItems = [
