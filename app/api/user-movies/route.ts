@@ -186,24 +186,37 @@ export async function POST(request: NextRequest) {
       rating,
       movieTitle: movie?.title,
       moviePoster: movie?.posterPath,
-    });
+    }).catch(() => {});
   } else if (finalStatus === "plan_to_watch") {
     logActivity(userId, "watchlist_add", {
       movieId: Number(movieId),
       movieTitle: movie?.title,
       moviePoster: movie?.posterPath,
-    });
+    }).catch(() => {});
   }
 
   let xpResult = null;
 
+  const xpPromises: Promise<unknown>[] = [];
+
   if (finalStatus === "watched") {
-    xpResult = await addXP(userId, "watch", "user_movie_entry", entry.id);
+    xpPromises.push(
+      addXP(userId, "watch", "user_movie_entry", entry.id).then((r) => {
+        if (r.awarded) xpResult = r;
+      }),
+    );
   }
 
   if (rating !== undefined && rating !== null) {
-    const ratingXp = await addXP(userId, "rating", "user_movie_entry", entry.id);
-    if (ratingXp.awarded) xpResult = ratingXp;
+    xpPromises.push(
+      addXP(userId, "rating", "user_movie_entry", entry.id).then((r) => {
+        if (r.awarded) xpResult = r;
+      }),
+    );
+  }
+
+  if (xpPromises.length > 0) {
+    Promise.all(xpPromises).catch(() => {});
   }
 
   return createdResponse(entry, xpResult ? { xp: xpResult } : undefined);

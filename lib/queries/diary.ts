@@ -4,6 +4,7 @@ import { api } from "./client";
 export const diaryKeys = {
   all: ["diary"] as const,
   entries: () => [...diaryKeys.all, "entries"] as const,
+  entriesByStatus: (status: string) => [...diaryKeys.entries(), status] as const,
   library: () => [...diaryKeys.all, "library"] as const,
   watchlist: () => [...diaryKeys.all, "watchlist"] as const,
   favorites: () => [...diaryKeys.all, "favorites"] as const,
@@ -25,11 +26,24 @@ export function useDiary(limit = 20) {
   });
 }
 
-export function useLibrary() {
+export function useUserMovies(status: string) {
   return useQuery({
-    queryKey: diaryKeys.library(),
-    queryFn: () => api<{ data: unknown[] }>("/api/user-movies"),
+    queryKey: diaryKeys.entriesByStatus(status),
+    queryFn: () =>
+      api<{ data: unknown[] }>(
+        `/api/user-movies?status=${encodeURIComponent(status)}`,
+      ),
     select: (res) => res.data,
+    staleTime: 30_000,
+  });
+}
+
+export function useUserMovieEntry(movieId: number) {
+  return useQuery({
+    queryKey: [...diaryKeys.all, "entry", movieId] as const,
+    queryFn: () => api<{ data: unknown }>(`/api/user-movies/${movieId}`),
+    select: (res) => res.data,
+    staleTime: 60_000,
   });
 }
 
