@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Box, Group, Paper, Stack, Text } from "@mantine/core";
 import { Bell, Heart, MessageCircle, UserPlus } from "lucide-react";
 
 import { EmptyState } from "@/components/ui/EmptyState";
+import { useNotifications } from "@/lib/queries/notifications";
 
 function formatTimeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -38,15 +38,8 @@ interface Notification {
 }
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch("/api/notifications")
-      .then((r) => r.json())
-      .then((json) => { setNotifications(json.data || []); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, []);
+  const { data: notificationsRaw, isLoading: loading } = useNotifications();
+  const notifications = (notificationsRaw ?? []) as Notification[];
 
   return (
     <Box maw={640} mx="auto" py="md" px="md">

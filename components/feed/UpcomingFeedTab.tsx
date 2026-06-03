@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   Anchor,
   Box,
@@ -18,6 +17,7 @@ import { Calendar, Clock, Film } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import { useUpcomingMovies } from "@/lib/queries/movies";
 
 interface UpcomingMovie {
   id: number;
@@ -85,18 +85,8 @@ function CountdownBadge({ daysUntil }: { daysUntil: number }) {
 }
 
 export function UpcomingFeedTab() {
-  const [movies, setMovies] = useState<UpcomingMovie[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch("/api/movies/upcoming")
-      .then((r) => r.json())
-      .then((json) => {
-        setMovies(json.data || []);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, []);
+  const { data: moviesRaw, isLoading: loading } = useUpcomingMovies();
+  const movies = (moviesRaw ?? []) as UpcomingMovie[];
 
   if (loading) {
     return (

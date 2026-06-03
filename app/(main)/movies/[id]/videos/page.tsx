@@ -1,31 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Box, Text, Title, Group } from "@mantine/core";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { api } from "@/lib/queries/client";
 import { MovieVideos } from "@/components/movies/MovieVideos";
 import type { TMDBVideo } from "@/lib/tmdb/types";
 
 export default function MovieVideosPage() {
   const { id } = useParams<{ id: string }>();
-  const [videos, setVideos] = useState<TMDBVideo[]>([]);
-  const [movieTitle, setMovieTitle] = useState("");
-  const [loading, setLoading] = useState(true);
+  const { data: movieData, isLoading: loading } = useQuery({
+    queryKey: ["movie-detail", id],
+    queryFn: () =>
+      api<{ data: { title: string; videos: TMDBVideo[] } }>(`/api/movies/${id}`),
+    select: (res) => res.data,
+  });
 
-  useEffect(() => {
-    fetch(`/api/movies/${id}`)
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.data) {
-          setVideos(json.data.videos || []);
-          setMovieTitle(json.data.title || "");
-        }
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, [id]);
+  const movieTitle = movieData?.title ?? "";
+  const videos = movieData?.videos ?? [];
 
   return (
     <Box maw={960} mx="auto" px="md" py="lg">

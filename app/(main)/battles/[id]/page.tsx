@@ -16,33 +16,31 @@ import {
 } from "@mantine/core";
 import { ArrowLeft, Swords } from "lucide-react";
 import Link from "next/link";
+import { useBattleDetail } from "@/lib/queries/battles";
 import { MatchupVote } from "@/components/battles/MatchupVote";
 import { MatchupResults } from "@/components/battles/MatchupResults";
 import type { BattleDetail, BattleMatchupDetail } from "@/lib/types";
 
 export default function BattleDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { data: battleData, isLoading: loading } = useBattleDetail(id);
   const [battle, setBattle] = useState<BattleDetail | null>(null);
-  const [loading, setLoading] = useState(true);
   const [currentMatchupIdx, setCurrentMatchupIdx] = useState(0);
   const [votedMatchups, setVotedMatchups] = useState<Set<string>>(new Set());
   const [votingLoading, setVotingLoading] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/battles/${id}`)
-      .then((r) => r.json())
-      .then((json) => {
-        setBattle(json.data);
-        const voted = new Set<string>(
-          (json.data?.matchups || [])
-            .filter((m: BattleMatchupDetail) => m.userVote)
-            .map((m: BattleMatchupDetail) => m.id),
-        );
-        setVotedMatchups(voted);
-      })
-      .catch(() => setBattle(null))
-      .finally(() => setLoading(false));
-  }, [id]);
+    const data = battleData as BattleDetail | null;
+    if (!data) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBattle(data);
+    const voted = new Set<string>(
+      (data.matchups || [])
+        .filter((m: BattleMatchupDetail) => m.userVote)
+        .map((m: BattleMatchupDetail) => m.id),
+    );
+    setVotedMatchups(voted);
+  }, [battleData]);
 
   async function handleVote(matchupId: string, chosenMovieId: number) {
     setVotingLoading(matchupId);

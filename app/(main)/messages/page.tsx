@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   Container,
   Title,
@@ -15,6 +14,7 @@ import {
 } from "@mantine/core";
 import { Inbox } from "lucide-react";
 import Link from "next/link";
+import { useConversations } from "@/lib/queries/messages";
 
 interface FriendUser {
   id: string;
@@ -32,16 +32,8 @@ interface Conversation {
 }
 
 export default function MessagesPage() {
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch("/api/messages")
-      .then((r) => r.json())
-      .then((json) => setConversations(json.data || []))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+  const { data: conversationsRaw, isLoading: loading } = useConversations();
+  const conversations = (conversationsRaw ?? []) as Conversation[];
 
   if (loading) {
     return (

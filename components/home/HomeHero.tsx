@@ -22,17 +22,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { tmdbImage } from "@/lib/tmdb/client";
 import { GENRES } from "@/lib/tmdb/genres";
-import type { TMDBMovieListItem } from "@/lib/tmdb/types";
-
-interface UserXPData {
-  totalXp: number;
-  level: number;
-  currentLevelXp: number;
-  nextLevelXp: number;
-  progress: number;
-  moviesWatched: number;
-  reviewsCount: number;
-}
+import { useMoviesList } from "@/lib/queries/movies";
+import { useUserXP } from "@/lib/queries/user";
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -62,37 +53,23 @@ export function HomeHero() {
   const { user, isSignedIn } = useUser();
   const displayName =
     isSignedIn && user ? user.firstName || user.username || "there" : "there";
-  const [movies, setMovies] = useState<TMDBMovieListItem[]>([]);
+  const { data: movies, isLoading: loading } = useMoviesList({ category: "trending" });
+  const { data: xpData } = useUserXP();
   const [current, setCurrent] = useState(0);
-  const [xpData, setXpData] = useState<UserXPData | null>(null);
-  const [loading, setLoading] = useState(true);
   const [paused, setPaused] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
-  useEffect(() => {
-    Promise.all([
-      fetch("/api/movies?category=trending").then((r) => r.json()),
-      isSignedIn
-        ? fetch("/api/user/xp").then((r) => r.json())
-        : Promise.resolve(null),
-    ])
-      .then(([moviesRes, xpRes]) => {
-        if (moviesRes?.data?.length > 0) setMovies(moviesRes.data);
-        if (xpRes?.data) setXpData(xpRes.data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [isSignedIn]);
+  const movieList = movies || [];
 
   useEffect(() => {
-    if (movies.length < 2 || paused) return;
+    if (movieList.length < 2 || paused) return;
     timerRef.current = setInterval(() => {
-      setCurrent((p) => (p + 1) % movies.length);
+      setCurrent((p) => (p + 1) % movieList.length);
     }, 7000);
     return () => clearInterval(timerRef.current);
-  }, [movies.length, paused]);
+  }, [movieList.length, paused]);
 
-  const movie = movies[current];
+  const movie = movieList[current];
 
   return (
     <Box
@@ -370,10 +347,10 @@ export function HomeHero() {
           ) : null}
         </Box>
 
-        {movies.length > 1 && (
+        {movieList.length > 1 && (
           <Box>
             <Group gap={8} justify="flex-start" wrap="nowrap">
-              {movies.slice(0, 7).map((m, i) => (
+              {movieList.slice(0, 7).map((m, i) => (
                 <Box
                   key={m.id}
                   component="button"

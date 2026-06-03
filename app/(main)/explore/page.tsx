@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Box, Card, Grid, Group, Image, Paper, Text, Title } from "@mantine/core";
 import { Compass, TrendingUp, Flame, Film } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
-import type { TMDBMovieListItem } from "@/lib/tmdb/types";
+import { useMoviesList } from "@/lib/queries/movies";
 
 const CATEGORIES = [
   { label: "Trending", icon: Flame, key: "trending" },
@@ -17,15 +17,7 @@ const CATEGORIES = [
 
 export default function ExplorePage() {
   const [activeCategory, setActiveCategory] = useState("trending");
-  const [movies, setMovies] = useState<TMDBMovieListItem[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch(`/api/movies?category=${activeCategory}`)
-      .then((r) => r.json())
-      .then((json) => { setMovies(json.data || []); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, [activeCategory]);
+  const { data: movies, isLoading: loading } = useMoviesList({ category: activeCategory });
 
   return (
     <Box maw={960} mx="auto" py="md" px="md">

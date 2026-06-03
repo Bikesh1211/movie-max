@@ -1,35 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Box, Text, Title, Group } from "@mantine/core";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { api } from "@/lib/queries/client";
 import { MediaGallery } from "@/components/movies/MediaGallery";
 import type { TMDBMovieImage } from "@/lib/tmdb/types";
 
 export default function TVMediaPage() {
   const { id } = useParams<{ id: string }>();
-  const [backdrops, setBackdrops] = useState<TMDBMovieImage[]>([]);
-  const [posters, setPosters] = useState<TMDBMovieImage[]>([]);
-  const [showTitle, setShowTitle] = useState("");
-  const [loading, setLoading] = useState(true);
+  const { data: showData } = useQuery({
+    queryKey: ["tv-detail", id],
+    queryFn: () => api<{ data: { name: string } }>(`/api/tv/${id}`),
+    select: (res) => res.data,
+  });
+  const { data: imagesData, isLoading: loading } = useQuery({
+    queryKey: ["tv-images", id],
+    queryFn: () =>
+      api<{ data: { backdrops: TMDBMovieImage[]; posters: TMDBMovieImage[] } }>(
+        `/api/tv/${id}/images`,
+      ),
+    select: (res) => res.data,
+  });
 
-  useEffect(() => {
-    Promise.all([
-      fetch(`/api/tv/${id}`).then((r) => r.json()),
-      fetch(`/api/tv/${id}/images`).then((r) => r.json()),
-    ])
-      .then(([showJson, imgJson]) => {
-        if (showJson.data) setShowTitle(showJson.data.name || "");
-        if (imgJson.data) {
-          setBackdrops(imgJson.data.backdrops || []);
-          setPosters(imgJson.data.posters || []);
-        }
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, [id]);
+  const showTitle = showData?.name ?? "";
+  const backdrops = imagesData?.backdrops ?? [];
+  const posters = imagesData?.posters ?? [];
 
   return (
     <Box maw={960} mx="auto" px="md" py="lg">

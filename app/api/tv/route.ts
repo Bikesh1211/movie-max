@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { cacheGet, cacheSet } from "@/lib/cache";
+import { tmdbFetch } from "@/lib/tmdb/fetch";
 import type { TMDBTVListItem } from "@/lib/tmdb/types";
 
 interface TMDBListResponse {
@@ -9,9 +10,6 @@ interface TMDBListResponse {
   total_pages: number;
   total_results: number;
 }
-
-const TMDB_BASE = "https://api.themoviedb.org/3";
-const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
 
 function cacheKey(category: string, page: string, genre?: string): string {
   if (genre) return `tmdb:tv:discover:${genre}:${page}`;
@@ -43,16 +41,21 @@ export async function GET(request: NextRequest) {
     return successResponse(cached.results, { page: cached.page, totalPages: cached.total_pages, total: cached.total_results }, ttlForCategory(category) / 1000);
   }
 
-  const params = new URLSearchParams({ api_key: API_KEY!, language: "en-US", page });
-  if (genre) params.set("with_genres", genre);
+  const params: Record<string, string> = { language: "en-US", page };
+  if (genre) params.with_genres = genre;
 
   try {
-    const res = await fetch(`${TMDB_BASE}/${endpoint}?${params}`);
-    if (!res.ok) return errorResponse("Failed to fetch TV shows");
+    const res = await tmdbFetch(endpoint, params);
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.error(`[TMDB] ${endpoint} returned ${res.status}: ${text.slice(0, 200)}`);
+      return errorResponse("Failed to fetch TV shows");
+    }
     const data: TMDBListResponse = await res.json();
     cacheSet(cKey, data, ttlForCategory(category));
     return successResponse(data.results, { page: data.page, totalPages: data.total_pages, total: data.total_results }, ttlForCategory(category) / 1000);
-  } catch {
+  } catch (error) {
+    console.error(`[TMDB] ${endpoint} failed:`, error);
     return errorResponse("Failed to fetch TV shows");
   }
 }
