@@ -14,7 +14,7 @@ const actions = [
 
 export function QuickActionBar() {
   return (
-    <Box px="md" maw={1200} mx="auto" mt={-24} style={{ position: "relative", zIndex: 2 }}>
+    <Box px="md" maw={1200} mx="auto" mt={20}>
       <Box
         style={{
           overflowX: "auto",
