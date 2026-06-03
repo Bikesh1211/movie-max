@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "./client";
+import type { TMDBTVListItem } from "@/lib/tmdb/types";
 
 const BASE = "/api/tv";
 
@@ -16,6 +17,7 @@ export interface TVListParams {
   category?: string;
   genre?: string;
   page?: number;
+  query?: string;
 }
 
 export function tvListOptions(params: TVListParams) {
@@ -23,12 +25,13 @@ export function tvListOptions(params: TVListParams) {
   if (params.category) qs.set("category", params.category);
   if (params.genre) qs.set("genre", params.genre);
   if (params.page) qs.set("page", String(params.page));
+  if (params.query) qs.set("query", params.query);
   const search = qs.toString();
 
   return queryOptions({
     queryKey: tvKeys.list(params as Record<string, string | undefined>),
     queryFn: () =>
-      api<{ data: unknown[] }>(`${BASE}${search ? `?${search}` : ""}`),
+      api<{ data: TMDBTVListItem[] }>(`${BASE}${search ? `?${search}` : ""}`),
     select: (res) => res.data,
     staleTime: params.category === "trending" ? 180_000 : 300_000,
   });

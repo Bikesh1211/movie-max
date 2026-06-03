@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   ActionIcon,
@@ -151,6 +151,7 @@ export default function MovieDetailsPage() {
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [reviewText, setReviewText] = useState("");
+  const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
   const reviewRef = useRef<HTMLDivElement>(null);
   const [recommendOpen, setRecommendOpen] = useState(false);
   const [facts, setFacts] = useState<MovieFact[]>([]);
@@ -213,6 +214,27 @@ export default function MovieDetailsPage() {
 
   const openRecommend = () => setRecommendOpen(true);
 
+  const loadReviews = useCallback(() => {
+    setReviewsLoading(true);
+    fetch(`/api/reviews?movieId=${id}&limit=20`)
+      .then((r) => r.json())
+      .then((json) => {
+        const list: ReviewItem[] = json.data || [];
+        setReviews(list);
+        if (json.myReview) {
+          setReviewText(json.myReview.content);
+          setRating(json.myReview.rating);
+          setEditingReviewId(json.myReview.id);
+        }
+        setReviewsLoading(false);
+      })
+      .catch(() => setReviewsLoading(false));
+  }, [id]);
+
+  useEffect(() => {
+    loadReviews();
+  }, [loadReviews]);
+
   const sendRecommendation = useCallback(
     (friendId: string) => {
       sendRecommendationMutation.mutate(
@@ -237,16 +259,14 @@ export default function MovieDetailsPage() {
           if (json.xp) triggerXpGain(json.xp);
           setReviewText("");
           setRating(0);
+          setEditingReviewId(null);
           setReviewsLoading(true);
           fetchNextWatch();
-          fetch(`/api/reviews?movieId=${id}&limit=20`)
-            .then((r) => r.json())
-            .then((json) => { setReviews(json.data || []); setReviewsLoading(false); })
-            .catch(() => setReviewsLoading(false));
+          loadReviews();
         },
       },
     );
-  }, [reviewText, rating, movieId, id, submitReviewMutation, triggerXpGain, fetchNextWatch]);
+  }, [reviewText, rating, movieId, id, submitReviewMutation, triggerXpGain, fetchNextWatch, loadReviews]);
 
   const isPending = addMovieMutation.isPending || deleteMovieMutation.isPending;
   const isRecommending = sendRecommendationMutation.isPending;
@@ -802,7 +822,24 @@ export default function MovieDetailsPage() {
             )}
 
             <Paper p="md" radius="md" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
-              <Text fw={600} size="sm" mb="sm">Write a Review</Text>
+              <Group justify="space-between" mb="sm">
+                <Text fw={600} size="sm">{editingReviewId ? "Edit Your Review" : "Write a Review"}</Text>
+                {editingReviewId && (
+                  <Button
+                    variant="subtle"
+                    size="xs"
+                    color="gray"
+                    radius="xl"
+                    onClick={() => {
+                      setReviewText("");
+                      setRating(0);
+                      setEditingReviewId(null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </Group>
               <Group gap={4} mb="sm">
                 {[1, 2, 3, 4, 5].map((s) => (
                   <ActionIcon
@@ -845,7 +882,7 @@ export default function MovieDetailsPage() {
                   disabled={!reviewText.trim() || !rating}
                   onClick={handleSubmitReview}
                 >
-                  Post Review
+                  {editingReviewId ? "Update Review" : "Post Review"}
                 </Button>
               </Group>
             </Paper>
