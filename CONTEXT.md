@@ -8,9 +8,9 @@
 
 ## Navigation
 
-- **Primary Navigation (mobile)**: Bottom tab bar — Menu (hamburger) | Home | Create (+) | Notifications | Profile. Menu button slides open the full sidebar drawer with all navigation links (Discover, Social, Library groups) — same as desktop.
-- **Create (+)**: Central, prominent gradient pill in the bottom nav bar for posting reviews, reels, and content.
-- **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Items grouped: Discover (Home, Movies, Trailers, Clips, Reviews, Quotes, Upcoming, Battles, Explore), Social (Messages, Notifications), Library, Profile. Hybrid — bottom tabs on mobile, sidebar on desktop.
+- **Primary Navigation (mobile)**: Grounded bottom bar — ☰ | Home | Clips | Create | Messages | Search | Profile. Menu button slides open the full sidebar drawer with all navigation links (Discover, Social, Library groups) — same as desktop. Labels hidden, icons-only with active color state.
+- **Create (+)**: Center tab in the bottom nav bar for posting reviews, reels, and content.
+- **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Items grouped: Discover (Home, Search, Movies, TV Shows, Trailers, Clips, Reviews, Upcoming, Recommend Movie), Social (Friends, Messages, Notifications), Library, Profile. Hybrid — bottom tabs on mobile, sidebar on desktop.
 
 ## Notifications
 

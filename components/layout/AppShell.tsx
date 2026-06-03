@@ -37,7 +37,7 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
           collapsed: { mobile: true, desktop: false },
         }}
         footer={{
-          height: isDesktop ? 0 : 80,
+          height: isDesktop ? 0 : 68,
         }}
         padding={0}
         transitionDuration={250}
