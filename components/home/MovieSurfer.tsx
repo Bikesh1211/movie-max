@@ -10,10 +10,15 @@ import {
   Text,
   Title,
   Badge,
+  Select,
+  ActionIcon,
+  Tooltip,
 } from "@mantine/core";
-import { Waves, Star } from "lucide-react";
+import { Waves, Star, RotateCcw, Filter } from "lucide-react";
 import Link from "next/link";
 import { useContentFilter } from "@/lib/hooks/useContentFilter";
+import { RATING_LEVELS } from "@/lib/content-filter";
+import { GENRES } from "@/lib/tmdb/genres";
 
 const IMG_BASE = "https://image.tmdb.org/t/p";
 
@@ -26,29 +31,54 @@ interface MoviePoster {
   genreIds: number[];
 }
 
-const GENRE_NAMES: Record<number, string> = {
-  28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy",
-  80: "Crime", 99: "Documentary", 18: "Drama", 10751: "Family",
-  14: "Fantasy", 36: "History", 27: "Horror", 10402: "Music",
-  9648: "Mystery", 10749: "Romance", 878: "Sci-Fi", 10770: "TV Movie",
-  53: "Thriller", 10752: "War", 37: "Western",
-};
+const GENRE_NAMES: Record<number, string> = Object.fromEntries(
+  GENRES.map((g) => [g.id, g.name]),
+);
 
 const PAGE_SIZE = 20;
 
+const SORT_OPTIONS = [
+  { value: "popularity.desc", label: "Popularity" },
+  { value: "vote_average.desc", label: "Rating" },
+  { value: "primary_release_date.desc", label: "Newest" },
+  { value: "primary_release_date.asc", label: "Oldest" },
+];
+
+const currentYear = new Date().getFullYear();
+const YEAR_OPTIONS = [
+  { value: "", label: "Any Year" },
+  ...Array.from({ length: 20 }, (_, i) => ({
+    value: String(currentYear - i),
+    label: String(currentYear - i),
+  })),
+];
+
 export function MovieSurfer() {
-  const maxRating = useContentFilter();
+  const savedMaxRating = useContentFilter();
+  const [maxRating, setMaxRating] = useState(savedMaxRating);
+  const [year, setYear] = useState("");
+  const [genre, setGenre] = useState("");
+  const [sortBy, setSortBy] = useState("popularity.desc");
+
   const [movies, setMovies] = useState<MoviePoster[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
   const sentinelRef = useRef<HTMLDivElement>(null);
+
+  const filtersActive = maxRating !== savedMaxRating || !!year || !!genre || sortBy !== "popularity.desc";
+  const filterKey = `${maxRating}-${year}-${genre}-${sortBy}`;
+
+  useEffect(() => {
+    setMaxRating(savedMaxRating);
+  }, [savedMaxRating]);
 
   useEffect(() => {
     setMovies([]);
     setPage(1);
     setHasMore(true);
-  }, [maxRating]);
+  }, [filterKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,6 +89,9 @@ export function MovieSurfer() {
       page: String(page),
     });
     if (maxRating) params.set("maxRating", maxRating);
+    if (year) params.set("year", year);
+    if (genre) params.set("genre", genre);
+    if (sortBy) params.set("sort_by", sortBy);
 
     fetch(`/api/movies?${params}`)
       .then((r) => r.json())
@@ -75,11 +108,12 @@ export function MovieSurfer() {
         setMovies((prev) => (page === 1 ? results : [...prev, ...results]));
         setHasMore(results.length === PAGE_SIZE);
         setLoading(false);
+        setInitialLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch(() => { setLoading(false); setInitialLoading(false); });
 
     return () => { cancelled = true; };
-  }, [page, maxRating]);
+  }, [page, filterKey, maxRating, year, genre, sortBy]);
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -98,9 +132,16 @@ export function MovieSurfer() {
     return () => observer.disconnect();
   }, [hasMore, loading]);
 
+  function resetFilters() {
+    setMaxRating(savedMaxRating);
+    setYear("");
+    setGenre("");
+    setSortBy("popularity.desc");
+  }
+
   return (
     <Box px="md" maw={1200} mx="auto" mt="xl">
-      <Group gap="sm" mb="md">
+      <Group gap="sm" mb="lg">
         <Box
           style={{
             width: 32,
@@ -121,6 +162,70 @@ export function MovieSurfer() {
           Keep scrolling to discover more
         </Text>
       </Group>
+
+      <Box
+        p="sm"
+        mb="lg"
+        style={{
+          borderRadius: 12,
+          border: "1px solid var(--mantine-color-cineSphereDark-4)",
+          background: "var(--mantine-color-cineSphereDark-1)",
+        }}
+      >
+        <Group gap="xs" wrap="wrap">
+          <Filter size={14} style={{ flexShrink: 0 }} color="var(--mantine-color-dimmed)" />
+
+          <Select
+            value={maxRating}
+            onChange={(val) => setMaxRating(val || savedMaxRating)}
+            data={RATING_LEVELS.map((r) => ({ value: r.value, label: r.label }))}
+            size="xs"
+            w={90}
+            comboboxProps={{ withinPortal: false }}
+          />
+
+          <Select
+            value={year}
+            onChange={(val) => setYear(val || "")}
+            data={YEAR_OPTIONS}
+            size="xs"
+            w={110}
+            comboboxProps={{ withinPortal: false }}
+          />
+
+          <Select
+            value={genre}
+            onChange={(val) => setGenre(val || "")}
+            data={[{ value: "", label: "All Genres" }, ...GENRES.map((g) => ({ value: String(g.id), label: g.name }))]}
+            size="xs"
+            w={140}
+            comboboxProps={{ withinPortal: false }}
+            searchable
+          />
+
+          <Select
+            value={sortBy}
+            onChange={(val) => setSortBy(val || "popularity.desc")}
+            data={SORT_OPTIONS}
+            size="xs"
+            w={120}
+            comboboxProps={{ withinPortal: false }}
+          />
+
+          {filtersActive && (
+            <Tooltip label="Reset filters">
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="sm"
+                onClick={resetFilters}
+              >
+                <RotateCcw size={14} />
+              </ActionIcon>
+            </Tooltip>
+          )}
+        </Group>
+      </Box>
 
       <SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5, xl: 6 }} spacing="md">
         {movies.map((m) => (
@@ -164,7 +269,13 @@ export function MovieSurfer() {
 
       <div ref={sentinelRef} style={{ height: 1 }} />
 
-      {loading && (
+      {initialLoading && (
+        <Text ta="center" c="dimmed" py="md" size="sm">
+          Loading movies...
+        </Text>
+      )}
+
+      {loading && !initialLoading && (
         <Text ta="center" c="dimmed" py="md" size="sm">
           Loading more movies...
         </Text>
@@ -173,6 +284,12 @@ export function MovieSurfer() {
       {!hasMore && !loading && movies.length > 0 && (
         <Text ta="center" c="dimmed" py="md" size="sm">
           You've seen them all!
+        </Text>
+      )}
+
+      {!initialLoading && movies.length === 0 && (
+        <Text ta="center" c="dimmed" py="xl" size="sm">
+          No movies match your filters
         </Text>
       )}
     </Box>

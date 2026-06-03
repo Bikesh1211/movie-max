@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { tmdbFetch } from "@/lib/tmdb/fetch";
+import { filterTMDBResults } from "@/lib/content-filter-server";
+import { DEFAULT_MAX_RATING } from "@/lib/content-filter";
 import type { TMDBMovieListItem } from "@/lib/tmdb/types";
 
 interface TMDBListResponse {
@@ -11,10 +13,13 @@ interface TMDBListResponse {
   total_results: number;
 }
 
-function cacheKey(category: string, page: string, genre?: string, query?: string): string {
-  if (query) return `tmdb:search:${query}:${page}`;
-  if (genre) return `tmdb:discover:${genre}:${page}`;
-  return `tmdb:${category}:${page}`;
+function cacheKey(category: string, page: string, maxRating: string, genre?: string, query?: string, year?: string, sortBy?: string): string {
+  const parts = [category, page, maxRating];
+  if (query) parts.push(`q:${query}`);
+  if (genre) parts.push(`g:${genre}`);
+  if (year) parts.push(`y:${year}`);
+  if (sortBy) parts.push(`s:${sortBy}`);
+  return `tmdb:${parts.join(":")}`;
 }
 
 function ttlForCategory(category: string, query?: string): number {
@@ -29,17 +34,16 @@ export async function GET(request: NextRequest) {
   const genre = searchParams.get("genre");
   const category = searchParams.get("category") || "trending";
   const page = String(Number(searchParams.get("page")) || 1);
+  const maxRating = searchParams.get("maxRating") || DEFAULT_MAX_RATING;
+  const year = searchParams.get("year");
+  const sortBy = searchParams.get("sort_by");
 
   const endpoint =
     query ? "search/movie"
-    : genre ? "discover/movie"
-    : category === "popular" ? "movie/popular"
-    : category === "now_playing" ? "movie/now_playing"
-    : category === "top_rated" ? "movie/top_rated"
     : category === "upcoming" ? "movie/upcoming"
-    : "trending/movie/day";
+    : "discover/movie";
 
-  const cKey = cacheKey(category, page, genre || undefined, query || undefined);
+  const cKey = cacheKey(category, page, maxRating, genre || undefined, query || undefined, year || undefined, sortBy || undefined);
   const cached = cacheGet<TMDBListResponse>(cKey);
   if (cached) {
     return successResponse(cached.results, { page: cached.page, totalPages: cached.total_pages, total: cached.total_results }, ttlForCategory(category, query || undefined) / 1000);
@@ -48,6 +52,15 @@ export async function GET(request: NextRequest) {
   const params: Record<string, string> = { language: "en-US", page };
   if (query) params.query = query;
   if (genre) params.with_genres = genre;
+  if (year) params.primary_release_year = year;
+  if (sortBy) params.sort_by = sortBy;
+  params.include_adult = maxRating === "NC-17" ? "true" : "false";
+
+  if (endpoint === "discover/movie") {
+    if (!sortBy) params.sort_by = "popularity.desc";
+    params["vote_count.gte"] = "200";
+    params["vote_average.gte"] = "5.0";
+  }
 
   try {
     const res = await tmdbFetch(endpoint, params);
@@ -57,8 +70,9 @@ export async function GET(request: NextRequest) {
       return errorResponse("Failed to fetch movies");
     }
     const data: TMDBListResponse = await res.json();
-    cacheSet(cKey, data, ttlForCategory(category, query || undefined));
-    return successResponse(data.results, { page: data.page, totalPages: data.total_pages, total: data.total_results }, ttlForCategory(category, query || undefined) / 1000);
+    const results = await filterTMDBResults(data.results, maxRating);
+    cacheSet(cKey, { ...data, results }, ttlForCategory(category, query || undefined));
+    return successResponse(results, { page: data.page, totalPages: data.total_pages, total: data.total_results }, ttlForCategory(category, query || undefined) / 1000);
   } catch (error) {
     console.error(`[TMDB] ${endpoint} failed:`, error);
     return errorResponse("Failed to fetch movies");
