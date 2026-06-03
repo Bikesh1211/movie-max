@@ -5,24 +5,20 @@ import {
   ActionIcon,
   Box,
   Divider,
-  Group,
   NavLink,
   Stack,
   Text,
   Tooltip,
-  UnstyledButton,
   useMantineColorScheme,
 } from "@mantine/core";
 import {
   Bell,
-  BookMarked,
-  BookOpen,
   Bookmark,
   Calendar,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clapperboard,
+  Compass,
   Film,
   Home,
   LogIn,
@@ -30,11 +26,9 @@ import {
   Mail,
   MessageSquare,
   Moon,
-  Plus,
   Search,
   Shuffle,
   Sun,
-  Swords,
   Tv,
   User,
   Users,
@@ -42,7 +36,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
 
 interface SidebarProps {
   desktopOpened: boolean;
@@ -59,9 +52,9 @@ const discoverItems = [
   { label: "Clips", icon: Film, href: "/clips" },
   { label: "Reviews", icon: MessageSquare, href: "/reviews" },
   // { label: "Quotes", icon: BookOpen, href: "/quotes" },
-  { label: "Upcoming", icon: Calendar, href: "/upcoming" },
+  // { label: "Upcoming", icon: Calendar, href: "/upcoming" },
   // { label: "Battles", icon: Swords, href: "/battles" },
-  { label: "Recommend Movie", icon: Shuffle, href: "/recommend" },
+  { label: "Recommend", icon: Shuffle, href: "/recommend" },
 ];
 
 const socialItems = [
@@ -85,12 +78,6 @@ export function AppSidebar({
   const clerk = useClerk();
   const { colorScheme, toggleColorScheme } = useMantineColorScheme();
   const isDark = colorScheme === "dark";
-
-  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
-
-  const toggleSection = (section: string) => {
-    setCollapsedSections((prev) => ({ ...prev, [section]: !prev[section] }));
-  };
 
   const closeMobile = () => {
     onCloseMobile?.();
@@ -136,149 +123,115 @@ export function AppSidebar({
 
         <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
           {desktopOpened ? (
-            <UnstyledButton onClick={() => toggleSection("discover")} px="sm" py={4} style={{ borderRadius: "var(--mantine-radius-md)" }}>
-              <Group gap={4} wrap="nowrap">
-                {collapsedSections.discover ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                <Text size="xs" fw={600} c="dimmed" style={{ letterSpacing: 1, textTransform: "uppercase" }}>
-                  Discover
-                </Text>
-              </Group>
-            </UnstyledButton>
+            <>
+              <NavLink
+                label="Discover"
+                leftSection={<Compass size={20} />}
+                defaultOpened
+                variant="filled"
+                style={{ borderRadius: "var(--mantine-radius-md)" }}
+                p="sm"
+                childrenOffset={8}
+              >
+                {discoverItems.map((item) => (
+                  <NavLink
+                    key={item.href}
+                    component={Link}
+                    href={item.href}
+                    onClick={closeMobile}
+                    label={item.label}
+                    leftSection={<item.icon size={18} />}
+                    active={pathname === item.href}
+                    variant="filled"
+                    color={pathname === item.href ? "cineSphereViolet" : undefined}
+                    style={{ borderRadius: "var(--mantine-radius-md)" }}
+                    p="sm"
+                  />
+                ))}
+              </NavLink>
+
+              <Divider my="sm" />
+
+              <NavLink
+                label="Social"
+                leftSection={<Users size={20} />}
+                defaultOpened
+                variant="filled"
+                style={{ borderRadius: "var(--mantine-radius-md)" }}
+                p="sm"
+                childrenOffset={8}
+              >
+                {socialItems.map((item) => (
+                  <NavLink
+                    key={item.href}
+                    component={Link}
+                    href={item.href}
+                    onClick={closeMobile}
+                    label={item.label}
+                    leftSection={<item.icon size={18} />}
+                    active={pathname === item.href}
+                    variant="filled"
+                    color={pathname === item.href ? "cineSphereViolet" : undefined}
+                    style={{ borderRadius: "var(--mantine-radius-md)" }}
+                    p="sm"
+                  />
+                ))}
+              </NavLink>
+
+              <Divider my="sm" />
+
+              <NavLink
+                label="Library"
+                leftSection={<Bookmark size={20} />}
+                defaultOpened
+                variant="filled"
+                style={{ borderRadius: "var(--mantine-radius-md)" }}
+                p="sm"
+                childrenOffset={8}
+              >
+                {libraryItems.map((item) => (
+                  <NavLink
+                    key={item.href}
+                    component={Link}
+                    href={item.href}
+                    onClick={closeMobile}
+                    label={item.label}
+                    leftSection={<item.icon size={18} />}
+                    active={pathname === item.href.split("?")[0]}
+                    variant="filled"
+                    color={pathname === item.href.split("?")[0] ? "cineSphereViolet" : undefined}
+                    style={{ borderRadius: "var(--mantine-radius-md)" }}
+                    p="sm"
+                  />
+                ))}
+              </NavLink>
+
+              {/* <Divider my="sm" />
+              <DiscoveryHubGroup desktopOpened={desktopOpened} closeMobile={closeMobile} pathname={pathname} /> */}
+            </>
           ) : (
-            <Text size="xs" fw={600} c="dimmed" px="sm" pb={4} style={{ letterSpacing: 1, textTransform: "uppercase" }}>
-              {""}
-            </Text>
+            <>
+              {[...discoverItems, ...socialItems, ...libraryItems].map((item) => {
+                const isActive = pathname === item.href;
+                return (
+                  <Tooltip key={item.href} label={item.label} position="right" offset={8}>
+                    <NavLink
+                      component={Link}
+                      href={item.href}
+                      onClick={closeMobile}
+                      leftSection={<item.icon size={20} />}
+                      active={isActive}
+                      variant="filled"
+                      color={isActive ? "cineSphereViolet" : undefined}
+                      style={{ borderRadius: "var(--mantine-radius-md)" }}
+                      p="sm"
+                    />
+                  </Tooltip>
+                );
+              })}
+              {/* <DiscoveryHubGroup desktopOpened={desktopOpened} closeMobile={closeMobile} pathname={pathname} /> */}
+            </>
           )}
-          {(!collapsedSections.discover || !desktopOpened) && discoverItems.map((item) => {
-            const isActive = pathname === item.href;
-            const link = (
-              <NavLink
-                key={item.href}
-                component={Link}
-                href={item.href}
-                onClick={closeMobile}
-                label={desktopOpened ? item.label : undefined}
-                leftSection={<item.icon size={20} />}
-                active={isActive}
-                variant="filled"
-                color={isActive ? "cineSphereViolet" : undefined}
-                style={{ borderRadius: "var(--mantine-radius-md)" }}
-                p="sm"
-              />
-            );
-
-            if (!desktopOpened) {
-              return (
-                <Tooltip
-                  key={item.href}
-                  label={item.label}
-                  position="right"
-                  offset={8}
-                >
-                  {link}
-                </Tooltip>
-              );
-            }
-            return link;
-          })}
-        </Stack>
-
-        <Divider my="sm" />
-
-        <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
-          {desktopOpened ? (
-            <UnstyledButton onClick={() => toggleSection("social")} px="sm" py={4} style={{ borderRadius: "var(--mantine-radius-md)" }}>
-              <Group gap={4} wrap="nowrap">
-                {collapsedSections.social ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                <Text size="xs" fw={600} c="dimmed" style={{ letterSpacing: 1, textTransform: "uppercase" }}>
-                  Social
-                </Text>
-              </Group>
-            </UnstyledButton>
-          ) : (
-            <Text size="xs" fw={600} c="dimmed" px="sm" pb={4} style={{ letterSpacing: 1, textTransform: "uppercase" }}>
-              {""}
-            </Text>
-          )}
-          {(!collapsedSections.social || !desktopOpened) && socialItems.map((item) => {
-            const isActive = pathname === item.href;
-            const link = (
-              <NavLink
-                key={item.href}
-                component={Link}
-                href={item.href}
-                onClick={closeMobile}
-                label={desktopOpened ? item.label : undefined}
-                leftSection={<item.icon size={20} />}
-                active={isActive}
-                variant="filled"
-                color={isActive ? "cineSphereViolet" : undefined}
-                style={{ borderRadius: "var(--mantine-radius-md)" }}
-                p="sm"
-              />
-            );
-
-            if (!desktopOpened) {
-              return (
-                <Tooltip
-                  key={item.href}
-                  label={item.label}
-                  position="right"
-                  offset={8}
-                >
-                  {link}
-                </Tooltip>
-              );
-            }
-            return link;
-          })}
-        </Stack>
-
-        <Divider my="sm" />
-
-        <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
-          {desktopOpened ? (
-            <UnstyledButton onClick={() => toggleSection("library")} px="sm" py={4} style={{ borderRadius: "var(--mantine-radius-md)" }}>
-              <Group gap={4} wrap="nowrap">
-                {collapsedSections.library ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                <Text size="xs" fw={600} c="dimmed" style={{ letterSpacing: 1, textTransform: "uppercase" }}>
-                  Library
-                </Text>
-              </Group>
-            </UnstyledButton>
-          ) : null}
-          {(!collapsedSections.library || !desktopOpened) && libraryItems.map((item) => {
-            const isActive = pathname === item.href.split("?")[0];
-            const link = (
-              <NavLink
-                key={item.href}
-                component={Link}
-                href={item.href}
-                onClick={closeMobile}
-                label={desktopOpened ? item.label : undefined}
-                leftSection={<item.icon size={20} />}
-                active={isActive}
-                variant="filled"
-                color={isActive ? "cineSphereViolet" : undefined}
-                style={{ borderRadius: "var(--mantine-radius-md)" }}
-                p="sm"
-              />
-            );
-
-            if (!desktopOpened) {
-              return (
-                <Tooltip
-                  key={item.href}
-                  label={item.label}
-                  position="right"
-                  offset={8}
-                >
-                  {link}
-                </Tooltip>
-              );
-            }
-            return link;
-          })}
         </Stack>
       </Box>
 
@@ -318,3 +271,67 @@ export function AppSidebar({
     </Stack>
   );
 }
+
+/* const discoveryHubLinks = [
+  { label: "Genres", icon: Film, href: "/discover?tab=genres" },
+  { label: "Studios", icon: Building2, href: "/discover?tab=studios" },
+  { label: "Franchises", icon: Library, href: "/discover?tab=collections" },
+  { label: "Universes", icon: Globe, href: "/discover?tab=universes" },
+];
+
+function DiscoveryHubGroup({
+  desktopOpened,
+  closeMobile,
+  pathname,
+}: {
+  desktopOpened: boolean;
+  closeMobile: () => void;
+  pathname: string;
+}) {
+  if (!desktopOpened) {
+    return (
+      <Tooltip label="Browse" position="right" offset={8}>
+        <NavLink
+          component={Link}
+          href="/discover"
+          onClick={closeMobile}
+          leftSection={<Compass size={20} />}
+          variant="filled"
+          style={{ borderRadius: "var(--mantine-radius-md)" }}
+          p="sm"
+        />
+      </Tooltip>
+    );
+  }
+
+  return (
+    <NavLink
+      label="Browse"
+      leftSection={<Compass size={20} />}
+      defaultOpened={false}
+      variant="filled"
+      style={{ borderRadius: "var(--mantine-radius-md)" }}
+      p="sm"
+      childrenOffset={8}
+    >
+      {discoveryHubLinks.map((item) => {
+        const isActive = pathname === item.href;
+        return (
+          <NavLink
+            key={item.href}
+            component={Link}
+            href={item.href}
+            onClick={closeMobile}
+            label={item.label}
+            leftSection={<item.icon size={18} />}
+            active={isActive}
+            variant="filled"
+            color={isActive ? "cineSphereViolet" : undefined}
+            style={{ borderRadius: "var(--mantine-radius-md)" }}
+            p="sm"
+          />
+        );
+      })}
+    </NavLink>
+  );
+} */

@@ -498,3 +498,210 @@ export const xpLogs = pgTable(
     userIdIdx: index("xp_logs_user_id_idx").on(table.userId),
   }),
 );
+
+// ─── Genres (normalized from TMDB) ───
+export const genres = pgTable("genres", {
+  id: integer("id").primaryKey(),
+  name: text("name").notNull(),
+});
+
+// ─── Movie-Genre junction ───
+export const movieGenres = pgTable(
+  "movie_genres",
+  {
+    movieId: integer("movie_id")
+      .notNull()
+      .references(() => movies.id, { onDelete: "cascade" }),
+    genreId: integer("genre_id")
+      .notNull()
+      .references(() => genres.id, { onDelete: "cascade" }),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.movieId, table.genreId] }),
+    genreIdx: index("movie_genres_genre_idx").on(table.genreId),
+  }),
+);
+
+// ─── Production Companies (studios + production companies from TMDB) ───
+export const productionCompanies = pgTable("production_companies", {
+  id: integer("id").primaryKey(),
+  name: text("name").notNull(),
+  logoPath: text("logo_path"),
+  originCountry: text("origin_country"),
+  isStudio: boolean("is_studio").notNull().default(false),
+});
+
+// ─── Movie-Company junction ───
+export const movieCompanies = pgTable(
+  "movie_companies",
+  {
+    movieId: integer("movie_id")
+      .notNull()
+      .references(() => movies.id, { onDelete: "cascade" }),
+    companyId: integer("company_id")
+      .notNull()
+      .references(() => productionCompanies.id, { onDelete: "cascade" }),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.movieId, table.companyId] }),
+    companyIdx: index("movie_companies_company_idx").on(table.companyId),
+  }),
+);
+
+// ─── Collections (TMDB collections → franchises/series) ───
+export const collections = pgTable("collections", {
+  id: integer("id").primaryKey(),
+  name: text("name").notNull(),
+  posterPath: text("poster_path"),
+  backdropPath: text("backdrop_path"),
+  overview: text("overview"),
+});
+
+// ─── Movie-Collection junction ───
+export const movieCollections = pgTable(
+  "movie_collections",
+  {
+    movieId: integer("movie_id")
+      .notNull()
+      .references(() => movies.id, { onDelete: "cascade" }),
+    collectionId: integer("collection_id")
+      .notNull()
+      .references(() => collections.id, { onDelete: "cascade" }),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.movieId, table.collectionId] }),
+    collectionIdx: index("movie_collections_collection_idx").on(table.collectionId),
+  }),
+);
+
+// ─── People (actors, directors, crew from TMDB) ───
+export const people = pgTable("people", {
+  id: integer("id").primaryKey(),
+  name: text("name").notNull(),
+  profilePath: text("profile_path"),
+  biography: text("biography"),
+  knownForDepartment: text("known_for_department"),
+  popularity: real("popularity").notNull().default(0),
+});
+
+// ─── Movie Cast junction ───
+export const movieCast = pgTable(
+  "movie_cast",
+  {
+    movieId: integer("movie_id")
+      .notNull()
+      .references(() => movies.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    character: text("character"),
+    order: integer("order").notNull().default(0),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.movieId, table.personId, table.character] }),
+    personCastIdx: index("movie_cast_person_idx").on(table.personId),
+    movieCastIdx: index("movie_cast_movie_idx").on(table.movieId),
+  }),
+);
+
+// ─── Movie Crew junction ───
+export const movieCrew = pgTable(
+  "movie_crew",
+  {
+    movieId: integer("movie_id")
+      .notNull()
+      .references(() => movies.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    job: text("job").notNull(),
+    department: text("department"),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.movieId, table.personId, table.job] }),
+    personCrewIdx: index("movie_crew_person_idx").on(table.personId),
+    movieCrewIdx: index("movie_crew_movie_idx").on(table.movieId),
+    directorIdx: index("movie_crew_director_idx").on(table.personId, table.job),
+  }),
+);
+
+// ─── Languages (ISO 639-1 lookup) ───
+export const languages = pgTable("languages", {
+  code: text("code").primaryKey(),
+  name: text("name").notNull(),
+  englishName: text("english_name").notNull(),
+});
+
+// ─── Movie-Language junction ───
+export const movieLanguages = pgTable(
+  "movie_languages",
+  {
+    movieId: integer("movie_id")
+      .notNull()
+      .references(() => movies.id, { onDelete: "cascade" }),
+    languageCode: text("language_code")
+      .notNull()
+      .references(() => languages.code, { onDelete: "cascade" }),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.movieId, table.languageCode] }),
+    languageIdx: index("movie_languages_language_idx").on(table.languageCode),
+  }),
+);
+
+// ─── Universes (curated: MCU, DC, MonsterVerse, etc.) ───
+export const universes = pgTable("universes", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  name: text("name").notNull(),
+  slug: text("slug").unique().notNull(),
+  description: text("description"),
+  logoUrl: text("logo_url"),
+  bannerUrl: text("banner_url"),
+  color: text("color"),
+  ...timestamps,
+});
+
+// ─── Universe-Collections mapping ───
+export const universeCollections = pgTable(
+  "universe_collections",
+  {
+    universeId: text("universe_id")
+      .notNull()
+      .references(() => universes.id, { onDelete: "cascade" }),
+    collectionId: integer("collection_id")
+      .notNull()
+      .references(() => collections.id, { onDelete: "cascade" }),
+    order: integer("order").notNull().default(0),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.universeId, table.collectionId] }),
+  }),
+);
+
+// ─── Entity Follows (polymorphic follows for discovery entities) ───
+export const entityFollows = pgTable(
+  "entity_follows",
+  {
+    id: text("id")
+      .primaryKey()
+      .$default(() => createId()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    entityType: text("entity_type", {
+      enum: ["universe", "collection", "company", "person", "genre"],
+    }).notNull(),
+    entityId: text("entity_id").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    userEntityIdx: uniqueIndex("entity_follows_user_entity_idx").on(
+      table.userId,
+      table.entityType,
+      table.entityId,
+    ),
+    entityIdx: index("entity_follows_entity_idx").on(table.entityType, table.entityId),
+  }),
+);
