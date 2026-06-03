@@ -69,6 +69,8 @@ export const movies = pgTable("movies", {
   genres: jsonb("genres").$type<{ id: number; name: string }[]>(),
   trailerKey: text("trailer_key"),
   trailerName: text("trailer_name"),
+  adult: boolean("adult").notNull().default(false),
+  certification: text("certification"),
   ...timestamps,
 });
 

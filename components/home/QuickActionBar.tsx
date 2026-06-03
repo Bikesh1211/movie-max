@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Group, Text } from "@mantine/core";
-import { Dice1, Flame, Star, Clock, Sparkles } from "lucide-react";
+import { Dice1, Flame, Star, Clock, Sparkles, Waves } from "lucide-react";
 import Link from "next/link";
 
 const actions = [
@@ -10,6 +10,7 @@ const actions = [
   { label: "Top Rated", icon: Star, href: "/movies?tab=top_rated", color: "#F59E0B" },
   { label: "Upcoming", icon: Clock, href: "/movies?tab=upcoming", color: "#3b82f6" },
   { label: "New & Popular", icon: Sparkles, href: "/explore", color: "#7C3AED" },
+  { label: "Movie Surfer", icon: Waves, href: "/surfer", color: "#06b6d4" },
 ];
 
 export function QuickActionBar() {
