@@ -174,16 +174,16 @@
   opacity: 1 !important;
 }
 
-/* ─── Premium Mobile Navigation ─── */
+/* ─── Precision Bottom Navigation ─── */
 
 :root {
-  --nav-glass-bg: rgba(255, 255, 255, 0.82);
-  --nav-glass-border: rgba(0, 0, 0, 0.06);
-  --nav-glass-shadow: 0 2px 20px rgba(0, 0, 0, 0.08);
+  --nav-bar-bg: #ffffff;
+  --nav-bar-divider: rgba(0, 0, 0, 0.08);
+  --nav-active-color: #7c3aed;
 }
 
 [data-mantine-color-scheme="dark"] {
-  --nav-glass-bg: rgba(14, 14, 22, 0.82);
-  --nav-glass-border: rgba(255, 255, 255, 0.06);
-  --nav-glass-shadow: 0 2px 20px rgba(0, 0, 0, 0.35);
+  --nav-bar-bg: #0a0a0f;
+  --nav-bar-divider: rgba(255, 255, 255, 0.06);
+  --nav-active-color: #a78bfa;
 }
