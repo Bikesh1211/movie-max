@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useCallback, useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
 import {
   ActionIcon,
   Avatar,
@@ -49,6 +49,10 @@ import { MediaGallery } from "@/components/movies/MediaGallery";
 import type { TMDBMovieImage } from "@/lib/tmdb/types";
 import { useXp } from "@/components/xp/XpProvider";
 import { NextWatchCard } from "@/components/next-watch/NextWatchCard";
+import { useMovieDetail } from "@/lib/queries/movies";
+import { useUserMovieEntry } from "@/lib/queries/diary";
+import { useFriends } from "@/lib/queries/friends";
+import { useAddUserMovie, useDeleteUserMovie, useSubmitReview, useSendRecommendation } from "@/lib/queries/mutations";
 
 interface NextWatchMovie {
   id: number;
@@ -126,33 +130,47 @@ interface ReviewItem {
 
 export default function MovieDetailsPage() {
   const { id } = useParams<{ id: string }>();
-  const [movie, setMovie] = useState<MovieResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const movieId = Number(id);
+  const { triggerXpGain } = useXp();
+
+  const { data: movie, isLoading: loading } = useMovieDetail(movieId) as {
+    data: MovieResponse | undefined;
+    isLoading: boolean;
+  };
+  const { data: userEntry } = useUserMovieEntry(movieId) as {
+    data: {
+      id: string;
+      status: "plan_to_watch" | "watching" | "watched";
+      rating: number | null;
+    } | undefined;
+  };
+
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [reviewText, setReviewText] = useState("");
-  const [submitting, setSubmitting] = useState(false);
   const reviewRef = useRef<HTMLDivElement>(null);
   const [recommendOpen, setRecommendOpen] = useState(false);
-  const [friends, setFriends] = useState<{ id: string; displayName: string; avatarUrl: string | null }[]>([]);
   const [facts, setFacts] = useState<MovieFact[]>([]);
   const [factsLoading, setFactsLoading] = useState(true);
   const [backdrops, setBackdrops] = useState<TMDBMovieImage[]>([]);
   const [posters, setPosters] = useState<TMDBMovieImage[]>([]);
   const [mediaLoading, setMediaLoading] = useState(true);
-  const [recommending, setRecommending] = useState(false);
-  const [userEntry, setUserEntry] = useState<{
-    id: string;
-    status: "plan_to_watch" | "watching" | "watched";
-    rating: number | null;
-  } | null>(null);
 
-  const { triggerXpGain } = useXp();
   const [showNextWatch, setShowNextWatch] = useState(false);
   const [nextWatchRecs, setNextWatchRecs] = useState<NextWatchMovie[]>([]);
   const [nextWatchLoading, setNextWatchLoading] = useState(false);
+
+  const addMovieMutation = useAddUserMovie();
+  const deleteMovieMutation = useDeleteUserMovie();
+  const submitReviewMutation = useSubmitReview();
+  const sendRecommendationMutation = useSendRecommendation();
+
+  const { data: friends } = useFriends() as {
+    data: { id: string; displayName: string; avatarUrl: string | null }[] | undefined;
+  };
 
   const fetchNextWatch = useCallback(async () => {
     if (nextWatchLoading || showNextWatch) return;
@@ -161,7 +179,7 @@ export default function MovieDetailsPage() {
       const res = await fetch("/api/next-watch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ movieId: Number(id) }),
+        body: JSON.stringify({ movieId }),
       });
       const json = await res.json();
       if (json.data && json.data.length > 0) {
@@ -172,120 +190,66 @@ export default function MovieDetailsPage() {
       // silent
     }
     setNextWatchLoading(false);
-  }, [id, nextWatchLoading, showNextWatch]);
+  }, [movieId, nextWatchLoading, showNextWatch]);
 
-  const updateMovieStatus = async (
-    status: "plan_to_watch" | "watching" | "watched",
-  ) => {
-    try {
-      const res = await fetch("/api/user-movies", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          movieId: Number(id),
-          status,
-          rating: userEntry?.rating || null,
-        }),
-      });
-      const json = await res.json();
-      if (json.data) {
-        setUserEntry(json.data);
-        if (json.xp) triggerXpGain(json.xp);
-        if (status === "watched") fetchNextWatch();
-      }
-    } catch {}
-  };
+  const updateMovieStatus = useCallback(
+    (newStatus: "plan_to_watch" | "watching" | "watched") => {
+      addMovieMutation.mutate(
+        { movieId, status: newStatus, rating: null },
+        {
+          onSuccess: (json) => {
+            if (json.xp) triggerXpGain(json.xp);
+            if (newStatus === "watched") fetchNextWatch();
+          },
+        },
+      );
+    },
+    [movieId, addMovieMutation, triggerXpGain, fetchNextWatch],
+  );
 
-  const removeMovieFromList = async () => {
-    try {
-      await fetch(`/api/user-movies/${id}`, { method: "DELETE" });
-      setUserEntry(null);
-    } catch {}
-  };
+  const removeMovieFromList = useCallback(() => {
+    deleteMovieMutation.mutate(movieId);
+  }, [movieId, deleteMovieMutation]);
 
-  const openRecommend = async () => {
-    setRecommendOpen(true);
-    if (friends.length === 0) {
-      try {
-        const res = await fetch("/api/messages/friends");
-        const json = await res.json();
-        setFriends(json.data || []);
-      } catch {}
-    }
-  };
+  const openRecommend = () => setRecommendOpen(true);
 
-  const sendRecommendation = async (friendId: string) => {
-    setRecommending(true);
-    try {
-      await fetch("/api/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipientId: friendId, movieId: Number(id) }),
-      });
-      setRecommendOpen(false);
-      window.location.href = `/messages/${friendId}`;
-    } catch {}
-    setRecommending(false);
-  };
+  const sendRecommendation = useCallback(
+    (friendId: string) => {
+      sendRecommendationMutation.mutate(
+        { movieId, recipientId: friendId },
+        {
+          onSuccess: () => {
+            setRecommendOpen(false);
+            router.push(`/messages/${friendId}`);
+          },
+        },
+      );
+    },
+    [movieId, sendRecommendationMutation, router],
+  );
 
-  useEffect(() => {
-    fetch(`/api/movies/${id}`)
-      .then((r) => r.json())
-      .then((json) => { setMovie(json.data); setLoading(false); })
-      .catch(() => setLoading(false));
-    fetch(`/api/reviews?movieId=${id}&limit=20`)
-      .then((r) => r.json())
-      .then((json) => { setReviews(json.data || []); setReviewsLoading(false); })
-      .catch(() => setReviewsLoading(false));
-    fetch(`/api/user-movies/${id}`)
-      .then((r) => r.json())
-      .then((json) => { if (json.data) setUserEntry(json.data); })
-      .catch(() => {});
-    fetch(`/api/movies/${id}/facts`)
-      .then((r) => r.json())
-      .then((json) => { setFacts(json.data?.facts || []); setFactsLoading(false); })
-      .catch(() => setFactsLoading(false));
-    fetch(`/api/movies/${id}/images`)
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.data) {
-          setBackdrops(json.data.backdrops || []);
-          setPosters(json.data.posters || []);
-        }
-        setMediaLoading(false);
-      })
-      .catch(() => setMediaLoading(false));
-  }, [id]);
-
-  async function handleSubmitReview() {
+  const handleSubmitReview = useCallback(async () => {
     if (!reviewText.trim() || !rating) return;
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/reviews", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          movieId: Number(id),
-          content: reviewText.trim(),
-          rating,
-        }),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.xp) triggerXpGain(json.xp);
-        setReviewText("");
-        setRating(0);
-        setReviewsLoading(true);
-        fetchNextWatch();
-        fetch(`/api/reviews?movieId=${id}&limit=20`)
-          .then((r) => r.json())
-          .then((json) => { setReviews(json.data || []); setReviewsLoading(false); })
-          .catch(() => setReviewsLoading(false));
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  }
+    submitReviewMutation.mutate(
+      { movieId, content: reviewText.trim(), rating },
+      {
+        onSuccess: (json) => {
+          if (json.xp) triggerXpGain(json.xp);
+          setReviewText("");
+          setRating(0);
+          setReviewsLoading(true);
+          fetchNextWatch();
+          fetch(`/api/reviews?movieId=${id}&limit=20`)
+            .then((r) => r.json())
+            .then((json) => { setReviews(json.data || []); setReviewsLoading(false); })
+            .catch(() => setReviewsLoading(false));
+        },
+      },
+    );
+  }, [reviewText, rating, movieId, id, submitReviewMutation, triggerXpGain, fetchNextWatch]);
+
+  const isPending = addMovieMutation.isPending || deleteMovieMutation.isPending;
+  const isRecommending = sendRecommendationMutation.isPending;
 
   if (loading) {
     return (
@@ -317,7 +281,6 @@ export default function MovieDetailsPage() {
 
   return (
     <Box>
-      {/* ─── Backdrop Header ─── */}
       <Box
         style={{
           position: "relative",
@@ -402,10 +365,11 @@ export default function MovieDetailsPage() {
                   <Menu shadow="md" width={200}>
                     <Menu.Target>
                       <Button
-                        variant={userEntry ? "filled" : "filled"}
+                        variant="filled"
                         color={userEntry ? "violet" : undefined}
                         radius="xl"
                         leftSection={<Bookmark size={16} />}
+                        loading={isPending}
                       >
                         {userEntry
                           ? userEntry.status === "plan_to_watch"
@@ -458,7 +422,6 @@ export default function MovieDetailsPage() {
         </Box>
       </Box>
 
-      {/* ─── Next Watch Engine ─── */}
       {showNextWatch && nextWatchRecs.length > 0 && (
         <Box maw={1280} mx="auto" px="md" pt="xl">
           <NextWatchCard
@@ -469,11 +432,8 @@ export default function MovieDetailsPage() {
         </Box>
       )}
 
-      {/* ─── Content ─── */}
       <Box maw={1280} mx="auto" px="md" py="xl">
         <Stack>
-
-          {/* Synopsis */}
           <Box mb="xl">
             <Text fw={600} size="lg" mb="sm">Synopsis</Text>
             <Text c="dimmed" style={{ lineHeight: 1.7 }}>
@@ -493,7 +453,6 @@ export default function MovieDetailsPage() {
             )}
           </Box>
 
-          {/* Collection Banner */}
           {collection && (
             <Paper
               p="md"
@@ -532,7 +491,6 @@ export default function MovieDetailsPage() {
             </Paper>
           )}
 
-          {/* Budget & Revenue Stats */}
           {(hasBudget || hasRevenue) && (
             <Box mb="xl">
               <Text fw={600} size="lg" mb="sm">Box Office</Text>
@@ -553,7 +511,6 @@ export default function MovieDetailsPage() {
             </Box>
           )}
 
-          {/* Cast */}
           {cast.length > 0 && (
             <Box mb="xl">
               <Group justify="space-between" mb="sm">
@@ -578,7 +535,6 @@ export default function MovieDetailsPage() {
             </Box>
           )}
 
-          {/* Production Companies */}
           {movie.production_companies && movie.production_companies.length > 0 && (
             <Box mb="xl">
               <Text fw={600} size="lg" mb="sm">Production</Text>
@@ -620,7 +576,6 @@ export default function MovieDetailsPage() {
             </Box>
           )}
 
-          {/* Details */}
           <Box mb="xl">
             <Text fw={600} size="lg" mb="sm">Details</Text>
             <Box style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
@@ -665,7 +620,6 @@ export default function MovieDetailsPage() {
             </Box>
           </Box>
 
-          {/* Keywords */}
           {movie.keywords && movie.keywords.length > 0 && (
             <Box mb="xl">
               <Text fw={600} size="lg" mb="sm">Keywords</Text>
@@ -679,7 +633,6 @@ export default function MovieDetailsPage() {
             </Box>
           )}
 
-          {/* Streaming Providers */}
           {movie.watchProviders && Object.keys(movie.watchProviders).length > 0 && (
             <Box mb="xl">
               <Text fw={600} size="lg" mb="sm">Where to Watch</Text>
@@ -712,7 +665,6 @@ export default function MovieDetailsPage() {
             </Box>
           )}
 
-          {/* External Links */}
           {(movie.externalIds?.imdb_id || movie.homepage) && (
             <Box mb="xl">
               <Text fw={600} size="lg" mb="sm">Links</Text>
@@ -749,7 +701,6 @@ export default function MovieDetailsPage() {
             </Box>
           )}
 
-          {/* Facts */}
           {factsLoading ? (
             <Box mb="xl">
               <SkeletonBar width={30} />
@@ -785,15 +736,13 @@ export default function MovieDetailsPage() {
             </Box>
           ) : null}
 
-          {/* Videos */}
           {!loading && movie?.videos && movie.videos.length > 0 && (
-            <MovieVideos movieId={Number(id)} videos={movie.videos} compact />
+            <MovieVideos movieId={movieId} videos={movie.videos} compact />
           )}
 
-          {/* Media */}
           {!mediaLoading && (backdrops.length > 0 || posters.length > 0) && (
             <MediaGallery
-              movieId={Number(id)}
+              movieId={movieId}
               backdrops={backdrops}
               posters={posters}
               compact
@@ -801,7 +750,6 @@ export default function MovieDetailsPage() {
             />
           )}
 
-          {/* Reviews */}
           <Box ref={reviewRef}>
             <Group justify="space-between" mb="md">
               <Text fw={600} size="lg">Reviews</Text>
@@ -893,7 +841,7 @@ export default function MovieDetailsPage() {
                   variant="filled"
                   radius="xl"
                   size="sm"
-                  loading={submitting}
+                  loading={submitReviewMutation.isPending}
                   disabled={!reviewText.trim() || !rating}
                   onClick={handleSubmitReview}
                 >
@@ -905,14 +853,13 @@ export default function MovieDetailsPage() {
         </Stack>
       </Box>
 
-      {/* ─── Recommend Modal ─── */}
       <Modal
         opened={recommendOpen}
         onClose={() => setRecommendOpen(false)}
         title="Recommend to a friend"
         centered
       >
-        {friends.length === 0 ? (
+        {!friends || friends.length === 0 ? (
           <Text c="dimmed" ta="center" py="md">You're not following anyone yet.</Text>
         ) : (
           <Stack gap="xs">
@@ -922,7 +869,7 @@ export default function MovieDetailsPage() {
                 p="sm"
                 radius="md"
                 style={{ cursor: "pointer", background: "var(--mantine-color-gray-8)" }}
-                onClick={() => sendRecommendation(friend.id)}
+                onClick={() => !isRecommending && sendRecommendation(friend.id)}
               >
                 <Group gap="sm">
                   <Avatar src={friend.avatarUrl} size="sm" radius="xl" color="violet">

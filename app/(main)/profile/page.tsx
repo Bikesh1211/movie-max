@@ -40,6 +40,7 @@ import { VerifiedBadge } from "@/components/shared/VerifiedBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { GridSkeleton } from "@/components/ui/LoadingSkeleton";
 import { XpProgressBar } from "@/components/xp/XpProgressBar";
+import { useCurrentUser, useUserXP } from "@/lib/queries/user";
 
 interface UserStats {
   reviewsCount: number;
@@ -208,28 +209,39 @@ export default function ProfilePage() {
     progress: number;
   } | null>(null);
 
+  const { data: currentUser, isLoading: userLoading } = useCurrentUser() as {
+    data: UserProfile | undefined;
+    isLoading: boolean;
+  };
+  const { data: xpFromQuery } = useUserXP() as {
+    data: {
+      totalXp: number;
+      level: number;
+      title: string;
+      currentLevelXp: number;
+      nextLevelXp: number;
+      progress: number;
+    } | undefined;
+  };
+
   useEffect(() => {
-    fetch("/api/users/me")
-      .then((r) => r.json())
-      .then((json) => {
-        const data = json.data;
-        setUser(data);
-        setEditDisplayName(data.displayName);
-        setEditUsername(data.username);
-        setEditBio(data.bio || "");
-        setEditGenres(data.favoriteGenres || []);
-        setLoading(false);
-        loadTab("reviews", data.username);
-      })
-      .catch(() => setLoading(false));
-
-    fetch("/api/user/xp")
-      .then((r) => r.json())
-      .then((json) => { if (json.data) setXpData(json.data); })
-      .catch(() => {});
-
+    if (currentUser) {
+      setUser(currentUser);
+      setEditDisplayName(currentUser.displayName);
+      setEditUsername(currentUser.username);
+      setEditBio(currentUser.bio || "");
+      setEditGenres(currentUser.favoriteGenres || []);
+      setLoading(false);
+      loadTab("reviews", currentUser.username);
+    } else if (!userLoading) {
+      setLoading(false);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [currentUser, userLoading]);
+
+  useEffect(() => {
+    if (xpFromQuery) setXpData(xpFromQuery);
+  }, [xpFromQuery]);
 
   function loadTab(tab: string, username?: string) {
     if (tab === "reviews" && !reviews.length && !reviewsLoading) {

@@ -5,10 +5,12 @@ import {
   ActionIcon,
   Box,
   Divider,
+  Group,
   NavLink,
   Stack,
   Text,
   Tooltip,
+  UnstyledButton,
   useMantineColorScheme,
 } from "@mantine/core";
 import {
@@ -17,6 +19,7 @@ import {
   BookOpen,
   Bookmark,
   Calendar,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clapperboard,
@@ -39,6 +42,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 interface SidebarProps {
   desktopOpened: boolean;
@@ -82,13 +86,19 @@ export function AppSidebar({
   const { colorScheme, toggleColorScheme } = useMantineColorScheme();
   const isDark = colorScheme === "dark";
 
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+
+  const toggleSection = (section: string) => {
+    setCollapsedSections((prev) => ({ ...prev, [section]: !prev[section] }));
+  };
+
   const closeMobile = () => {
     onCloseMobile?.();
   };
 
   return (
-    <Stack h="100%" justify="space-between" gap={0}>
-      <Box>
+    <Stack h="100%" gap={0}>
+      <Box style={{ flex: 1, overflow: "auto" }}>
         <Box
           px={desktopOpened ? "md" : "xs"}
           py="md"
@@ -125,10 +135,21 @@ export function AppSidebar({
         <Divider mb="sm" />
 
         <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
-          <Text size="xs" fw={600} c="dimmed" px="sm" pb={4} style={{ letterSpacing: 1, textTransform: "uppercase" }}>
-            {desktopOpened ? "Discover" : ""}
-          </Text>
-          {discoverItems.map((item) => {
+          {desktopOpened ? (
+            <UnstyledButton onClick={() => toggleSection("discover")} px="sm" py={4} style={{ borderRadius: "var(--mantine-radius-md)" }}>
+              <Group gap={4} wrap="nowrap">
+                {collapsedSections.discover ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                <Text size="xs" fw={600} c="dimmed" style={{ letterSpacing: 1, textTransform: "uppercase" }}>
+                  Discover
+                </Text>
+              </Group>
+            </UnstyledButton>
+          ) : (
+            <Text size="xs" fw={600} c="dimmed" px="sm" pb={4} style={{ letterSpacing: 1, textTransform: "uppercase" }}>
+              {""}
+            </Text>
+          )}
+          {(!collapsedSections.discover || !desktopOpened) && discoverItems.map((item) => {
             const isActive = pathname === item.href;
             const link = (
               <NavLink
@@ -165,10 +186,21 @@ export function AppSidebar({
         <Divider my="sm" />
 
         <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
-          <Text size="xs" fw={600} c="dimmed" px="sm" pb={4} style={{ letterSpacing: 1, textTransform: "uppercase" }}>
-            {desktopOpened ? "Social" : ""}
-          </Text>
-          {socialItems.map((item) => {
+          {desktopOpened ? (
+            <UnstyledButton onClick={() => toggleSection("social")} px="sm" py={4} style={{ borderRadius: "var(--mantine-radius-md)" }}>
+              <Group gap={4} wrap="nowrap">
+                {collapsedSections.social ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                <Text size="xs" fw={600} c="dimmed" style={{ letterSpacing: 1, textTransform: "uppercase" }}>
+                  Social
+                </Text>
+              </Group>
+            </UnstyledButton>
+          ) : (
+            <Text size="xs" fw={600} c="dimmed" px="sm" pb={4} style={{ letterSpacing: 1, textTransform: "uppercase" }}>
+              {""}
+            </Text>
+          )}
+          {(!collapsedSections.social || !desktopOpened) && socialItems.map((item) => {
             const isActive = pathname === item.href;
             const link = (
               <NavLink
@@ -205,7 +237,17 @@ export function AppSidebar({
         <Divider my="sm" />
 
         <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
-          {libraryItems.map((item) => {
+          {desktopOpened ? (
+            <UnstyledButton onClick={() => toggleSection("library")} px="sm" py={4} style={{ borderRadius: "var(--mantine-radius-md)" }}>
+              <Group gap={4} wrap="nowrap">
+                {collapsedSections.library ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                <Text size="xs" fw={600} c="dimmed" style={{ letterSpacing: 1, textTransform: "uppercase" }}>
+                  Library
+                </Text>
+              </Group>
+            </UnstyledButton>
+          ) : null}
+          {(!collapsedSections.library || !desktopOpened) && libraryItems.map((item) => {
             const isActive = pathname === item.href.split("?")[0];
             const link = (
               <NavLink
