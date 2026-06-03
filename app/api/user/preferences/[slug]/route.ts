@@ -10,7 +10,7 @@ import { requireAuth } from "@/lib/auth/clerk";
 import { eq, and } from "drizzle-orm";
 
 function keyFromSlug(slug: string): string | null {
-  const allowed = new Set(["favorite_genres"]);
+  const allowed = new Set(["favorite_genres", "content_filter"]);
   return allowed.has(slug) ? slug : null;
 }
 

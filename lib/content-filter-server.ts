@@ -23,13 +23,17 @@ export async function filterTMDBResults<T extends TMDBResult>(
   let certMap: Record<number, string | null> = {};
 
   if (movieIds.length > 0) {
-    const rows = await db
-      .select({ id: movies.id, certification: movies.certification })
-      .from(movies)
-      .where(inArray(movies.id, movieIds));
+    try {
+      const rows = await db
+        .select({ id: movies.id, certification: movies.certification })
+        .from(movies)
+        .where(inArray(movies.id, movieIds));
 
-    for (const row of rows) {
-      certMap[row.id] = row.certification;
+      for (const row of rows) {
+        certMap[row.id] = row.certification;
+      }
+    } catch {
+      // DB unavailable — skip certification lookup, fall back to adult flag
     }
   }
 
