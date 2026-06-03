@@ -105,7 +105,7 @@ export function HomeHero() {
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(to bottom, rgba(7,7,10,0.25) 0%, rgba(7,7,10,0.8) 70%, #07070a 100%)",
+            "linear-gradient(to bottom, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.8) 70%, var(--mantine-color-cineSphereDark-0) 100%)",
         }}
       />
 

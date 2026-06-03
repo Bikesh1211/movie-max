@@ -42,8 +42,7 @@ export default function BattlesPage() {
           <Title order={2} style={{ fontFamily: "var(--font-display)" }}>Battles</Title>
         </Group>
         <Button
-          variant="gradient"
-          gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+          variant="filled"
           radius="xl"
           leftSection={<Plus size={16} />}
           onClick={open}

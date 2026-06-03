@@ -7,9 +7,9 @@ import Link from "next/link";
 const actions = [
   { label: "Pick for Me", icon: Dice1, href: "/pick", color: "#f59e0b" },
   { label: "Trending", icon: Flame, href: "/movies", color: "#ef4444" },
-  { label: "Top Rated", icon: Star, href: "/movies?tab=top_rated", color: "#fbbf24" },
+  { label: "Top Rated", icon: Star, href: "/movies?tab=top_rated", color: "#F59E0B" },
   { label: "Upcoming", icon: Clock, href: "/movies?tab=upcoming", color: "#3b82f6" },
-  { label: "New & Popular", icon: Sparkles, href: "/explore", color: "#a855f7" },
+  { label: "New & Popular", icon: Sparkles, href: "/explore", color: "#7C3AED" },
 ];
 
 export function QuickActionBar() {

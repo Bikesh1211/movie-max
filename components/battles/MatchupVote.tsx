@@ -80,8 +80,7 @@ function MovieOption({ movie, onSelect, loading, side }: MovieOptionProps) {
       </Box>
       <Text size="sm" fw={600} mt="sm" lineClamp={2}>{movie.title}</Text>
       <Button
-        variant="gradient"
-        gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+        variant="filled"
         size="sm"
         radius="xl"
         fullWidth

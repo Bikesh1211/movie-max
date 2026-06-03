@@ -79,9 +79,7 @@ export const theme = createTheme({
     },
   },
   other: {
-    gradientPrimary:
-      "linear-gradient(135deg, #7c3aed, #ec4899, #f97316)",
-    gradientSubtle:
-      "linear-gradient(135deg, rgba(124,58,237,0.15), rgba(236,72,153,0.10))",
+    brandPrimary: "#6366F1",
+    brandSubtle: "rgba(99,102,241,0.15)",
   },
 });

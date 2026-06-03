@@ -63,8 +63,7 @@ export default function CommunityPage() {
           </div>
           <Group>
             <Button
-              variant="gradient"
-              gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+              variant="filled"
               radius="xl"
             >
               Join

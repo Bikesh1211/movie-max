@@ -182,8 +182,7 @@ export default function BattleDetailPage() {
           {isCurrentVoted && currentMatchupIdx < battle.matchups.length - 1 && (
             <Box ta="center" mt="lg">
               <Button
-                variant="gradient"
-                gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+                variant="filled"
                 radius="xl"
                 size="lg"
                 onClick={goToNextMatchup}

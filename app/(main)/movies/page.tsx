@@ -186,7 +186,7 @@ export default function MoviesPage() {
                   flexShrink: 0,
                   background:
                     genre === g.id
-                      ? "linear-gradient(135deg, #7c3aed, #ec4899)"
+                      ? "#6366F1"
                       : "rgba(255,255,255,0.06)",
                   color: genre === g.id ? "#fff" : "rgba(255,255,255,0.55)",
                   transition: "all 0.2s ease",

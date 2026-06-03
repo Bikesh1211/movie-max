@@ -130,7 +130,7 @@ export function HomeTopBar() {
                 style={{
                   height: "100%",
                   width: `${xpData.progress}%`,
-                  background: "linear-gradient(90deg, #7c3aed, #ec4899)",
+                  background: "#6366F1",
                   borderRadius: 2,
                   transition: "width 0.5s ease",
                 }}

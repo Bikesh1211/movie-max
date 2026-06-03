@@ -62,11 +62,11 @@ function CountdownBadge({ daysUntil }: { daysUntil: number }) {
     );
   }
 
-  const color = daysUntil <= 7 ? "#f59e0b" : "#7c3aed";
+  const color = daysUntil <= 7 ? "#f59e0b" : "#6366F1";
   const bg =
     daysUntil <= 7
       ? "rgba(245,158,11,0.12)"
-      : "rgba(124,58,237,0.12)";
+      : "rgba(99,102,241,0.12)";
 
   return (
     <Text
@@ -255,7 +255,7 @@ export function UpcomingFeedTab() {
                           padding: "2px 10px",
                           borderRadius: 20,
                           background:
-                            "linear-gradient(135deg, rgba(124,58,237,0.15), rgba(236,72,153,0.15))",
+                            "rgba(99,102,241,0.15)",
                           color: "#c4b5fd",
                           whiteSpace: "nowrap",
                         }}

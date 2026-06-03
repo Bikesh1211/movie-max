@@ -120,7 +120,7 @@ export function ReelActions({
     return (
       <Box style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <ActionIcon variant="transparent" color="white" style={rowBtnStyle} onClick={handleLike}>
-          <Heart size={16} fill={liked ? "#f43f5e" : "none"} color={liked ? "#f43f5e" : "white"} />
+          <Heart size={16} fill={liked ? "#EF4444" : "none"} color={liked ? "#EF4444" : "white"} />
           <Text size="xs" ml={4}>{formatCount(likeCount)}</Text>
         </ActionIcon>
         <ActionIcon variant="transparent" color="white" style={rowBtnStyle} onClick={onComment}>
@@ -131,7 +131,7 @@ export function ReelActions({
           <Share2 size={16} />
         </ActionIcon>
         <ActionIcon variant="transparent" color="white" style={rowBtnStyle} onClick={handleSave}>
-          {saved ? <BookmarkCheck size={16} color="#7c3aed" /> : <Bookmark size={16} />}
+          {saved ? <BookmarkCheck size={16} color="#6366F1" /> : <Bookmark size={16} />}
         </ActionIcon>
       </Box>
     );
@@ -147,7 +147,7 @@ export function ReelActions({
       }}
     >
       <ActionIcon variant="transparent" color="white" style={btnStyle} onClick={handleLike}>
-        <Heart size={iconSize} fill={liked ? "#f43f5e" : "none"} color={liked ? "#f43f5e" : "white"} />
+        <Heart size={iconSize} fill={liked ? "#EF4444" : "none"} color={liked ? "#EF4444" : "white"} />
       </ActionIcon>
       <Text size="xs" c="white" style={{ textShadow: "0 1px 4px rgba(0,0,0,0.6)" }}>
         {formatCount(likeCount)}
@@ -188,7 +188,7 @@ export function ReelActions({
       <Box mt={6}>
         <Tooltip label={saved ? "In watchlist" : "Save to watchlist"} position="left">
           <ActionIcon variant="transparent" color="white" style={btnStyle} onClick={handleSave}>
-            {saved ? <BookmarkCheck size={iconSize} color="#7c3aed" /> : <Bookmark size={iconSize} />}
+            {saved ? <BookmarkCheck size={iconSize} color="#6366F1" /> : <Bookmark size={iconSize} />}
           </ActionIcon>
         </Tooltip>
         {showLabels && (

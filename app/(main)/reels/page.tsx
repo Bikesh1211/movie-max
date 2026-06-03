@@ -159,7 +159,7 @@ export default function ReelsPage() {
         style={{
           display: "flex",
           height: "100dvh",
-          background: "#0a0a0f",
+          background: "#090C1A",
         }}
       >
         {/* Left panel: Reels Feed */}
@@ -199,7 +199,7 @@ export default function ReelsPage() {
   // Mobile: single column + bottom drawer
   if (loading) {
     return (
-      <Center h="calc(100dvh - 64px)" style={{ background: "#0a0a0f" }}>
+      <Center h="calc(100dvh - 64px)" style={{ background: "#090C1A" }}>
         <Box style={{ textAlign: "center" }}>
           <Loader color="violet" size="lg" />
           <Text size="sm" c="dimmed" mt="md">Loading trailers...</Text>
@@ -210,7 +210,7 @@ export default function ReelsPage() {
 
   if (!reels[currentIndex]) {
     return (
-      <Center h="calc(100dvh - 64px)" style={{ background: "#0a0a0f" }}>
+      <Center h="calc(100dvh - 64px)" style={{ background: "#090C1A" }}>
         <Text c="dimmed" size="sm">No trailers available right now.</Text>
       </Center>
     );
