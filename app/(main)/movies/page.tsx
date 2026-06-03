@@ -107,9 +107,24 @@ export default function MoviesPage() {
   return (
     <Box maw={1200} mx="auto" py="md" px="md">
       <Group justify="space-between" mb="lg" wrap="wrap" gap="md">
-        <Title order={2} style={{ fontFamily: "var(--font-display)" }}>
-          Discover Movies
-        </Title>
+        <Group gap="sm">
+          <Box
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              background: "linear-gradient(135deg, #6366F1, #d946ef)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Film size={18} color="white" />
+          </Box>
+          <Title order={2} style={{ fontFamily: "var(--font-display)" }}>
+            Discover Movies
+          </Title>
+        </Group>
         <TextInput
           placeholder="Search movies..."
           leftSection={<Search size={16} />}
