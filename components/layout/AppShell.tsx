@@ -1,18 +1,16 @@
 "use client";
 
 import { useCallback } from "react";
-import {
-  AppShell,
-  Drawer,
-  useMantineTheme,
-} from "@mantine/core";
+import { AppShell, useMantineTheme } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import type { ReactNode } from "react";
 
-import { BottomTabBar } from "@/components/layout/BottomTabBar";
+import { MobileNav } from "@/app/(main)/MobileNav";
+import { MobileDrawer } from "@/components/layout/MobileDrawer";
 import { AppSidebar } from "@/components/layout/Sidebar";
 import { SidebarContext } from "@/components/layout/SidebarContext";
 import { XpProvider } from "@/components/xp/XpProvider";
+import { OnboardingGate } from "@/components/auth/OnboardingGate";
 
 interface AppShellLayoutProps {
   children: ReactNode;
@@ -24,7 +22,6 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
   const theme = useMantineTheme();
   const isDesktop = useMediaQuery(`(min-width: ${theme.breakpoints?.lg ?? "62em"})`);
 
-  // Toggle wrapper for context
   const handleToggleDesktop = useCallback(() => {
     toggleDesktop();
   }, [toggleDesktop]);
@@ -40,7 +37,7 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
           collapsed: { mobile: true, desktop: false },
         }}
         footer={{
-          height: isDesktop ? 0 : 64,
+          height: isDesktop ? 0 : 80,
         }}
         padding={0}
         transitionDuration={250}
@@ -53,33 +50,24 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
           />
         </AppShell.Navbar>
 
-        <Drawer
-          opened={mobileOpened}
-          onClose={closeMobile}
-          size="80%"
-          padding={0}
-          withCloseButton={false}
-          styles={{
-            body: { padding: 0 },
-            inner: { left: 0 },
-            content: { borderRadius: 0 },
-          }}
-        >
+        <MobileDrawer opened={mobileOpened} onClose={closeMobile}>
           <AppSidebar
             desktopOpened={desktopOpened}
             onToggleDesktop={handleToggleDesktop}
             onCloseMobile={closeMobile}
           />
-        </Drawer>
+        </MobileDrawer>
 
         <AppShell.Main>
           <XpProvider>
-            {children}
+            <OnboardingGate>
+              {children}
+            </OnboardingGate>
           </XpProvider>
         </AppShell.Main>
 
         <AppShell.Footer hiddenFrom="lg">
-          <BottomTabBar />
+          <MobileNav />
         </AppShell.Footer>
       </AppShell>
     </SidebarContext.Provider>
