@@ -13,6 +13,7 @@ import { BottomTabBar } from "@/components/layout/BottomTabBar";
 import { AppSidebar } from "@/components/layout/Sidebar";
 import { SidebarContext } from "@/components/layout/SidebarContext";
 import { XpProvider } from "@/components/xp/XpProvider";
+import { OnboardingGate } from "@/components/auth/OnboardingGate";
 
 interface AppShellLayoutProps {
   children: ReactNode;
@@ -74,7 +75,9 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
 
         <AppShell.Main>
           <XpProvider>
-            {children}
+            <OnboardingGate>
+              {children}
+            </OnboardingGate>
           </XpProvider>
         </AppShell.Main>
 
