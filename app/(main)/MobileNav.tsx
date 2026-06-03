@@ -45,18 +45,12 @@ function TabIcon({
   tab,
   isActive,
   onNavigate,
-  isSignedIn,
-  isLoaded,
 }: {
   tab: Tab;
   isActive: boolean;
   onNavigate: (href: string) => void;
-  isSignedIn: boolean | undefined;
-  isLoaded: boolean;
 }) {
   const Icon = tab.icon;
-
-  const needsLogin = tab.requiresAuth && isLoaded && !isSignedIn;
 
   if (tab.id === "create") {
     return (
@@ -65,7 +59,7 @@ function TabIcon({
         onClick={() => onNavigate(tab.href)}
         className="relative flex cursor-pointer touch-manipulation items-center justify-center border-none bg-transparent outline-none"
         style={{ flex: 1, height: 44, WebkitTapHighlightColor: "transparent" }}
-        whileTap={{ scale: 0.88 }}
+        whileTap={{ scale: 0.92 }}
         aria-label={tab.label}
         aria-current={isActive ? "page" : undefined}
         role="tab"
@@ -73,60 +67,43 @@ function TabIcon({
         <motion.div
           className="flex items-center justify-center rounded-full"
           style={{
-            width: 38,
-            height: 38,
+            width: 36,
+            height: 36,
             background: "linear-gradient(135deg, #7c3aed, #ec4899)",
-            boxShadow: "0 4px 16px rgba(124,58,237,0.4)",
+            boxShadow: "0 2px 12px rgba(124,58,237,0.35)",
+            position: "relative",
+            zIndex: 1,
           }}
-          animate={
-            isActive
-              ? {
-                  rotate: [0, 0, 0],
-                  scale: [1, 1.08, 1],
-                }
-              : { rotate: 0, scale: 1 }
-          }
-          transition={{ duration: 0.4, ease: [0.34, 1.56, 0.64, 1] }}
+          animate={isActive ? { scale: [1, 1.1, 1] } : { scale: 1 }}
+          transition={{ duration: 0.3, ease: "easeInOut" }}
         >
-          <Plus size={22} color="white" strokeWidth={2.5} />
+          <Plus size={20} color="white" strokeWidth={2.5} />
         </motion.div>
         {isActive && (
           <motion.div
             layoutId="nav-pill"
-            className="absolute inset-0 -z-10 rounded-full"
-            style={{ backgroundColor: "rgba(124,58,237,0.15)" }}
-            transition={{ type: "spring", stiffness: 500, damping: 35, mass: 0.9 }}
+            className="absolute inset-0 rounded-full"
+            style={{ backgroundColor: "rgba(124,58,237,0.12)" }}
+            transition={{ type: "spring", stiffness: 400, damping: 30, mass: 0.8 }}
           />
         )}
       </motion.button>
     );
   }
 
-  if (needsLogin) {
-    return (
-      <motion.button
-        key={tab.id}
-        onClick={() => onNavigate("/auth/login")}
-        className="relative flex cursor-pointer touch-manipulation flex-col items-center justify-center gap-0.5 border-none bg-transparent outline-none text-[var(--color-text-secondary)]"
-        style={{ flex: 1, height: 44, WebkitTapHighlightColor: "transparent" }}
-        whileTap={{ scale: 0.88 }}
-        aria-label={`Sign in to view ${tab.label}`}
-        role="tab"
-      >
-        <LogIn size={20} strokeWidth={1.75} />
-      </motion.button>
-    );
-  }
+  const isCreate = false;
 
   return (
     <motion.button
       key={tab.id}
       onClick={() => onNavigate(tab.href)}
-      className={`relative flex cursor-pointer touch-manipulation select-none flex-col items-center justify-center gap-0.5 border-none bg-transparent outline-none ${
-        isActive ? "text-white" : "text-gray-400 dark:text-gray-500"
-      }`}
-      style={{ flex: 1, height: 44, WebkitTapHighlightColor: "transparent" }}
-      whileTap={{ scale: 0.88 }}
+      className="relative flex cursor-pointer touch-manipulation select-none items-center justify-center border-none bg-transparent outline-none"
+      style={{
+        flex: 1,
+        height: 44,
+        WebkitTapHighlightColor: "transparent",
+      }}
+      whileTap={{ scale: 0.92 }}
       aria-label={tab.label}
       aria-current={isActive ? "page" : undefined}
       role="tab"
@@ -134,25 +111,20 @@ function TabIcon({
       <motion.div
         animate={isActive ? { y: -1 } : { y: 0 }}
         transition={{ type: "spring", stiffness: 300, damping: 20 }}
+        style={{
+          color: isActive
+            ? "var(--mantine-color-text)"
+            : "var(--mantine-color-dimmed)",
+        }}
       >
-        <Icon
-          size={22}
-          strokeWidth={isActive ? 2.5 : 1.75}
-          className="transition-all duration-200"
-        />
+        <Icon size={22} strokeWidth={isActive ? 2.5 : 1.75} style={{ display: "block" }} />
       </motion.div>
-      <motion.span
-        className="text-[9px] font-medium leading-none"
-        animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 2 }}
-        transition={{ duration: 0.15 }}
-      >
-        {tab.label}
-      </motion.span>
       {isActive && (
         <motion.div
           layoutId="nav-pill"
-          className="absolute inset-0 -z-10 rounded-full dark:bg-white/[0.08] bg-black/[0.06]"
-          transition={{ type: "spring", stiffness: 500, damping: 35, mass: 0.9 }}
+          className="absolute inset-0 rounded-full"
+          style={{ backgroundColor: "rgba(124,58,237,0.12)" }}
+          transition={{ type: "spring", stiffness: 400, damping: 30, mass: 0.8 }}
         />
       )}
     </motion.button>
@@ -178,59 +150,83 @@ export function MobileNav() {
     <nav
       className="fixed bottom-0 left-0 right-0 z-50 flex justify-center"
       style={{
-        paddingBottom: "max(env(safe-area-inset-bottom, 8px), 10px)",
-        paddingLeft: "env(safe-area-inset-left, 12px)",
-        paddingRight: "env(safe-area-inset-right, 12px)",
+        paddingBottom: "max(env(safe-area-inset-bottom, 4px), 8px)",
+        paddingLeft: "env(safe-area-inset-left, 8px)",
+        paddingRight: "env(safe-area-inset-right, 8px)",
         pointerEvents: "none",
       }}
       role="tablist"
       aria-label="Main navigation"
     >
       <div
-        className="relative flex items-center dark:bg-[rgba(14,14,22,0.82)] bg-[rgba(255,255,255,0.82)]"
+        className="flex items-center"
         style={{
           width: "100%",
-          maxWidth: 400,
-          padding: "4px 4px",
+          maxWidth: 420,
+          padding: "6px 6px",
           borderRadius: 9999,
-          backdropFilter: "blur(28px)",
-          WebkitBackdropFilter: "blur(28px)",
-          border: "1px solid var(--mantine-color-default-border, rgba(255,255,255,0.07))",
-          boxShadow: `
-            0 4px 30px rgba(0,0,0,0.2),
-            0 1px 0 rgba(255,255,255,0.05) inset,
-            0 0 0 1px rgba(255,255,255,0.02)
-          `,
+          backdropFilter: "blur(32px)",
+          WebkitBackdropFilter: "blur(32px)",
+          background: "var(--nav-glass-bg)",
+          border: "1px solid var(--nav-glass-border)",
+          boxShadow: "var(--nav-glass-shadow)",
           pointerEvents: "auto",
         }}
       >
-        {/* Hamburger */}
+        {/* Hamburger menu trigger */}
         <motion.button
           onClick={toggleMobile}
-          className="flex cursor-pointer touch-manipulation select-none items-center justify-center border-none bg-transparent outline-none dark:text-gray-400 text-gray-500"
+          className="flex cursor-pointer touch-manipulation select-none items-center justify-center border-none bg-transparent outline-none"
           style={{
-            width: 38,
+            width: 44,
             height: 44,
             flexShrink: 0,
+            color: "var(--mantine-color-dimmed)",
             WebkitTapHighlightColor: "transparent",
           }}
-          whileTap={{ scale: 0.85 }}
+          whileTap={{ scale: 0.9 }}
           aria-label="Open navigation menu"
         >
-          <Menu size={19} strokeWidth={1.75} />
+          <Menu size={20} strokeWidth={1.75} />
         </motion.button>
 
         {/* Tabs */}
-        {tabs.map((tab) => (
-          <TabIcon
-            key={tab.id}
-            tab={tab}
-            isActive={activeTab === tab.id}
-            onNavigate={onNavigate}
-            isSignedIn={isSignedIn}
-            isLoaded={isLoaded}
-          />
-        ))}
+        <div className="flex flex-1 items-center" style={{ gap: 2 }}>
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            const needsLogin = tab.requiresAuth && isLoaded && !isSignedIn;
+
+            if (needsLogin) {
+              return (
+                <motion.button
+                  key={tab.id}
+                  onClick={() => onNavigate("/auth/login")}
+                  className="relative flex cursor-pointer touch-manipulation items-center justify-center border-none bg-transparent outline-none"
+                  style={{
+                    flex: 1,
+                    height: 44,
+                    WebkitTapHighlightColor: "transparent",
+                    color: "var(--mantine-color-dimmed)",
+                  }}
+                  whileTap={{ scale: 0.92 }}
+                  aria-label={`Sign in to view ${tab.label}`}
+                  role="tab"
+                >
+                  <LogIn size={20} strokeWidth={1.75} style={{ display: "block" }} />
+                </motion.button>
+              );
+            }
+
+            return (
+              <TabIcon
+                key={tab.id}
+                tab={tab}
+                isActive={isActive}
+                onNavigate={onNavigate}
+              />
+            );
+          })}
+        </div>
       </div>
     </nav>
   );
