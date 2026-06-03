@@ -171,7 +171,7 @@ export function TrendingRow({ title, category = "trending", genre, endpoint }: T
                         {item.title}
                       </Text>
                       <Group gap={4} align="center">
-                        <Star size={10} fill="#fbbf24" color="#fbbf24" />
+                        <Star size={10} fill="#F59E0B" color="#F59E0B" />
                         <Text size="10px" c="yellow.5">
                           {item.vote_average?.toFixed(1)}
                         </Text>

@@ -79,7 +79,7 @@ export function DailyPick() {
   return (
     <Box px="md" maw={900} mx="auto" py="lg">
       <Group gap={8} mb="sm">
-        <CalendarDays size={18} color="#a78bfa" />
+        <CalendarDays size={18} color="#818CF8" />
         <Text
           size="sm"
           fw={700}
@@ -122,11 +122,11 @@ export function DailyPick() {
             <Group gap={8} mb="xs">
               <Badge
                 size="sm"
-                variant="gradient"
+                variant="filled"
                 gradient={
                   pick.type === "movie"
-                    ? { from: "#7c3aed", to: "#a855f7", deg: 135 }
-                    : { from: "#ec4899", to: "#f472b6", deg: 135 }
+                    ? { from: "#6366F1", to: "#7C3AED", deg: 135 }
+                    : { from: "#8B5CF6", to: "#f472b6", deg: 135 }
                 }
               >
                 {pick.type === "movie" ? "Movie" : "TV Show"}

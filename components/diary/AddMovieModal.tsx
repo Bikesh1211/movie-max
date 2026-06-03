@@ -382,7 +382,7 @@ export function AddMovieModal({ opened, onClose, onAdded }: AddMovieModalProps) 
                 Cancel
               </Button>
               <Button
-                variant="gradient"
+                variant="filled"
                 gradient={{ from: "violet", to: "pink", deg: 135 }}
                 onClick={handleSubmit}
                 loading={submitting}

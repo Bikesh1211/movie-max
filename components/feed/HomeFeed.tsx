@@ -99,10 +99,10 @@ const ACTIVITY_LABELS: Record<string, string> = {
 /* ─── Quick Actions ─── */
 
 const quickActions = [
-  { label: "Review", icon: Edit3, href: "/create", color: "#7c3aed" },
-  { label: "Movies", icon: Tv, href: "/movies", color: "#ec4899" },
-  { label: "Quotes", icon: MessageSquare, href: "/quotes", color: "#f97316" },
-  { label: "Battles", icon: Swords, href: "/battles", color: "#a78bfa" },
+  { label: "Review", icon: Edit3, href: "/create", color: "#6366F1" },
+  { label: "Movies", icon: Tv, href: "/movies", color: "#8B5CF6" },
+  { label: "Quotes", icon: MessageSquare, href: "/quotes", color: "#F59E0B" },
+  { label: "Battles", icon: Swords, href: "/battles", color: "#818CF8" },
 ];
 
 function QuickActions() {
@@ -112,7 +112,7 @@ function QuickActions() {
         p={6}
         radius="xl"
         style={{
-          background: "rgba(18,18,26,0.85)",
+          background: "rgba(14,19,37,0.85)",
           backdropFilter: "blur(20px)",
           WebkitBackdropFilter: "blur(20px)",
           border: "1px solid rgba(255,255,255,0.06)",

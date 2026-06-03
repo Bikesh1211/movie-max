@@ -95,8 +95,8 @@ export function BottomTabBar() {
                   style={{
                     width: 42,
                     height: 42,
-                    background: "linear-gradient(135deg, #7c3aed, #ec4899)",
-                    boxShadow: "0 4px 16px rgba(124,58,237,0.45)",
+                    background: "#6366F1",
+                    boxShadow: "0 4px 16px rgba(99,102,241,0.45)",
                     border: "none",
                     transition: "transform 0.15s, box-shadow 0.15s",
                   }}
@@ -137,7 +137,7 @@ export function BottomTabBar() {
                     height: 4,
                     borderRadius: "50%",
                     background: isActive
-                      ? "linear-gradient(135deg, #7c3aed, #ec4899)"
+                      ? "#6366F1"
                       : "transparent",
                     transition: "background 0.2s",
                   }}

@@ -233,7 +233,7 @@ export default function DiaryPage() {
                 style={{
                   height: "100%",
                   width: `${Math.min((stats.thisYear / 52) * 100, 100)}%`,
-                  background: "linear-gradient(90deg, #7c3aed, #ec4899)",
+                  background: "#6366F1",
                   borderRadius: 3,
                   transition: "width 0.5s ease",
                 }}
@@ -305,7 +305,7 @@ export default function DiaryPage() {
               Start tracking the movies you watch
             </Text>
             <Button
-              variant="gradient"
+              variant="filled"
               gradient={{ from: "violet", to: "pink", deg: 135 }}
               mt="md"
               leftSection={<Plus size={16} />}
@@ -468,14 +468,14 @@ export default function DiaryPage() {
         }}
       >
         <Button
-          variant="gradient"
+          variant="filled"
           gradient={{ from: "violet", to: "pink", deg: 135 }}
           radius="xl"
           size="md"
           leftSection={<Plus size={18} />}
           onClick={open}
           style={{
-            boxShadow: "0 4px 20px rgba(124,58,237,0.4)",
+            boxShadow: "0 4px 20px rgba(99,102,241,0.4)",
           }}
         >
           Add to Diary

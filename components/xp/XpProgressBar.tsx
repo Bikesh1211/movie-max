@@ -35,7 +35,7 @@ export function XpProgressBar({
             style={{
               fontSize: size === "sm" ? 12 : 14,
               fontWeight: 600,
-              color: "#f0f0f5",
+              color: "#F8FAFC",
             }}
           >
             {title}
@@ -43,7 +43,7 @@ export function XpProgressBar({
           <span
             style={{
               fontSize: size === "sm" ? 11 : 13,
-              color: "#9090a5",
+              color: "#94A3B8",
             }}
           >
             {totalXp.toLocaleString()} / {nextLevelXp.toLocaleString()} XP
@@ -53,7 +53,7 @@ export function XpProgressBar({
           style={{
             height: size === "sm" ? 6 : 8,
             borderRadius: 4,
-            background: "#1a1a26",
+            background: "#222831",
             overflow: "hidden",
           }}
         >
@@ -62,7 +62,7 @@ export function XpProgressBar({
               height: "100%",
               width: `${Math.min(progress, 100)}%`,
               borderRadius: 4,
-              background: "linear-gradient(90deg, #7c3aed, #ec4899)",
+              background: "linear-gradient(90deg, #6366F1, #8B5CF6)",
               transition: "width 0.5s ease",
             }}
           />
@@ -74,10 +74,10 @@ export function XpProgressBar({
             marginTop: 2,
           }}
         >
-          <span style={{ fontSize: 10, color: "#606075" }}>
+          <span style={{ fontSize: 10, color: "#64748B" }}>
             Level {level}
           </span>
-          <span style={{ fontSize: 10, color: "#606075" }}>
+          <span style={{ fontSize: 10, color: "#64748B" }}>
             Level {level + 1}
           </span>
         </div>

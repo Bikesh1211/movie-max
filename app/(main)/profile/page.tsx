@@ -367,8 +367,7 @@ export default function ProfilePage() {
             </div>
             <Group gap="sm">
               <Button
-                variant="gradient"
-                gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+                variant="filled"
                 radius="xl"
                 leftSection={<Settings size={16} />}
                 onClick={() => setEditOpen(true)}
@@ -610,8 +609,7 @@ export default function ProfilePage() {
                   <Group gap="xs">
                     <Button
                       size="xs"
-                      variant={!selectedGenre ? "gradient" : "light"}
-                      gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+                      variant={!selectedGenre ? "filled" : "light"}
                       radius="xl"
                       onClick={() => setSelectedGenre(null)}
                     >
@@ -625,8 +623,7 @@ export default function ProfilePage() {
                       <Button
                         key={genre.id}
                         size="xs"
-                        variant={selectedGenre === String(genre.id) ? "gradient" : "light"}
-                        gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+                        variant={selectedGenre === String(genre.id) ? "filled" : "light"}
                         radius="xl"
                         onClick={() => setSelectedGenre(String(genre.id))}
                       >
@@ -722,8 +719,7 @@ export default function ProfilePage() {
           <Group justify="flex-end" mt="md">
             <Button variant="subtle" onClick={() => setEditOpen(false)}>Cancel</Button>
             <Button
-              variant="gradient"
-              gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+              variant="filled"
               radius="xl"
               loading={saving}
               onClick={handleSaveProfile}
@@ -766,8 +762,7 @@ export default function ProfilePage() {
             })}
           </Box>
           <Button
-            variant="gradient"
-            gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+            variant="filled"
             radius="xl"
             onClick={async () => {
               await fetch("/api/user/preferences/favorite_genres", {

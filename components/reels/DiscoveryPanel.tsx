@@ -160,7 +160,7 @@ export function DiscoveryPanel({ onPlayReel }: DiscoveryPanelProps) {
                       width: 32,
                       height: 32,
                       borderRadius: "50%",
-                      background: "rgba(124,58,237,0.9)",
+                      background: "rgba(99,102,241,0.9)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",

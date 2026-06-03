@@ -32,8 +32,8 @@ export function BattleFeedCard({ item }: BattleFeedCardProps) {
           p="md"
           style={{
             borderRadius: "var(--mantine-radius-md)",
-            background: "linear-gradient(135deg, rgba(124,58,237,0.1), rgba(236,72,153,0.1))",
-            border: "1px solid rgba(124,58,237,0.2)",
+            background: "rgba(99,102,241,0.1)",
+            border: "1px solid rgba(99,102,241,0.2)",
             cursor: "pointer",
           }}
         >
@@ -46,7 +46,7 @@ export function BattleFeedCard({ item }: BattleFeedCardProps) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                background: "linear-gradient(135deg, #7c3aed, #ec4899)",
+                background: "#6366F1",
                 flexShrink: 0,
               }}
             >

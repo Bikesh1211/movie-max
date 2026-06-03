@@ -208,8 +208,7 @@ export function CreateBattleModal({ opened, onClose }: CreateBattleModalProps) {
           {error && <Text size="sm" c="red">{error}</Text>}
 
           <Button
-            variant="gradient"
-            gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+            variant="filled"
             radius="xl"
             fullWidth
             loading={submitting}

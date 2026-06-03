@@ -115,8 +115,7 @@ export function AppSidebar({
               fw={700}
               size="lg"
               style={{ fontFamily: "var(--font-display)" }}
-              variant="gradient"
-              gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+              variant="filled"
             >
               CineLinq
             </Text>

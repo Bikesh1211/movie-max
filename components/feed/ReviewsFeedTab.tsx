@@ -140,8 +140,8 @@ export function ReviewsFeedTab() {
                         <Star
                           key={i}
                           size={14}
-                          fill={i < review.rating ? "#f59f00" : "none"}
-                          color={i < review.rating ? "#f59f00" : "var(--mantine-color-gray-6)"}
+                          fill={i < review.rating ? "#F59E0B" : "none"}
+                          color={i < review.rating ? "#F59E0B" : "var(--mantine-color-gray-6)"}
                         />
                       ))}
                     </Group>

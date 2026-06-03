@@ -37,8 +37,7 @@ export function EmptyState({
           <Button
             component={Link}
             href={actionHref}
-            variant="gradient"
-            gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+            variant="filled"
             size="md"
             radius="xl"
             mt="sm"

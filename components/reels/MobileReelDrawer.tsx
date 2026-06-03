@@ -94,7 +94,7 @@ export const MobileReelDrawer = forwardRef<MobileReelDrawerHandle, MobileReelDra
           overflow: "hidden",
           borderTopLeftRadius: 16,
           borderTopRightRadius: 16,
-          background: "rgba(18,18,26,0.96)",
+          background: "rgba(14,19,37,0.96)",
           backdropFilter: "blur(24px)",
           borderTop: "1px solid rgba(255,255,255,0.06)",
           transition: "height 0.3s ease, max-height 0.3s ease",

@@ -393,8 +393,7 @@ export default function MovieDetailsPage() {
                     href={`https://movie4nerd.vercel.app/movie/${id}/watch`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    variant="gradient"
-                    gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+                    variant="filled"
                     radius="xl"
                     leftSection={<PlayCircle size={16} />}
                   >
@@ -403,8 +402,7 @@ export default function MovieDetailsPage() {
                   <Menu shadow="md" width={200}>
                     <Menu.Target>
                       <Button
-                        variant={userEntry ? "filled" : "gradient"}
-                        gradient={!userEntry ? { from: "#7c3aed", to: "#ec4899", deg: 135 } : undefined}
+                        variant={userEntry ? "filled" : "filled"}
                         color={userEntry ? "violet" : undefined}
                         radius="xl"
                         leftSection={<Bookmark size={16} />}
@@ -892,8 +890,7 @@ export default function MovieDetailsPage() {
               />
               <Group justify="flex-end">
                 <Button
-                  variant="gradient"
-                  gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+                  variant="filled"
                   radius="xl"
                   size="sm"
                   loading={submitting}
