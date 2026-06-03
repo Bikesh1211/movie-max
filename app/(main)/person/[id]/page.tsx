@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   Badge,
@@ -27,6 +27,7 @@ import {
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import { usePersonDetail } from "@/lib/queries/person";
 import type {
   TMDBPerson,
   TMDBPersonCombinedCredit,
@@ -80,16 +81,8 @@ function SkeletonBar({ width }: { width: number }) {
 
 export default function PersonDetailsPage() {
   const { id } = useParams<{ id: string }>();
-  const [data, setData] = useState<PersonResponse | null>(null);
-  const [loading, setLoading] = useState(true);
   const [filmTab, setFilmTab] = useState<string>("all");
-
-  useEffect(() => {
-    fetch(`/api/person/${id}`)
-      .then((r) => r.json())
-      .then((json) => { setData(json.data); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, [id]);
+  const { data, isLoading: loading } = usePersonDetail<PersonResponse>(Number(id));
 
   const filteredCredits = useMemo(() => {
     if (!data) return { all: [], acting: [], crew: [] };

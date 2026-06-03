@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Box,
   Card,
@@ -15,8 +15,9 @@ import { Tv } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import { useTVList } from "@/lib/queries/tv";
 
-interface TMDBTVListItem {
+export interface TMDBTVListItem {
   id: number;
   name: string;
   poster_path: string | null;
@@ -100,18 +101,10 @@ function TVGrid({ shows }: { shows: TMDBTVListItem[] }) {
 }
 
 function TVGridTab({ tab, genre }: { tab: string; genre: number | null }) {
-  const [shows, setShows] = useState<TMDBTVListItem[] | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    let url = `/api/tv?category=${tab}`;
-    if (genre) url += `&genre=${genre}`;
-    fetch(url)
-      .then((r) => r.json())
-      .then((json) => { setShows(json.data); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, [tab, genre]);
+  const { data: shows, isLoading: loading } = useTVList({
+    category: tab,
+    genre: genre ? String(genre) : undefined,
+  });
 
   if (loading) {
     return (
@@ -129,7 +122,7 @@ function TVGridTab({ tab, genre }: { tab: string; genre: number | null }) {
     );
   }
 
-  return <TVGrid shows={shows || []} />;
+  return <TVGrid shows={(shows as TMDBTVListItem[]) || []} />;
 }
 
 export default function TVShowsPage() {

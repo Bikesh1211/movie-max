@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Avatar,
   Box,
@@ -10,7 +10,6 @@ import {
   Image,
   Paper,
   SegmentedControl,
-  Stack,
   Text,
   TextInput,
   Title,
@@ -19,6 +18,8 @@ import { Clock, Search as SearchIcon, TrendingUp, User, Film, Tv } from "lucide-
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import { useMoviesList } from "@/lib/queries/movies";
+import { useSearch } from "@/lib/queries/search";
 import type { TMDBMultiSearchResult, TMDBMovieListItem, TMDBTVListItem, TMDBSearchPersonResult } from "@/lib/tmdb/types";
 
 const SEARCH_TABS = [
@@ -128,31 +129,12 @@ function ResultCard({ item }: { item: ResultItem }) {
 export default function SearchPage() {
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState("all");
-  const [results, setResults] = useState<ResultItem[] | null>(null);
-  const [trending, setTrending] = useState<TMDBMovieListItem[]>([]);
-  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    fetch("/api/movies?category=trending")
-      .then((r) => r.json())
-      .then((json) => setTrending(json.data || []))
-      .catch(() => {});
-  }, []);
+  const { data: trendingRaw } = useMoviesList({ category: "trending" });
+  const { data: searchData, isLoading: loading } = useSearch(query, tab);
 
-  useEffect(() => {
-    if (!query) {
-      setResults(null);
-      return;
-    }
-    setLoading(true);
-    fetch(`/api/search?query=${encodeURIComponent(query)}&type=${tab}`)
-      .then((r) => r.json())
-      .then((json) => {
-        setResults(json.data || []);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, [query, tab]);
+  const trending = (trendingRaw ?? []) as TMDBMovieListItem[];
+  const results = (searchData ?? null) as ResultItem[] | null;
 
   return (
     <Box maw={720} mx="auto" py="md" px="md">
@@ -162,7 +144,7 @@ export default function SearchPage() {
         size="lg"
         radius="xl"
         value={query}
-        onChange={(e) => { setQuery(e.currentTarget.value); setResults(null); }}
+        onChange={(e) => { setQuery(e.currentTarget.value); }}
         autoFocus
         styles={{
           input: {

@@ -20,8 +20,11 @@ import {
   Badge,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Search, Film, Send } from "lucide-react";
 import Link from "next/link";
+import { api } from "@/lib/queries/client";
+import { useMessages } from "@/lib/queries/messages";
 
 interface Message {
   id: string;
@@ -61,56 +64,42 @@ export default function ConversationThreadPage() {
   const params = useParams<{ friendId: string }>();
   const router = useRouter();
   const friendId = params.friendId;
-  const [friend, setFriend] = useState<FriendInfo | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch] = useDebouncedValue(searchQuery, 400);
-  const [searchResults, setSearchResults] = useState<MovieResult[]>([]);
-  const [searching, setSearching] = useState(false);
   const [sending, setSending] = useState(false);
   const [selectedSuggestion, setSelectedSuggestion] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
+  const { data: convoData, isLoading: loading } = useMessages(friendId);
+
+  const { data: searchResults, isFetching: searching } = useQuery({
+    queryKey: ["movie-search", debouncedSearch],
+    queryFn: () =>
+      api<{ data: MovieResult[] }>(
+        `/api/movies?query=${encodeURIComponent(debouncedSearch)}`,
+      ),
+    select: (res) => res.data?.slice(0, 8),
+    enabled: debouncedSearch.trim().length > 0,
+  });
+
+  const convo = convoData as unknown as
+    | { friend: FriendInfo; messages: Message[] }
+    | undefined;
+  const friend = convo?.friend ?? null;
+
   useEffect(() => {
-    if (!friendId) return;
-    fetch(`/api/messages/${friendId}`)
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.data) {
-          setFriend(json.data.friend);
-          setMessages(json.data.messages || []);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [friendId]);
+    if (!convo) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMessages(convo.messages || []);
+  }, [convo]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  useEffect(() => {
-    if (!debouncedSearch.trim()) {
-      setSearchResults([]);
-      setSearching(false);
-      return;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    setSearching(true);
-    fetch(`/api/movies?query=${encodeURIComponent(debouncedSearch)}`)
-      .then((r) => r.json())
-      .then((json) => {
-        setSearchResults((json.data || []).slice(0, 8));
-        setSearching(false);
-      })
-      .catch(() => {
-        setSearchResults([]);
-        setSearching(false);
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch]);
+  // searchResults used directly from useQuery below
 
   const sendMovie = async (movie: MovieResult) => {
     setSending(true);
@@ -136,7 +125,6 @@ export default function ConversationThreadPage() {
           },
         ]);
         setSearchQuery("");
-        setSearchResults([]);
         setSelectedSuggestion(null);
       }
     } catch {}
@@ -317,7 +305,7 @@ export default function ConversationThreadPage() {
         </Group>
 
         {/* Search results dropdown */}
-        {(searchResults.length > 0 || searching) && (
+        {((searchResults?.length ?? 0) > 0 || searching) && (
           <Paper
             shadow="lg"
             radius="md"
@@ -338,7 +326,7 @@ export default function ConversationThreadPage() {
               <Center py="md"><Loader size="sm" /></Center>
             ) : (
               <Stack gap={2} p={4}>
-                {searchResults.map((movie) => (
+                {(searchResults ?? []).map((movie) => (
                   <Paper
                     key={movie.id}
                     p="sm"

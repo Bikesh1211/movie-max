@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   Badge,
   Box,
@@ -12,10 +11,11 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { CalendarDays, ChevronRight, Shuffle } from "lucide-react";
+import { CalendarDays, ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import { useDailyPick } from "@/lib/queries/recommendations";
 
 const GENRE_LABELS: Record<number, string> = {
   28: "Action",
@@ -57,18 +57,8 @@ function formatDate() {
 }
 
 export function DailyPick() {
-  const [pick, setPick] = useState<DailyPickItem | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch("/api/recommendations/daily")
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.data) setPick(json.data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+  const { data: pickRaw, isLoading: loading } = useDailyPick();
+  const pick = pickRaw as DailyPickItem | null;
 
   if (loading) {
     return (
