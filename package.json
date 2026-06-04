@@ -12,7 +12,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:health": "ts-node --esm lib/db/health.ts",
-    "seed:quotes": "tsx scripts/seed-quotes.ts"
+    "seed:quotes": "tsx scripts/seed-quotes.ts",
+    "seed:predictions": "tsx scripts/seed-predictions.ts"
   },
   "dependencies": {
     "@clerk/backend": "^3.4.13",
