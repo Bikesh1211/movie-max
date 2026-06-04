@@ -2,7 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { ActionIcon, Box, Paper, Text } from "@mantine/core";
-import { Search, Film, LogIn, Menu, Plus, User } from "lucide-react";
+import { Film, LogIn, Menu, Plus, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSidebar } from "@/components/layout/SidebarContext";
@@ -10,7 +10,6 @@ import { useSidebar } from "@/components/layout/SidebarContext";
 const tabs = [
   { label: "Clips", icon: Film, href: "/clips" },
   { label: "Create", icon: Plus, href: "/create", prominent: true },
-  { label: "Search", icon: Search, href: "/search" },
   { label: "Profile", icon: User, href: "/profile", requiresAuth: true as const },
 ];
 
