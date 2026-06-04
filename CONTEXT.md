@@ -93,7 +93,9 @@
 ## Movie Details Page
 
 - **Layout**: Staggered immersive. Full-bleed backdrop hero with parallax → floating poster + gradient overlay + title/metadata → horizontal carousel sections (Cast, Reviews, Similar Movies, Reels About This Movie) → collapsible to vertical sections on mobile.
-- **Watch Now**: A button in the hero action row that opens the movie on movie4nerd (external streaming aggregator) in a new tab.
+- **Watch Now**: TMDB flatrate (subscription streaming) providers shown as action chips in the hero area — max 2 inline + "View all on TMDB" overflow link. Links to `https://www.themoviedb.org/movie/{id}/watch`. Also shown in the Overview tab "Where to Watch" section.
+- **HD Badge**: Generic "HD" pill badge displayed in the hero top-badge row for all movies/shows.
+- **Stream Player**: Modal-based video player with auto-fallback (8s timeout across configured providers), manual provider switcher dropdown, and season/episode picker for TV.
 - **Movie Video Universe**: A dedicated "Videos" section on the movie detail page (between Facts and Reviews) showing a compact grid of the top 4–6 videos by type, with a "View all N videos" link to a dedicated page or modal showing the full categorized grid.
 
 ## Home Feed
@@ -165,6 +167,15 @@
 - **Video Source**: All videos are sourced from TMDB's `/movie/{id}/videos` endpoint (YouTube only, filtered by `site === "YouTube"`). No second data source is used. TMDB covers: Trailers, Teasers, Behind the Scenes, Interviews, Featurettes, Clips, Bloopers, Opening Credits.
 - **Video Player**: Clicking a video card opens a full-width modal with a YouTube embed iframe (`autoplay=1`, full controls, fullscreen enabled).
 - **Video Categorization**: TMDB's raw `type` field is mapped to display-friendly category groups via `lib/video/helpers.ts`. Unknown types fall into "Other".
+
+## Streaming
+
+- **Stream Player**: Modal-based video player (`components/streaming/StreamPlayer.tsx`). Supports both movie and TV (season/episode picker). Configurable provider chain via `lib/streaming/config.ts`.
+- **Provider Chain**: Default: VidSrc → 2Embed → MultiEmbed. Configurable via `NEXT_PUBLIC_STREAMING_FALLBACK_ORDER` env var. Custom provider via `NEXT_PUBLIC_STREAMING_CUSTOM_URL`.
+- **Auto-fallback**: If the current provider doesn't load within 8 seconds, automatically tries the next provider in the chain. If all fail, shows "All sources unavailable" with a Retry button.
+- **Manual Provider Switcher**: Dropdown in the player top-left to manually switch between available streaming sources.
+- **Preconnect**: Streaming domains (vidsrc.to, 2embed.cc, multiembed.mov) are preconnected via `<link rel="preconnect">` in the root layout for faster iframe load.
+- **TMDB Watch Providers**: Flatrate providers from TMDB's `/watch/providers` endpoint are surfaced as actionable "Watch on [Name]" chips in the hero area and as logos in the Overview tab.
 
 ## Media Universe
 

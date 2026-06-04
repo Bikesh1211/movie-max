@@ -17,9 +17,12 @@ import {
   Heart,
   Share2,
   Star,
+  ExternalLink,
+  ChevronRight,
 } from "lucide-react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { StreamPlayer } from "@/components/streaming/StreamPlayer";
+import { tmdbImage } from "@/lib/tmdb/client";
 import type { TMDBGenre, TMDBTVSeason } from "@/lib/tmdb/types";
 
 interface QualityBadge {
@@ -44,6 +47,11 @@ interface MovieHeroProps {
   imdbId?: string | null;
   trailerKey?: string | null;
   qualityBadges?: QualityBadge[];
+  watchProviders?: Record<string, {
+    flatrate?: { provider_name: string; logo_path: string; provider_id: number }[];
+    rent?: { provider_name: string; logo_path: string; provider_id: number }[];
+    buy?: { provider_name: string; logo_path: string; provider_id: number }[];
+  }>;
 
   onFavorite?: () => void;
   onWatchlist?: () => void;
@@ -89,6 +97,7 @@ export function MovieHero({
   imdbId,
   trailerKey,
   qualityBadges,
+  watchProviders,
   onFavorite,
   onWatchlist,
   onShare,
@@ -100,7 +109,7 @@ export function MovieHero({
   const [backdropError, setBackdropError] = useState(false);
   const { scrollY } = useScroll();
 
-  const badges = qualityBadges ?? (rating >= 7 ? QUALITY_MAP.high : rating >= 5 ? QUALITY_MAP.medium : QUALITY_MAP.low);
+  const badges = qualityBadges ?? [{ label: "HD", variant: "gradient" }];
 
   const backdropScale = useTransform(scrollY, [0, 600], [1, 1.25]);
   const backdropOpacity = useTransform(scrollY, [0, 500], [1, 0.1]);
@@ -584,6 +593,102 @@ export function MovieHero({
                     </Tooltip>
                   </Group>
                 </motion.div>
+
+                {/* TMDB Watch Provider buttons */}
+                {(() => {
+                  const usProviders = watchProviders?.US?.flatrate ?? [];
+                  const topTwo = usProviders.slice(0, 2);
+                  if (topTwo.length === 0) return null;
+                  const totalCount = usProviders.length;
+                  const watchUrl = `https://www.themoviedb.org/${kind}/${tmdbId}/watch`;
+                  return (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.4, delay: 0.35 }}
+                    >
+                      <Group gap="sm" mt="md">
+                        {topTwo.map((p) => (
+                          <Box
+                            key={p.provider_id}
+                            component="a"
+                            href={watchUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 8,
+                              padding: "6px 16px 6px 10px",
+                              border: "1px solid rgba(255,255,255,0.1)",
+                              borderRadius: 8,
+                              background: "rgba(255,255,255,0.04)",
+                              backdropFilter: "blur(8px)",
+                              WebkitBackdropFilter: "blur(8px)",
+                              cursor: "pointer",
+                              color: "white",
+                              textDecoration: "none",
+                              fontSize: 13,
+                              fontWeight: 500,
+                              transition: "background 0.15s, border-color 0.15s",
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.background = "rgba(255,255,255,0.08)";
+                              e.currentTarget.style.borderColor = "rgba(255,255,255,0.2)";
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.background = "rgba(255,255,255,0.04)";
+                              e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)";
+                            }}
+                          >
+                            {p.logo_path && (
+                              <Box
+                                component="img"
+                                src={tmdbImage.logo(p.logo_path, "w92") ?? undefined}
+                                alt={p.provider_name}
+                                style={{
+                                  width: 20,
+                                  height: 20,
+                                  borderRadius: 4,
+                                  objectFit: "cover",
+                                }}
+                              />
+                            )}
+                            <span>Watch on {p.provider_name}</span>
+                            <ExternalLink size={12} style={{ opacity: 0.5 }} />
+                          </Box>
+                        ))}
+                        {totalCount > 2 && (
+                          <Box
+                            component="a"
+                            href={watchUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                              padding: "6px 12px",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 8,
+                              cursor: "pointer",
+                              color: "rgba(255,255,255,0.6)",
+                              textDecoration: "none",
+                              fontSize: 12,
+                              fontWeight: 500,
+                              transition: "color 0.15s",
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.color = "white"; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.color = "rgba(255,255,255,0.6)"; }}
+                          >
+                            View all on TMDB
+                            <ChevronRight size={14} />
+                          </Box>
+                        )}
+                      </Group>
+                    </motion.div>
+                  );
+                })()}
 
                 {/* Continue watching bar */}
                 {continueWatching && (

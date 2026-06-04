@@ -228,6 +228,7 @@ export default function TVShowDetailsPage() {
         overview={show.overview}
         seasons={show.seasons}
         trailerKey={trailerKey}
+        watchProviders={show.watchProviders as any}
       />
 
       {/* ─── Content: Main + Sidebar ─── */}

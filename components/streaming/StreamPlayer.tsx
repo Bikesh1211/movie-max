@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Box,
   Text,
@@ -8,6 +8,8 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { getStreamingConfig } from "@/lib/streaming/config";
 import type { TMDBTVSeason } from "@/lib/tmdb/types";
+
+const FALLBACK_TIMEOUT = 8_000;
 
 interface StreamPlayerProps {
   tmdbId: number;
@@ -19,7 +21,7 @@ interface StreamPlayerProps {
 
 export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: StreamPlayerProps) {
   const config = getStreamingConfig();
-  const [activeIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [season, setSeason] = useState(
     seasons && seasons.length > 0
       ? seasons.find((s) => s.season_number > 0)?.season_number ?? 1
@@ -28,8 +30,93 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
   const [episode, setEpisode] = useState(1);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [allFailed, setAllFailed] = useState(false);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const fallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadingRef = useRef(false);
+
+  const clearFallback = useCallback(() => {
+    if (fallbackRef.current) {
+      clearTimeout(fallbackRef.current);
+      fallbackRef.current = null;
+    }
+  }, []);
+
+  const tryProvider = useCallback((index: number) => {
+    if (index >= config.providers.length) {
+      setAllFailed(true);
+      setLoading(false);
+      return;
+    }
+    setAllFailed(false);
+    setActiveIndex(index);
+    setLoading(true);
+    loadingRef.current = true;
+    const p = config.providers[index];
+    const src =
+      kind === "movie"
+        ? p.movieUrl(tmdbId)
+        : p.tvUrl(tmdbId, season, episode);
+    if (iframeRef.current) {
+      iframeRef.current.src = src;
+    }
+    clearFallback();
+    fallbackRef.current = setTimeout(() => {
+      if (loadingRef.current) {
+        tryProvider(index + 1);
+      }
+    }, FALLBACK_TIMEOUT);
+  }, [config.providers, kind, tmdbId, season, episode, clearFallback]);
+
+  const handleOpen = useCallback(() => {
+    setActiveIndex(0);
+    setAllFailed(false);
+    setLoading(true);
+    loadingRef.current = true;
+    const p = config.providers[0];
+    const src =
+      kind === "movie"
+        ? p.movieUrl(tmdbId)
+        : p.tvUrl(tmdbId, season, episode);
+    setOpen(true);
+    Promise.resolve().then(() => {
+      if (iframeRef.current) {
+        iframeRef.current.src = src;
+      }
+      clearFallback();
+      fallbackRef.current = setTimeout(() => {
+        if (loadingRef.current) {
+          tryProvider(1);
+        }
+      }, FALLBACK_TIMEOUT);
+    });
+  }, [config.providers, kind, tmdbId, season, episode, clearFallback, tryProvider]);
+
+  const handleClose = useCallback(() => {
+    setOpen(false);
+    setLoading(true);
+    setAllFailed(false);
+    setActiveIndex(0);
+    clearFallback();
+    if (iframeRef.current) {
+      iframeRef.current.src = "";
+    }
+  }, [clearFallback]);
+
+  const handleIframeLoad = useCallback(() => {
+    loadingRef.current = false;
+    setLoading(false);
+    setAllFailed(false);
+    clearFallback();
+  }, [clearFallback]);
+
+  const handleProviderChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
+    const idx = Number(e.target.value);
+    clearFallback();
+    setAllFailed(false);
+    tryProvider(idx);
+  }, [clearFallback, tryProvider]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -41,39 +128,21 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [open]);
+  }, [open, handleClose]);
 
   useEffect(() => {
-    if (open) {
-      setLoading(true);
-    }
-  }, [tmdbId, season, episode, kind, open]);
-
-  function handleOpen() {
-    setOpen(true);
-  }
-
-  function handleClose() {
-    setOpen(false);
-    setLoading(true);
-  }
-
-  function switchSource(newSrc: string) {
-    setLoading(true);
-    if (iframeRef.current) {
-      iframeRef.current.src = newSrc;
-    }
-  }
+    return () => clearFallback();
+  }, [clearFallback]);
 
   if (!config.enabled || config.providers.length === 0) return null;
 
-  const provider = config.providers[activeIndex] ?? config.providers[0];
-  if (!provider) return null;
+  const currentProvider = config.providers[activeIndex] ?? config.providers[0];
+  if (!currentProvider) return null;
 
   const src =
     kind === "movie"
-      ? provider.movieUrl(tmdbId)
-      : provider.tvUrl(tmdbId, season, episode);
+      ? currentProvider.movieUrl(tmdbId)
+      : currentProvider.tvUrl(tmdbId, season, episode);
 
   const currentSeason = seasons?.find((s) => s.season_number === season);
   const maxEpisode = currentSeason?.episode_count ?? 12;
@@ -91,6 +160,12 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
   }));
 
   const hasSeasonPicker = kind === "tv" && seasonOptions.length > 0;
+  const hasMultipleProviders = config.providers.length > 1;
+
+  const providerOptions = config.providers.map((p, i) => ({
+    value: String(i),
+    label: p.name,
+  }));
 
   return (
     <>
@@ -204,8 +279,8 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
                   }}
                 />
 
-                {/* Loading spinner */}
-                {loading && (
+                {/* Loading spinner / fallback message */}
+                {loading && !allFailed && (
                   <Box
                     style={{
                       position: "absolute",
@@ -231,7 +306,49 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
                     <Text size="sm" c="dimmed" fw={500}>
                       Loading stream...
                     </Text>
+                    <Text size="xs" c="dimmed">
+                      {currentProvider.name}
+                    </Text>
                     <style>{`@keyframes sp{to{transform:rotate(360deg)}}`}</style>
+                  </Box>
+                )}
+
+                {allFailed && (
+                  <Box
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      zIndex: 35,
+                      gap: 16,
+                    }}
+                  >
+                    <Text size="lg" fw={600} c="white">
+                      All sources unavailable
+                    </Text>
+                    <Text size="sm" c="dimmed">
+                      None of the streaming sources could be reached.
+                    </Text>
+                    <Box
+                      component="button"
+                      onClick={() => tryProvider(0)}
+                      style={{
+                        marginTop: 8,
+                        padding: "8px 24px",
+                        border: "1px solid rgba(255,255,255,0.15)",
+                        borderRadius: 8,
+                        background: "rgba(255,255,255,0.05)",
+                        color: "white",
+                        cursor: "pointer",
+                        fontSize: 13,
+                        fontWeight: 600,
+                      }}
+                    >
+                      Retry
+                    </Box>
                   </Box>
                 )}
 
@@ -242,14 +359,14 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
                   title={title || "Stream"}
                   allowFullScreen
                   allow="autoplay; fullscreen"
-                  onLoad={() => setLoading(false)}
+                  onLoad={handleIframeLoad}
                   style={{
                     position: "absolute",
                     inset: 0,
                     width: "100%",
                     height: "100%",
                     border: "none",
-                    opacity: loading ? 0 : 1,
+                    opacity: loading || allFailed ? 0 : 1,
                     transition: "opacity 0.4s",
                   }}
                 />
@@ -284,27 +401,23 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
                   </svg>
                 </Box>
 
-                {/* Season/Episode picker — top-left */}
-                {hasSeasonPicker && (
-                  <Box
-                    style={{
-                      position: "absolute",
-                      top: 10,
-                      left: 10,
-                      zIndex: 50,
-                      display: "flex",
-                      gap: 6,
-                    }}
-                  >
+                {/* Provider + Season/Episode pickers — top-left */}
+                <Box
+                  style={{
+                    position: "absolute",
+                    top: 10,
+                    left: 10,
+                    zIndex: 50,
+                    display: "flex",
+                    gap: 6,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  {hasMultipleProviders && (
                     <Box
                       component="select"
-                      value={String(season)}
-                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-                        const v = Number(e.target.value);
-                        setSeason(v);
-                        setEpisode(1);
-                        switchSource(provider.tvUrl(tmdbId, v, 1));
-                      }}
+                      value={String(activeIndex)}
+                      onChange={handleProviderChange}
                       onClick={(e) => e.stopPropagation()}
                       style={{
                         background: "rgba(0,0,0,0.5)",
@@ -319,42 +432,79 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
                         WebkitBackdropFilter: "blur(8px)",
                       }}
                     >
-                      {seasonOptions.map((o) => (
+                      {providerOptions.map((o) => (
                         <option key={o.value} value={o.value} style={{ background: "#111" }}>
                           {o.label}
                         </option>
                       ))}
                     </Box>
-                    <Box
-                      component="select"
-                      value={String(episode)}
-                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-                        const v = Number(e.target.value);
-                        setEpisode(v);
-                        switchSource(provider.tvUrl(tmdbId, season, v));
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                      style={{
-                        background: "rgba(0,0,0,0.5)",
-                        border: "1px solid rgba(255,255,255,0.1)",
-                        borderRadius: 6,
-                        color: "white",
-                        fontSize: 11,
-                        padding: "3px 8px",
-                        cursor: "pointer",
-                        outline: "none",
-                        backdropFilter: "blur(8px)",
-                        WebkitBackdropFilter: "blur(8px)",
-                      }}
-                    >
-                      {episodeOptions.map((o) => (
-                        <option key={o.value} value={o.value} style={{ background: "#111" }}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </Box>
-                  </Box>
-                )}
+                  )}
+                  {hasSeasonPicker && (
+                    <>
+                      <Box
+                        component="select"
+                        value={String(season)}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+                          const v = Number(e.target.value);
+                          setSeason(v);
+                          setEpisode(1);
+                          clearFallback();
+                          setAllFailed(false);
+                          tryProvider(activeIndex);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          background: "rgba(0,0,0,0.5)",
+                          border: "1px solid rgba(255,255,255,0.1)",
+                          borderRadius: 6,
+                          color: "white",
+                          fontSize: 11,
+                          padding: "3px 8px",
+                          cursor: "pointer",
+                          outline: "none",
+                          backdropFilter: "blur(8px)",
+                          WebkitBackdropFilter: "blur(8px)",
+                        }}
+                      >
+                        {seasonOptions.map((o) => (
+                          <option key={o.value} value={o.value} style={{ background: "#111" }}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </Box>
+                      <Box
+                        component="select"
+                        value={String(episode)}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+                          const v = Number(e.target.value);
+                          setEpisode(v);
+                          clearFallback();
+                          setAllFailed(false);
+                          tryProvider(activeIndex);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          background: "rgba(0,0,0,0.5)",
+                          border: "1px solid rgba(255,255,255,0.1)",
+                          borderRadius: 6,
+                          color: "white",
+                          fontSize: 11,
+                          padding: "3px 8px",
+                          cursor: "pointer",
+                          outline: "none",
+                          backdropFilter: "blur(8px)",
+                          WebkitBackdropFilter: "blur(8px)",
+                        }}
+                      >
+                        {episodeOptions.map((o) => (
+                          <option key={o.value} value={o.value} style={{ background: "#111" }}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </Box>
+                    </>
+                  )}
+                </Box>
               </Box>
             </motion.div>
           </motion.div>

@@ -63,6 +63,12 @@ export default function RootLayout({
         <ColorSchemeScript defaultColorScheme="dark" />
         <link rel="preconnect" href="https://discrete-monkey-27.clerk.accounts.dev" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://discrete-monkey-27.clerk.accounts.dev" />
+        <link rel="preconnect" href="https://vidsrc.to" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://www.2embed.cc" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://multiembed.mov" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://vidsrc.to" />
+        <link rel="dns-prefetch" href="https://www.2embed.cc" />
+        <link rel="dns-prefetch" href="https://multiembed.mov" />
       </head>
       <body suppressHydrationWarning>
         <ClerkProvider localization={localization}>

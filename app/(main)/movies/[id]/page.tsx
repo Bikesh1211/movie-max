@@ -484,6 +484,7 @@ export default function MovieDetailsPage() {
         overview={movie.overview}
         imdbId={movie.externalIds?.imdb_id}
         trailerKey={trailerKey}
+        watchProviders={movie.watchProviders as any}
         isInWatchlist={!!userEntry}
         isFavorited={isFavorited}
         onFavorite={() => setIsFavorited((v) => !v)}
