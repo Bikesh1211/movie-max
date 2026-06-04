@@ -1,20 +1,10 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Box,
-  Group,
   Text,
-  ActionIcon,
-  Tooltip,
 } from "@mantine/core";
-import {
-  Play,
-  Pause,
-  Maximize,
-  Minimize,
-  X,
-} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getStreamingConfig } from "@/lib/streaming/config";
 import type { TMDBTVSeason } from "@/lib/tmdb/types";
@@ -23,11 +13,11 @@ interface StreamPlayerProps {
   tmdbId: number;
   kind: "movie" | "tv";
   title?: string;
-  backdropUrl?: string | null;
+  posterUrl?: string | null;
   seasons?: TMDBTVSeason[];
 }
 
-export function StreamPlayer({ tmdbId, kind, title, backdropUrl, seasons }: StreamPlayerProps) {
+export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: StreamPlayerProps) {
   const config = getStreamingConfig();
   const [activeIndex] = useState(0);
   const [season, setSeason] = useState(
@@ -38,42 +28,15 @@ export function StreamPlayer({ tmdbId, kind, title, backdropUrl, seasons }: Stre
   const [episode, setEpisode] = useState(1);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [controlsVisible, setControlsVisible] = useState(true);
-  const [isPaused, setIsPaused] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const hideTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const containerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-
-  const showControls = useCallback(() => {
-    setControlsVisible(true);
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    if (open && !isPaused) {
-      hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3000);
-    }
-  }, [open, isPaused]);
-
-  useEffect(() => {
-    if (open) {
-      setControlsVisible(true);
-      hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3000);
-    }
-    return () => {
-      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    };
-  }, [open]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (!open) return;
       if (e.key === "Escape") {
         e.preventDefault();
-        setOpen(false);
-      }
-      if (e.key === "f" || e.key === "F") {
-        e.preventDefault();
-        toggleFullscreen();
+        handleClose();
       }
     };
     window.addEventListener("keydown", handleKey);
@@ -81,35 +44,18 @@ export function StreamPlayer({ tmdbId, kind, title, backdropUrl, seasons }: Stre
   }, [open]);
 
   useEffect(() => {
-    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
     if (open) {
       setLoading(true);
     }
   }, [tmdbId, season, episode, kind, open]);
 
-  function toggleFullscreen() {
-    if (!containerRef.current) return;
-    if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen().catch(() => {});
-    } else {
-      document.exitFullscreen().catch(() => {});
-    }
+  function handleOpen() {
+    setOpen(true);
   }
 
-  function togglePlay() {
-    setIsPaused((p) => !p);
-    showControls();
+  function handleClose() {
+    setOpen(false);
+    setLoading(true);
   }
 
   function switchSource(newSrc: string) {
@@ -151,7 +97,7 @@ export function StreamPlayer({ tmdbId, kind, title, backdropUrl, seasons }: Stre
       {/* Play button */}
       <Box
         component="button"
-        onClick={() => setOpen(true)}
+        onClick={handleOpen}
         style={{
           display: "flex",
           alignItems: "center",
@@ -178,146 +124,178 @@ export function StreamPlayer({ tmdbId, kind, title, backdropUrl, seasons }: Stre
           e.currentTarget.style.transform = "none";
         }}
       >
-        <Play size={22} fill="white" />
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="white">
+          <path d="M8 5v14l11-7z" />
+        </svg>
         Play
       </Box>
 
-      {/* Full-viewport modal */}
+      {/* Modal overlay */}
       <AnimatePresence>
         {open && (
           <motion.div
-            key="stream-modal"
+            key="modal-bg"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            ref={containerRef}
-            onMouseMove={showControls}
-            onTouchStart={showControls}
+            transition={{ duration: 0.2 }}
+            onClick={handleClose}
             style={{
               position: "fixed",
               inset: 0,
               zIndex: 9999,
-              background: "#000",
-              overflow: "hidden",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "rgba(0,0,0,0.7)",
+              backdropFilter: "blur(6px)",
+              WebkitBackdropFilter: "blur(6px)",
             }}
           >
-            {/* Blurred backdrop */}
-            {backdropUrl && (
-              <Box
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  backgroundImage: `url(${backdropUrl})`,
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                  filter: "blur(40px) saturate(1.2)",
-                  transform: "scale(1.1)",
-                  opacity: loading ? 0.6 : 0,
-                  transition: "opacity 0.5s",
-                }}
-              />
-            )}
-
-            {/* Dark overlay on top of backdrop */}
-            <Box
-              style={{
-                position: "absolute",
-                inset: 0,
-                background: loading
-                  ? "linear-gradient(135deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.4) 100%)"
-                  : "none",
-              }}
-            />
-
-            {/* Loading state */}
-            {loading && (
-              <Box
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  zIndex: 35,
-                  gap: 20,
-                }}
-              >
-                <Box
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: "50%",
-                    border: "2px solid rgba(255,255,255,0.06)",
-                    borderTopColor: "#a855f7",
-                    animation: "sp 0.7s linear infinite",
-                  }}
-                />
-                <Text size="sm" c="dimmed" fw={500}>
-                  Loading stream...
-                </Text>
-                <style>{`@keyframes sp{to{transform:rotate(360deg)}}`}</style>
-              </Box>
-            )}
-
-            {/* Iframe */}
-            <iframe
-              ref={iframeRef}
-              src={src}
-              title={title || "Stream"}
-              allowFullScreen
-              allow="autoplay; fullscreen"
-              onLoad={() => setLoading(false)}
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-                border: "none",
-                opacity: loading ? 0 : 1,
-                transition: "opacity 0.4s",
-              }}
-            />
-
-            {/* Top bar */}
             <motion.div
-              initial={false}
-              animate={{ opacity: controlsVisible ? 1 : 0 }}
-              transition={{ duration: 0.2 }}
+              key="modal-card"
+              initial={{ scale: 0.92, y: 20, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 10, opacity: 0 }}
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              onClick={(e) => e.stopPropagation()}
               style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                padding: "16px 24px",
-                zIndex: 32,
-                background: "linear-gradient(180deg, rgba(0,0,0,0.6) 0%, transparent 100%)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                pointerEvents: controlsVisible ? "auto" : "none",
+                width: "min(92vw, 1200px)",
+                borderRadius: 14,
+                overflow: "hidden",
+                boxShadow: "0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05)",
+                background: "#000",
               }}
             >
-              <Group gap={12}>
-                {title && (
-                  <Text
-                    size="sm"
-                    fw={600}
-                    c="white"
+              <Box
+                style={{
+                  position: "relative",
+                  width: "100%",
+                  aspectRatio: "16 / 9",
+                  background: "#000",
+                }}
+              >
+                {/* Blurred poster backdrop during loading */}
+                {posterUrl && (
+                  <Box
                     style={{
-                      textShadow: "0 1px 4px rgba(0,0,0,0.5)",
-                      maxWidth: 320,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
+                      position: "absolute",
+                      inset: 0,
+                      backgroundImage: `url(${posterUrl})`,
+                      backgroundSize: "cover",
+                      backgroundPosition: "center",
+                      filter: "blur(40px) saturate(1.2)",
+                      transform: "scale(1.1)",
+                      opacity: loading ? 0.6 : 0,
+                      transition: "opacity 0.5s",
+                    }}
+                  />
+                )}
+
+                {/* Dark overlay during loading */}
+                <Box
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    background: loading
+                      ? "linear-gradient(135deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.4) 100%)"
+                      : "none",
+                    transition: "background 0.4s",
+                  }}
+                />
+
+                {/* Loading spinner */}
+                {loading && (
+                  <Box
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      zIndex: 35,
+                      gap: 16,
                     }}
                   >
-                    {title}
-                  </Text>
+                    <Box
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: "50%",
+                        border: "2px solid rgba(255,255,255,0.06)",
+                        borderTopColor: "#a855f7",
+                        animation: "sp 0.7s linear infinite",
+                      }}
+                    />
+                    <Text size="sm" c="dimmed" fw={500}>
+                      Loading stream...
+                    </Text>
+                    <style>{`@keyframes sp{to{transform:rotate(360deg)}}`}</style>
+                  </Box>
                 )}
+
+                {/* Iframe with native controls */}
+                <iframe
+                  ref={iframeRef}
+                  src={src}
+                  title={title || "Stream"}
+                  allowFullScreen
+                  allow="autoplay; fullscreen"
+                  onLoad={() => setLoading(false)}
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    width: "100%",
+                    height: "100%",
+                    border: "none",
+                    opacity: loading ? 0 : 1,
+                    transition: "opacity 0.4s",
+                  }}
+                />
+
+                {/* Top-right close button */}
+                <Box
+                  onClick={handleClose}
+                  style={{
+                    position: "absolute",
+                    top: 10,
+                    right: 10,
+                    zIndex: 50,
+                    width: 32,
+                    height: 32,
+                    borderRadius: "50%",
+                    background: "rgba(0,0,0,0.5)",
+                    backdropFilter: "blur(8px)",
+                    WebkitBackdropFilter: "blur(8px)",
+                    border: "1px solid rgba(255,255,255,0.08)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    cursor: "pointer",
+                    color: "rgba(255,255,255,0.8)",
+                    transition: "background 0.15s",
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(0,0,0,0.7)"; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(0,0,0,0.5)"; }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M18 6L6 18M6 6l12 12" />
+                  </svg>
+                </Box>
+
+                {/* Season/Episode picker — top-left */}
                 {hasSeasonPicker && (
-                  <Group gap={4}>
+                  <Box
+                    style={{
+                      position: "absolute",
+                      top: 10,
+                      left: 10,
+                      zIndex: 50,
+                      display: "flex",
+                      gap: 6,
+                    }}
+                  >
                     <Box
                       component="select"
                       value={String(season)}
@@ -327,8 +305,9 @@ export function StreamPlayer({ tmdbId, kind, title, backdropUrl, seasons }: Stre
                         setEpisode(1);
                         switchSource(provider.tvUrl(tmdbId, v, 1));
                       }}
+                      onClick={(e) => e.stopPropagation()}
                       style={{
-                        background: "rgba(0,0,0,0.4)",
+                        background: "rgba(0,0,0,0.5)",
                         border: "1px solid rgba(255,255,255,0.1)",
                         borderRadius: 6,
                         color: "white",
@@ -336,6 +315,8 @@ export function StreamPlayer({ tmdbId, kind, title, backdropUrl, seasons }: Stre
                         padding: "3px 8px",
                         cursor: "pointer",
                         outline: "none",
+                        backdropFilter: "blur(8px)",
+                        WebkitBackdropFilter: "blur(8px)",
                       }}
                     >
                       {seasonOptions.map((o) => (
@@ -352,8 +333,9 @@ export function StreamPlayer({ tmdbId, kind, title, backdropUrl, seasons }: Stre
                         setEpisode(v);
                         switchSource(provider.tvUrl(tmdbId, season, v));
                       }}
+                      onClick={(e) => e.stopPropagation()}
                       style={{
-                        background: "rgba(0,0,0,0.4)",
+                        background: "rgba(0,0,0,0.5)",
                         border: "1px solid rgba(255,255,255,0.1)",
                         borderRadius: 6,
                         color: "white",
@@ -361,6 +343,8 @@ export function StreamPlayer({ tmdbId, kind, title, backdropUrl, seasons }: Stre
                         padding: "3px 8px",
                         cursor: "pointer",
                         outline: "none",
+                        backdropFilter: "blur(8px)",
+                        WebkitBackdropFilter: "blur(8px)",
                       }}
                     >
                       {episodeOptions.map((o) => (
@@ -369,65 +353,9 @@ export function StreamPlayer({ tmdbId, kind, title, backdropUrl, seasons }: Stre
                         </option>
                       ))}
                     </Box>
-                  </Group>
+                  </Box>
                 )}
-              </Group>
-
-              <Tooltip label="Close">
-                <ActionIcon
-                  variant="subtle"
-                  radius="xl"
-                  size="sm"
-                  style={{ background: "rgba(255,255,255,0.08)" }}
-                  onClick={(e) => { e.stopPropagation(); setOpen(false); }}
-                >
-                  <X size={14} />
-                </ActionIcon>
-              </Tooltip>
-            </motion.div>
-
-            {/* Bottom bar */}
-            <motion.div
-              initial={false}
-              animate={{ opacity: controlsVisible ? 1 : 0 }}
-              transition={{ duration: 0.2 }}
-              style={{
-                position: "absolute",
-                bottom: 0,
-                left: 0,
-                right: 0,
-                padding: "20px 24px 24px",
-                zIndex: 32,
-                background: "linear-gradient(0deg, rgba(0,0,0,0.65) 0%, transparent 100%)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                pointerEvents: controlsVisible ? "auto" : "none",
-              }}
-            >
-              <Tooltip label={isPaused ? "Play" : "Pause"}>
-                <ActionIcon
-                  variant="subtle"
-                  radius="xl"
-                  size="lg"
-                  style={{ background: "rgba(255,255,255,0.06)" }}
-                  onClick={(e) => { e.stopPropagation(); togglePlay(); }}
-                >
-                  {isPaused ? <Play size={20} fill="white" /> : <Pause size={20} fill="white" />}
-                </ActionIcon>
-              </Tooltip>
-
-              <Tooltip label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}>
-                <ActionIcon
-                  variant="subtle"
-                  radius="xl"
-                  size="md"
-                  style={{ background: "rgba(255,255,255,0.06)" }}
-                  onClick={(e) => { e.stopPropagation(); toggleFullscreen(); }}
-                >
-                  {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
-                </ActionIcon>
-              </Tooltip>
+              </Box>
             </motion.div>
           </motion.div>
         )}

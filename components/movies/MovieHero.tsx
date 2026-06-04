@@ -74,9 +74,9 @@ export function MovieHero({
 }: MovieHeroProps) {
   const [showTrailer, setShowTrailer] = useState(false);
   const { scrollY } = useScroll();
-  const backdropScale = useTransform(scrollY, [0, 400], [1, 1.15]);
-  const backdropOpacity = useTransform(scrollY, [0, 300], [1, 0.3]);
-  const infoY = useTransform(scrollY, [0, 300], [0, 60]);
+  const backdropScale = useTransform(scrollY, [0, 500], [1, 1.2]);
+  const backdropOpacity = useTransform(scrollY, [0, 400], [1, 0.15]);
+  const infoY = useTransform(scrollY, [0, 400], [0, 80]);
 
   const formattedRating = rating > 0 ? rating.toFixed(1) : "—";
 
@@ -423,7 +423,7 @@ export function MovieHero({
                       tmdbId={tmdbId}
                       kind={kind}
                       title={title}
-                      backdropUrl={backdropUrl}
+                      posterUrl={backdropUrl}
                       seasons={seasons}
                     />
 
