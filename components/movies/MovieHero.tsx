@@ -423,6 +423,7 @@ export function MovieHero({
                       tmdbId={tmdbId}
                       kind={kind}
                       title={title}
+                      backdropUrl={backdropUrl}
                       seasons={seasons}
                     />
 

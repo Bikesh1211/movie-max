@@ -23,10 +23,11 @@ interface StreamPlayerProps {
   tmdbId: number;
   kind: "movie" | "tv";
   title?: string;
+  backdropUrl?: string | null;
   seasons?: TMDBTVSeason[];
 }
 
-export function StreamPlayer({ tmdbId, kind, title, seasons }: StreamPlayerProps) {
+export function StreamPlayer({ tmdbId, kind, title, backdropUrl, seasons }: StreamPlayerProps) {
   const config = getStreamingConfig();
   const [activeIndex] = useState(0);
   const [season, setSeason] = useState(
@@ -35,8 +36,8 @@ export function StreamPlayer({ tmdbId, kind, title, seasons }: StreamPlayerProps
       : 1,
   );
   const [episode, setEpisode] = useState(1);
-  const [showPlayer, setShowPlayer] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -48,27 +49,27 @@ export function StreamPlayer({ tmdbId, kind, title, seasons }: StreamPlayerProps
   const showControls = useCallback(() => {
     setControlsVisible(true);
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    if (showPlayer && !isPaused) {
+    if (open && !isPaused) {
       hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3000);
     }
-  }, [showPlayer, isPaused]);
+  }, [open, isPaused]);
 
   useEffect(() => {
-    if (showPlayer) {
+    if (open) {
       setControlsVisible(true);
       hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3000);
     }
     return () => {
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     };
-  }, [showPlayer]);
+  }, [open]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (!showPlayer) return;
+      if (!open) return;
       if (e.key === "Escape") {
         e.preventDefault();
-        setShowPlayer(false);
+        setOpen(false);
       }
       if (e.key === "f" || e.key === "F") {
         e.preventDefault();
@@ -77,7 +78,7 @@ export function StreamPlayer({ tmdbId, kind, title, seasons }: StreamPlayerProps
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [showPlayer]);
+  }, [open]);
 
   useEffect(() => {
     const onChange = () => setIsFullscreen(!!document.fullscreenElement);
@@ -90,6 +91,12 @@ export function StreamPlayer({ tmdbId, kind, title, seasons }: StreamPlayerProps
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (open) {
+      setLoading(true);
+    }
+  }, [tmdbId, season, episode, kind, open]);
 
   function toggleFullscreen() {
     if (!containerRef.current) return;
@@ -141,103 +148,115 @@ export function StreamPlayer({ tmdbId, kind, title, seasons }: StreamPlayerProps
 
   return (
     <>
-      {!showPlayer && (
-        <Box
-          component="button"
-          onClick={() => {
-            setLoading(true);
-            setShowPlayer(true);
-          }}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            padding: "14px 36px",
-            border: "none",
-            borderRadius: 12,
-            cursor: "pointer",
-            background: "linear-gradient(135deg, #7c3aed, #a855f7)",
-            boxShadow: "0 4px 24px rgba(124,58,237,0.4)",
-            color: "white",
-            fontFamily: "inherit",
-            fontSize: 16,
-            fontWeight: 600,
-            outline: "none",
-            transition: "box-shadow 0.2s, transform 0.15s",
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.boxShadow = "0 6px 32px rgba(124,58,237,0.55)";
-            e.currentTarget.style.transform = "translateY(-2px)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.boxShadow = "0 4px 24px rgba(124,58,237,0.4)";
-            e.currentTarget.style.transform = "none";
-          }}
-        >
-          <Play size={22} fill="white" />
-          Play
-        </Box>
-      )}
+      {/* Play button */}
+      <Box
+        component="button"
+        onClick={() => setOpen(true)}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          padding: "14px 36px",
+          border: "none",
+          borderRadius: 12,
+          cursor: "pointer",
+          background: "linear-gradient(135deg, #7c3aed, #a855f7)",
+          boxShadow: "0 4px 24px rgba(124,58,237,0.4)",
+          color: "white",
+          fontFamily: "inherit",
+          fontSize: 16,
+          fontWeight: 600,
+          outline: "none",
+          transition: "box-shadow 0.2s, transform 0.15s",
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.boxShadow = "0 6px 32px rgba(124,58,237,0.55)";
+          e.currentTarget.style.transform = "translateY(-2px)";
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.boxShadow = "0 4px 24px rgba(124,58,237,0.4)";
+          e.currentTarget.style.transform = "none";
+        }}
+      >
+        <Play size={22} fill="white" />
+        Play
+      </Box>
 
+      {/* Full-viewport modal */}
       <AnimatePresence>
-        {showPlayer && (
+        {open && (
           <motion.div
-            key="stream-player"
+            key="stream-modal"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: 0.3 }}
             ref={containerRef}
             onMouseMove={showControls}
             onTouchStart={showControls}
             style={{
-              position: "absolute",
+              position: "fixed",
               inset: 0,
-              zIndex: 30,
+              zIndex: 9999,
               background: "#000",
               overflow: "hidden",
             }}
           >
-            {/* Loading bar */}
-            {loading && (
+            {/* Blurred backdrop */}
+            {backdropUrl && (
               <Box
                 style={{
                   position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: 3,
-                  zIndex: 40,
-                  background: "linear-gradient(90deg, #7c3aed, #a855f7)",
-                  animation: "pb 1.4s ease-in-out infinite",
+                  inset: 0,
+                  backgroundImage: `url(${backdropUrl})`,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
+                  filter: "blur(40px) saturate(1.2)",
+                  transform: "scale(1.1)",
+                  opacity: loading ? 0.6 : 0,
+                  transition: "opacity 0.5s",
                 }}
               />
             )}
-            <style>{`@keyframes pb{0%{opacity:0.4}50%{opacity:1}100%{opacity:0.4}}`}</style>
 
-            {/* Loading spinner */}
+            {/* Dark overlay on top of backdrop */}
+            <Box
+              style={{
+                position: "absolute",
+                inset: 0,
+                background: loading
+                  ? "linear-gradient(135deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.4) 100%)"
+                  : "none",
+              }}
+            />
+
+            {/* Loading state */}
             {loading && (
               <Box
                 style={{
                   position: "absolute",
                   inset: 0,
                   display: "flex",
+                  flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
                   zIndex: 35,
-                  background: "#000",
+                  gap: 20,
                 }}
               >
                 <Box
                   style={{
-                    width: 40,
-                    height: 40,
+                    width: 44,
+                    height: 44,
                     borderRadius: "50%",
                     border: "2px solid rgba(255,255,255,0.06)",
                     borderTopColor: "#a855f7",
                     animation: "sp 0.7s linear infinite",
                   }}
                 />
+                <Text size="sm" c="dimmed" fw={500}>
+                  Loading stream...
+                </Text>
                 <style>{`@keyframes sp{to{transform:rotate(360deg)}}`}</style>
               </Box>
             )}
@@ -251,9 +270,13 @@ export function StreamPlayer({ tmdbId, kind, title, seasons }: StreamPlayerProps
               allow="autoplay; fullscreen"
               onLoad={() => setLoading(false)}
               style={{
+                position: "absolute",
+                inset: 0,
                 width: "100%",
                 height: "100%",
                 border: "none",
+                opacity: loading ? 0 : 1,
+                transition: "opacity 0.4s",
               }}
             />
 
@@ -267,7 +290,7 @@ export function StreamPlayer({ tmdbId, kind, title, seasons }: StreamPlayerProps
                 top: 0,
                 left: 0,
                 right: 0,
-                padding: "14px 20px",
+                padding: "16px 24px",
                 zIndex: 32,
                 background: "linear-gradient(180deg, rgba(0,0,0,0.6) 0%, transparent 100%)",
                 display: "flex",
@@ -356,7 +379,7 @@ export function StreamPlayer({ tmdbId, kind, title, seasons }: StreamPlayerProps
                   radius="xl"
                   size="sm"
                   style={{ background: "rgba(255,255,255,0.08)" }}
-                  onClick={(e) => { e.stopPropagation(); setShowPlayer(false); }}
+                  onClick={(e) => { e.stopPropagation(); setOpen(false); }}
                 >
                   <X size={14} />
                 </ActionIcon>
@@ -373,7 +396,7 @@ export function StreamPlayer({ tmdbId, kind, title, seasons }: StreamPlayerProps
                 bottom: 0,
                 left: 0,
                 right: 0,
-                padding: "20px 20px 22px",
+                padding: "20px 24px 24px",
                 zIndex: 32,
                 background: "linear-gradient(0deg, rgba(0,0,0,0.65) 0%, transparent 100%)",
                 display: "flex",
