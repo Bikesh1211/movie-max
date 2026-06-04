@@ -24,6 +24,7 @@ import { tmdbImage } from "@/lib/tmdb/client";
 import { GENRES } from "@/lib/tmdb/genres";
 import { useMoviesList } from "@/lib/queries/movies";
 import { useUserXP } from "@/lib/queries/user";
+import { HeroSearch } from "./HeroSearch";
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -121,78 +122,90 @@ export function HomeHero() {
         }}
       >
         <Box>
-          <motion.div
-            key={`date-${current}`}
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
+          <Box
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+            }}
           >
-            <Text size="xs" c="gray.5" fw={500} mb={2} style={{ letterSpacing: 0.3 }}>
-              {formatDate()}
-            </Text>
-          </motion.div>
-          <Group gap="sm" align="center" wrap="wrap">
-            <motion.div
-              key={`greeting-${current}`}
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.4, delay: 0.1 }}
-            >
-              <Text
-                size="28px"
-                fw={700}
-                c="white"
-                style={{
-                  lineHeight: 1.15,
-                  fontFamily: "var(--font-display)",
-                }}
+            <Box>
+              <motion.div
+                key={`date-${current}`}
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4 }}
               >
-                {getGreeting()}, {displayName}
-              </Text>
-            </motion.div>
-
-            {xpData && (
-              <Paper
-                px="sm"
-                py={4}
-                radius="xl"
-                style={{
-                  background: "rgba(245,158,11,0.15)",
-                  border: "1px solid rgba(245,158,11,0.25)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                <Trophy size={14} color="#f59e0b" />
-                <Text size="xs" c="amber.5" fw={600}>
-                  Lvl {xpData.level}
+                <Text size="xs" c="gray.5" fw={500} mb={2} style={{ letterSpacing: 0.3 }}>
+                  {formatDate()}
                 </Text>
-                <Box
-                  style={{
-                    width: 60,
-                    height: 4,
-                    borderRadius: 2,
-                    background: "rgba(255,255,255,0.1)",
-                    overflow: "hidden",
-                  }}
+              </motion.div>
+              <Group gap="sm" align="center" wrap="wrap">
+                <motion.div
+                  key={`greeting-${current}`}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.4, delay: 0.1 }}
                 >
-                  <Box
+                  <Text
+                    size="28px"
+                    fw={700}
+                    c="white"
                     style={{
-                      height: "100%",
-                      width: `${xpData.progress}%`,
-                      background: "#d97706",
-                      borderRadius: 2,
-                      transition: "width 0.5s ease",
+                      lineHeight: 1.15,
+                      fontFamily: "var(--font-display)",
                     }}
-                  />
-                </Box>
-                <Text size="10px" c="gray.5">
-                  {xpData.totalXp.toLocaleString()} XP
-                </Text>
-              </Paper>
-            )}
-          </Group>
+                  >
+                    {getGreeting()}, {displayName}
+                  </Text>
+                </motion.div>
+
+                {xpData && (
+                  <Paper
+                    px="sm"
+                    py={4}
+                    radius="xl"
+                    style={{
+                      background: "rgba(245,158,11,0.15)",
+                      border: "1px solid rgba(245,158,11,0.25)",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    <Trophy size={14} color="#f59e0b" />
+                    <Text size="xs" c="amber.5" fw={600}>
+                      Lvl {xpData.level}
+                    </Text>
+                    <Box
+                      style={{
+                        width: 60,
+                        height: 4,
+                        borderRadius: 2,
+                        background: "rgba(255,255,255,0.1)",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <Box
+                        style={{
+                          height: "100%",
+                          width: `${xpData.progress}%`,
+                          background: "#d97706",
+                          borderRadius: 2,
+                          transition: "width 0.5s ease",
+                        }}
+                      />
+                    </Box>
+                    <Text size="10px" c="gray.5">
+                      {xpData.totalXp.toLocaleString()} XP
+                    </Text>
+                  </Paper>
+                )}
+              </Group>
+            </Box>
+
+            <HeroSearch />
+          </Box>
         </Box>
 
         <Box>
