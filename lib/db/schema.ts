@@ -682,6 +682,56 @@ export const universeCollections = pgTable(
   }),
 );
 
+// ─── Movie Predictions (prediction league) ───
+export const moviePredictions = pgTable("movie_predictions", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  movieId: integer("movie_id")
+    .notNull()
+    .references(() => movies.id, { onDelete: "cascade" }),
+  opensAt: timestamp("opens_at").notNull().defaultNow(),
+  closesAt: timestamp("closes_at").notNull(),
+  resultsAt: timestamp("results_at"),
+  actualImdb: real("actual_imdb"),
+  actualRt: integer("actual_rt"),
+  actualBoxOffice: real("actual_box_office"),
+  status: text("status", {
+    enum: ["open", "closed", "results"],
+  })
+    .notNull()
+    .default("open"),
+  ...timestamps,
+}, (table) => ({
+  movieIdx: uniqueIndex("movie_predictions_movie_idx").on(table.movieId),
+}));
+
+export const userPredictions = pgTable("user_predictions", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  predictionId: text("prediction_id")
+    .notNull()
+    .references(() => moviePredictions.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  predictedImdb: real("predicted_imdb"),
+  predictedRt: integer("predicted_rt"),
+  predictedBoxOffice: real("predicted_box_office"),
+  totalScore: real("total_score"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at")
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+}, (table) => ({
+  userPredictionIdx: uniqueIndex("user_predictions_user_prediction_idx").on(
+    table.predictionId,
+    table.userId,
+  ),
+}));
+
 // ─── Entity Follows (polymorphic follows for discovery entities) ───
 export const entityFollows = pgTable(
   "entity_follows",

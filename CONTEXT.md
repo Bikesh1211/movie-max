@@ -210,6 +210,17 @@
 - **Taste Profile**: A user's personal preference model built from their `userMovieEntries` where `rating >= 4`. Contains preferred genre IDs, per-genre average ratings, and a list of top genres sorted by weight. Used exclusively by the content-based filtering engine.
 - **Algorithm Metadata**: Score breakdown and explanation returned alongside each recommendation. Includes total score, genre/rating/popularity sub-scores, explanation text, number of candidates evaluated, and taste profile summary (watched count, top genres).
 
+## Movie Predictions
+
+- **Prediction**: A user's forecast of an upcoming movie's performance metrics (IMDb score, RT Critics score, Opening Weekend Box Office). Users compete for accuracy scores and climb leaderboards.
+- **Prediction League**: The feature at `/predictions` where users browse upcoming movies open for predictions, submit forecasts, and see scored results after release.
+- **Prediction Fields**: Three metrics per movie — IMDb Score (0.0–10.0), RT Critics Score (0–100%), Opening Weekend Box Office ($). Users predict all three before the prediction window closes.
+- **Prediction Window**: Opens when a movie is added to the prediction pool. Closes at the movie's release date. After closing, no further predictions can be submitted.
+- **Prediction Results**: After release, when actual metrics are available, results are published. Each user's accuracy is scored per field: IMDb (`max(0, 100 - |diff| × 10)`), RT (`max(0, 100 - |diff|)`), Box Office (`max(0, 100 - (|diff| / actual) × 100)`). Total score is the average of all three field scores.
+- **Leaderboard**: Ranked list of users by total prediction accuracy across all scored predictions. Available at `/predictions/leaderboard`.
+- **Prediction Lifecycle**: `open` (accepting submissions) → `closed` (locked, awaiting results) → `results` (actuals published, scores computed).
+- **User Prediction**: A user's submitted forecast for a specific movie prediction. Stored in `userPredictions` table with unique constraint on (predictionId, userId) — one prediction per user per movie.
+
 ## XP & Gamification
 
 - **XP (Experience Points)**: Numeric progress currency earned by movie-related activity. Awarded server-side by `addXP()` in `lib/xp/index.ts`. XP values: watch=50, rating=10, review=25, comment=5, like_received=2.
