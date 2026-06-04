@@ -10,7 +10,6 @@ import {
   Button,
   Group,
   Image,
-  Menu,
   Modal,
   Paper,
   ScrollArea,
@@ -21,14 +20,12 @@ import {
   Tooltip,
 } from "@mantine/core";
 import {
+  Star,
   Bookmark,
+  Heart,
   ChevronRight,
   ExternalLink,
-  Heart,
-  PlayCircle,
-  Send,
-  Share2,
-  Star,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -46,6 +43,7 @@ import type {
 import type { MovieFact } from "@/lib/wikipedia/client";
 import { MovieVideos } from "@/components/movies/MovieVideos";
 import { MediaGallery } from "@/components/movies/MediaGallery";
+import { StreamPlayer } from "@/components/streaming/StreamPlayer";
 import type { TMDBMovieImage } from "@/lib/tmdb/types";
 import { useXp } from "@/components/xp/XpProvider";
 import { NextWatchCard } from "@/components/next-watch/NextWatchCard";
@@ -53,6 +51,13 @@ import { useMovieDetail } from "@/lib/queries/movies";
 import { useUserMovieEntry } from "@/lib/queries/diary";
 import { useFriends } from "@/lib/queries/friends";
 import { useAddUserMovie, useDeleteUserMovie, useSubmitReview, useSendRecommendation } from "@/lib/queries/mutations";
+import { MovieHero } from "@/components/movies/MovieHero";
+import { MovieTabs, OverviewTab, CastTab, ReviewsTab, DiscussionsTab, MediaTab, TriviaTab, RecommendationsTab } from "@/components/movies/MovieTabs";
+import { FloatingActionPanel } from "@/components/movies/FloatingActionPanel";
+import { RightSidebar } from "@/components/movies/RightSidebar";
+import { SimilarMoviesRow } from "@/components/movies/SimilarMoviesRow";
+import { WatchPartyCreate } from "@/components/movies/WatchPartyCreate";
+import { getSidebarStats, getCommunityPosts, getAiRecommendations } from "@/lib/mock-data";
 
 interface NextWatchMovie {
   id: number;
@@ -293,603 +298,442 @@ export default function MovieDetailsPage() {
   const backdrop = tmdbImage.backdrop(movie.backdrop_path);
   const poster = tmdbImage.poster(movie.poster_path, "w342");
   const director = movie.credits?.crew?.find((c) => c.job === "Director");
-  const cast = movie.credits?.cast?.slice(0, 8) ?? [];
+  const writers = movie.credits?.crew?.filter((c) => c.job === "Writer" || c.job === "Screenplay") ?? [];
+  const writerNames = writers.map((w) => w.name);
+  const topCast = movie.credits?.cast?.slice(0, 8) ?? [];
+  const allCast = movie.credits?.cast ?? [];
   const certification = getUSCertification(movie.releaseDates || []);
   const collection = movie.belongs_to_collection;
   const hasBudget = movie.budget > 0;
   const hasRevenue = movie.revenue > 0;
+  const trailer = movie.videos?.find((v) => v.type === "Trailer" && v.site === "YouTube");
+  const trailerKey = trailer?.key ?? null;
+
+  const sidebarStats = getSidebarStats();
+  const communityPosts = getCommunityPosts();
+  const aiRecs = getAiRecommendations();
+
+  const reviewDistribution: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  reviews.forEach((r) => {
+    if (r.rating >= 1 && r.rating <= 5) reviewDistribution[r.rating]++;
+  });
+  const avgRating = reviews.length > 0
+    ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+    : 0;
+
+  const watchProvidersContent = movie.watchProviders && Object.keys(movie.watchProviders).length > 0 ? (
+    <Box>
+      {(["flatrate", "rent", "buy"] as const).map((type) => {
+        const providers = Object.values(movie.watchProviders)
+          .flatMap((r) => r[type] || [])
+          .slice(0, 8);
+        if (providers.length === 0) return null;
+        const label = type === "flatrate" ? "Stream" : type === "rent" ? "Rent" : "Buy";
+        return (
+          <Box key={type} mb="xs">
+            <Text size="xs" c="dimmed" mb={4} tt="uppercase" fw={600}>{label}</Text>
+            <Group gap="xs">
+              {providers.map((p, i) => (
+                <Tooltip key={`${p.provider_name}-${i}`} label={p.provider_name}>
+                  <Image
+                    src={tmdbImage.logo(p.logo_path, "w92")}
+                    alt={p.provider_name}
+                    w={40}
+                    h={40}
+                    radius="md"
+                    style={{ objectFit: "cover" }}
+                  />
+                </Tooltip>
+              ))}
+            </Group>
+          </Box>
+        );
+      })}
+    </Box>
+  ) : null;
+
+  const writeReviewSection = (
+    <Paper p="md" radius="md" mb="xl" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
+      <Group justify="space-between" mb="sm">
+        <Text fw={600} size="sm">{editingReviewId ? "Edit Your Review" : "Write a Review"}</Text>
+        {editingReviewId && (
+          <Button
+            variant="subtle"
+            size="xs"
+            color="gray"
+            radius="xl"
+            onClick={() => {
+              setReviewText("");
+              setRating(0);
+              setEditingReviewId(null);
+            }}
+          >
+            Cancel
+          </Button>
+        )}
+      </Group>
+      <Group gap={4} mb="sm">
+        {[1, 2, 3, 4, 5].map((s) => (
+          <ActionIcon
+            key={s}
+            variant="subtle"
+            size="lg"
+            color="yellow"
+            style={{ cursor: "pointer" }}
+            onMouseEnter={() => setHoverRating(s)}
+            onMouseLeave={() => setHoverRating(0)}
+            onClick={() => setRating(s === rating ? 0 : s)}
+          >
+            <Star
+              size={22}
+              fill={s <= (hoverRating || rating) ? "var(--mantine-color-yellow-5)" : "none"}
+              color="var(--mantine-color-yellow-5)"
+            />
+          </ActionIcon>
+        ))}
+        {rating > 0 && (
+          <Text size="xs" c="dimmed" ml="xs">
+            {["", "Awful", "Bad", "Okay", "Good", "Great"][rating]}
+          </Text>
+        )}
+      </Group>
+      <Textarea
+        placeholder="Share your thoughts on this movie..."
+        minRows={3}
+        autosize
+        value={reviewText}
+        onChange={(e) => setReviewText(e.currentTarget.value)}
+        mb="sm"
+      />
+      <Group justify="flex-end">
+        <Button
+          variant="filled"
+          radius="xl"
+          size="sm"
+          loading={submitReviewMutation.isPending}
+          disabled={!reviewText.trim() || !rating}
+          onClick={handleSubmitReview}
+        >
+          {editingReviewId ? "Update Review" : "Post Review"}
+        </Button>
+      </Group>
+    </Paper>
+  );
+
+  const reviewsContent = reviews.length > 0 ? (
+    <Stack gap="md" mb="xl">
+      {reviews.map((r) => {
+        const timeAgo = formatTimeAgo(r.createdAt);
+        return (
+          <Paper key={r.id} p="md" radius="md" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
+            <Group gap="sm" mb="xs">
+              <Avatar src={r.user.avatarUrl} alt={r.user.displayName} size={32} radius="xl" />
+              <div style={{ flex: 1 }}>
+                <Text fw={500} size="sm">{r.user.displayName}</Text>
+                <Text size="xs" c="dimmed">@{r.user.username} · {timeAgo}</Text>
+              </div>
+              <Group gap={2}>
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <Star key={s} size={14} fill={s <= r.rating ? "var(--mantine-color-yellow-5)" : "none"} color="var(--mantine-color-yellow-5)" />
+                ))}
+              </Group>
+            </Group>
+            <Text size="sm" style={{ lineHeight: 1.6 }}>{r.content}</Text>
+            <Group gap="xs" mt="sm">
+              <Heart size={14} style={{ color: "var(--mantine-color-dimmed)" }} />
+              <Text size="xs" c="dimmed">{r.likes}</Text>
+            </Group>
+          </Paper>
+        );
+      })}
+    </Stack>
+  ) : reviewsLoading ? (
+    <Stack gap="md" mb="xl">
+      {[1, 2].map((i) => (
+        <Paper key={i} p="md" radius="md" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
+          <Stack gap="sm">
+            <Group gap="sm">
+              <Box style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--mantine-color-cineSphereDark-3)" }} />
+              <Box style={{ flex: 1, height: 14, borderRadius: 4, background: "var(--mantine-color-cineSphereDark-3)" }} />
+            </Group>
+            <Box style={{ height: 60, borderRadius: 4, background: "var(--mantine-color-cineSphereDark-3)" }} />
+          </Stack>
+        </Paper>
+      ))}
+    </Stack>
+  ) : (
+    <Text size="sm" c="dimmed" mb="xl">No reviews yet. Be the first to share your thoughts!</Text>
+  );
 
   return (
     <Box>
-      <Box
-        style={{
-          position: "relative",
-          height: "60vh",
-          minHeight: 400,
-          maxHeight: 600,
-          overflow: "hidden",
-        }}
-      >
-        {backdrop ? (
-          <Image src={backdrop} alt={movie.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-        ) : (
-          <Box style={{ width: "100%", height: "100%", background: "var(--mantine-color-cineSphereDark-2)" }} />
-        )}
-        <Box
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: "linear-gradient(to top, var(--mantine-color-body) 0%, rgba(0,0,0,0.4) 50%, rgba(0,0,0,0.2) 100%)",
-          }}
-        />
+      {/* ─── Premium Cinematic Hero ─── */}
+      <MovieHero
+        tmdbId={Number(id)}
+        kind="movie"
+        title={movie.title}
+        backdropUrl={backdrop}
+        posterUrl={poster}
+        year={movie.release_date?.slice(0, 4) || "—"}
+        genres={movie.genres}
+        tagline={movie.tagline}
+        rating={movie.vote_average ?? 0}
+        certification={certification}
+        runtime={movie.runtime > 0 ? formatRuntime(movie.runtime) : undefined}
+        overview={movie.overview}
+        imdbId={movie.externalIds?.imdb_id}
+        trailerKey={trailerKey}
+        isInWatchlist={!!userEntry}
+      />
 
-        <Box style={{ position: "absolute", bottom: 0, left: 0, right: 0, padding: "24px 24px 32px" }}>
-          <Box maw={1280} mx="auto">
-            <div style={{ display: "flex", gap: 24, alignItems: "flex-end" }}>
-              {poster && (
-                <Box visibleFrom="sm" style={{ flexShrink: 0, width: 200, height: 300, borderRadius: 12, overflow: "hidden", boxShadow: "0 8px 30px rgba(0,0,0,0.6)" }}>
-                  <Image src={poster} alt={movie.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                </Box>
-              )}
-
-              <Box style={{ flex: 1 }}>
-                <Title order={1} style={{ fontFamily: "var(--font-display)", fontSize: 42, lineHeight: 1.1 }}>
-                  {movie.title}
-                </Title>
-                <Group gap="xs" mt="xs">
-                  <Text size="sm">{movie.release_date?.slice(0, 4) || "—"}</Text>
-                  {certification && (
-                    <>
-                      <Text size="sm" c="dimmed">·</Text>
-                      <Badge variant="outline" radius="sm" size="sm" color="gray">{certification}</Badge>
-                    </>
-                  )}
-                  {movie.runtime > 0 && (
-                    <>
-                      <Text size="sm" c="dimmed">·</Text>
-                      <Text size="sm">{formatRuntime(movie.runtime)}</Text>
-                    </>
-                  )}
-                </Group>
-
-                <Group gap={4} mt="xs">
-                  {movie.genres?.map((g) => (
-                    <Badge key={g.id} variant="outline" radius="xl" size="sm" color="gray">
-                      {g.name}
-                    </Badge>
-                  ))}
-                </Group>
-
-                {movie.tagline && (
-                  <Text size="sm" c="dimmed" mt="xs" fs="italic">{movie.tagline}</Text>
-                )}
-
-                <Group mt="md" gap="md">
-                  <Group gap={4}>
-                    <Star size={20} fill="var(--mantine-color-yellow-5)" color="var(--mantine-color-yellow-5)" />
-                    <Text fw={700} size="lg">{movie.vote_average?.toFixed(1)}</Text>
-                    <Text size="sm" c="dimmed">/ 10</Text>
-                  </Group>
-
-                  <Button
-                    component="a"
-                    href={`https://movie4nerd.vercel.app/movie/${id}/watch`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    variant="filled"
-                    radius="xl"
-                    leftSection={<PlayCircle size={16} />}
-                  >
-                    Watch Now
-                  </Button>
-                  <Menu shadow="md" width={200}>
-                    <Menu.Target>
-                      <Button
-                        variant="filled"
-                        color={userEntry ? "violet" : undefined}
-                        radius="xl"
-                        leftSection={<Bookmark size={16} />}
-                        loading={isPending}
-                      >
-                        {userEntry
-                          ? userEntry.status === "plan_to_watch"
-                            ? "Watchlist"
-                            : userEntry.status === "watching"
-                              ? "Watching"
-                              : "Watched"
-                          : "Save"}
-                      </Button>
-                    </Menu.Target>
-                    <Menu.Dropdown>
-                      <Menu.Item
-                        leftSection={<Bookmark size={16} />}
-                        onClick={() => updateMovieStatus("plan_to_watch")}
-                        color={userEntry?.status === "plan_to_watch" ? "violet" : undefined}
-                      >
-                        Watchlist
-                      </Menu.Item>
-                      <Menu.Item
-                        leftSection={<PlayCircle size={16} />}
-                        onClick={() => updateMovieStatus("watching")}
-                        color={userEntry?.status === "watching" ? "violet" : undefined}
-                      >
-                        Watching
-                      </Menu.Item>
-                      <Menu.Item
-                        leftSection={<Star size={16} />}
-                        onClick={() => updateMovieStatus("watched")}
-                        color={userEntry?.status === "watched" ? "violet" : undefined}
-                      >
-                        Watched
-                      </Menu.Item>
-                      {userEntry && (
-                        <>
-                          <Menu.Divider />
-                          <Menu.Item color="red" onClick={removeMovieFromList}>
-                            Remove
-                          </Menu.Item>
-                        </>
-                      )}
-                    </Menu.Dropdown>
-                  </Menu>
-                  <Button variant="outline" radius="xl" leftSection={<Star size={16} />}>Rate</Button>
-                  <Button variant="subtle" radius="xl" leftSection={<Send size={16} />} onClick={openRecommend}>Recommend</Button>
-                  <Button variant="subtle" radius="xl" leftSection={<Share2 size={16} />}>Share</Button>
-                </Group>
-              </Box>
-            </div>
-          </Box>
-        </Box>
-      </Box>
-
-      {showNextWatch && nextWatchRecs.length > 0 && (
-        <Box maw={1280} mx="auto" px="md" pt="xl">
-          <NextWatchCard
-            sourceTitle={movie.title}
-            recommendations={nextWatchRecs}
-            onDismiss={() => setShowNextWatch(false)}
-          />
-        </Box>
-      )}
-
+      {/* ─── Content: Main + Sidebar ─── */}
       <Box maw={1280} mx="auto" px="md" py="xl">
-        <Stack>
-          <Box mb="xl">
-            <Text fw={600} size="lg" mb="sm">Synopsis</Text>
-            <Text c="dimmed" style={{ lineHeight: 1.7 }}>
-              {movie.overview || "No overview available."}
-            </Text>
-            {director && (
-              <Text
-                component={Link}
-                href={`/person/${director.id}`}
-                size="sm"
-                c="cineSphereViolet"
-                mt="xs"
-                style={{ cursor: "pointer", textDecoration: "none" }}
+        <Group align="flex-start" gap="xl">
+          {/* ─── Main Content ─── */}
+          <Box style={{ flex: 1, minWidth: 0 }}>
+            {/* Next Watch */}
+            {showNextWatch && nextWatchRecs.length > 0 && (
+              <Box mb="xl">
+                <NextWatchCard
+                  sourceTitle={movie.title}
+                  recommendations={nextWatchRecs}
+                  onDismiss={() => setShowNextWatch(false)}
+                />
+              </Box>
+            )}
+
+            {/* Collection card */}
+            {collection && (
+              <Paper
+                p="md"
+                radius="lg"
+                mb="xl"
+                style={{
+                  background: "linear-gradient(135deg, rgba(124,58,237,0.08), rgba(168,85,247,0.03))",
+                  border: "1px solid rgba(124,58,237,0.12)",
+                }}
               >
-                Directed by {director.name}
-              </Text>
-            )}
-          </Box>
-
-          {collection && (
-            <Paper
-              p="md"
-              radius="md"
-              mb="xl"
-              style={{
-                background: "linear-gradient(135deg, var(--mantine-color-cineSphereDark-2) 0%, var(--mantine-color-cineSphereDark-1) 100%)",
-                border: "1px solid var(--mantine-color-cineSphereDark-3)",
-              }}
-            >
-              <Group gap="md">
-                {collection.poster_path && (
-                  <Image
-                    src={tmdbImage.poster(collection.poster_path, "w92")}
-                    alt={collection.name}
-                    w={60}
-                    h={90}
-                    radius="md"
-                    style={{ objectFit: "cover", flexShrink: 0 }}
-                  />
-                )}
-                <Box style={{ flex: 1 }}>
-                  <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Part of a Collection</Text>
-                  <Text fw={600} size="lg">{collection.name}</Text>
-                </Box>
-                <Button
-                  variant="subtle"
-                  radius="xl"
-                  rightSection={<ChevronRight size={16} />}
-                  component="a"
-                  href={`/collections/${collection.id}`}
-                >
-                  View Collection
-                </Button>
-              </Group>
-            </Paper>
-          )}
-
-          {(hasBudget || hasRevenue) && (
-            <Box mb="xl">
-              <Text fw={600} size="lg" mb="sm">Box Office</Text>
-              <Group gap="md">
-                {hasBudget && (
-                  <Paper p="md" radius="md" style={{ flex: 1, background: "var(--mantine-color-cineSphereDark-2)", minWidth: 180 }}>
-                    <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Budget</Text>
-                    <Text fw={700} size="xl" mt={4}>{formatCurrency(movie.budget)}</Text>
-                  </Paper>
-                )}
-                {hasRevenue && (
-                  <Paper p="md" radius="md" style={{ flex: 1, background: "var(--mantine-color-cineSphereDark-2)", minWidth: 180 }}>
-                    <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Revenue</Text>
-                    <Text fw={700} size="xl" mt={4}>{formatCurrency(movie.revenue)}</Text>
-                  </Paper>
-                )}
-              </Group>
-            </Box>
-          )}
-
-          {cast.length > 0 && (
-            <Box mb="xl">
-              <Group justify="space-between" mb="sm">
-                <Text fw={600} size="lg">Cast</Text>
-                <Text size="sm" c="dimmed" style={{ cursor: "pointer" }}>
-                  Full Cast & Crew <ChevronRight size={14} />
-                </Text>
-              </Group>
-              <ScrollArea>
-                <Group gap="md" wrap="nowrap">
-                  {cast.map((actor: TMDBCastMember) => (
-                    <Box key={actor.id} ta="center" style={{ minWidth: 80 }}>
-                      <Link href={`/person/${actor.id}`} style={{ textDecoration: "none" }}>
-                        <Image src={tmdbImage.profile(actor.profile_path) ?? ""} alt={actor.name} w={72} h={72} radius="xl" style={{ objectFit: "cover", margin: "0 auto" }} />
-                        <Text size="xs" fw={500} mt={4} lineClamp={1}>{actor.name}</Text>
-                      </Link>
-                      <Text size="xs" c="dimmed" lineClamp={1}>{actor.character}</Text>
-                    </Box>
-                  ))}
-                </Group>
-              </ScrollArea>
-            </Box>
-          )}
-
-          {movie.production_companies && movie.production_companies.length > 0 && (
-            <Box mb="xl">
-              <Text fw={600} size="lg" mb="sm">Production</Text>
-              <Group gap="md">
-                {movie.production_companies.map((company: TMDBProductionCompany) => (
-                  <Paper
-                    key={company.id}
-                    p="md"
-                    radius="md"
-                    style={{
-                      background: "var(--mantine-color-cineSphereDark-2)",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 12,
-                      flex: "0 0 auto",
-                    }}
-                  >
-                    {company.logo_path ? (
-                      <Image
-                        src={tmdbImage.logo(company.logo_path)}
-                        alt={company.name}
-                        h={28}
-                        w="auto"
-                        style={{ objectFit: "contain" }}
-                        fallbackSrc="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='28'%3E%3Crect fill='%23333' width='40' height='28' rx='4'/%3E%3C/svg%3E"
-                      />
-                    ) : (
-                      <Box style={{ width: 40, height: 28, background: "var(--mantine-color-cineSphereDark-3)", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                        <Text size="xs" c="dimmed">{company.name.charAt(0)}</Text>
-                      </Box>
-                    )}
-                    <Box>
-                      <Text size="sm" fw={500}>{company.name}</Text>
-                      <Text size="xs" c="dimmed">{company.origin_country}</Text>
-                    </Box>
-                  </Paper>
-                ))}
-              </Group>
-            </Box>
-          )}
-
-          <Box mb="xl">
-            <Text fw={600} size="lg" mb="sm">Details</Text>
-            <Box style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-              <Box>
-                <Text size="sm" c="dimmed">Original Language</Text>
-                <Text size="sm">{movie.original_language?.toUpperCase()}</Text>
-              </Box>
-              <Box>
-                <Text size="sm" c="dimmed">Status</Text>
-                <Text size="sm">{movie.status}</Text>
-              </Box>
-              {movie.original_title !== movie.title && (
-                <Box>
-                  <Text size="sm" c="dimmed">Original Title</Text>
-                  <Text size="sm">{movie.original_title}</Text>
-                </Box>
-              )}
-              {movie.release_date && (
-                <Box>
-                  <Text size="sm" c="dimmed">Release Date</Text>
-                  <Text size="sm">{new Date(movie.release_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</Text>
-                </Box>
-              )}
-              {movie.spoken_languages && movie.spoken_languages.length > 0 && (
-                <Box>
-                  <Text size="sm" c="dimmed">Spoken Languages</Text>
-                  <Text size="sm">{movie.spoken_languages.map((l) => l.english_name).join(", ")}</Text>
-                </Box>
-              )}
-              {movie.production_countries && movie.production_countries.length > 0 && (
-                <Box>
-                  <Text size="sm" c="dimmed">Countries</Text>
-                  <Text size="sm">{movie.production_countries.map((c) => c.name).join(", ")}</Text>
-                </Box>
-              )}
-              {movie.popularity > 0 && (
-                <Box>
-                  <Text size="sm" c="dimmed">Popularity</Text>
-                  <Text size="sm">{Math.round(movie.popularity)}</Text>
-                </Box>
-              )}
-            </Box>
-          </Box>
-
-          {movie.keywords && movie.keywords.length > 0 && (
-            <Box mb="xl">
-              <Text fw={600} size="lg" mb="sm">Keywords</Text>
-              <Group gap={4}>
-                {movie.keywords.map((kw: TMDBKeyword) => (
-                  <Badge key={kw.id} variant="filled" radius="xl" size="sm" color="violet">
-                    {kw.name}
-                  </Badge>
-                ))}
-              </Group>
-            </Box>
-          )}
-
-          {movie.watchProviders && Object.keys(movie.watchProviders).length > 0 && (
-            <Box mb="xl">
-              <Text fw={600} size="lg" mb="sm">Where to Watch</Text>
-              {(["flatrate", "rent", "buy"] as const).map((type) => {
-                const providers = Object.values(movie.watchProviders)
-                  .flatMap((r) => r[type] || [])
-                  .slice(0, 8);
-                if (providers.length === 0) return null;
-                const label = type === "flatrate" ? "Stream" : type === "rent" ? "Rent" : "Buy";
-                return (
-                  <Box key={type} mb="xs">
-                    <Text size="xs" c="dimmed" mb={4} tt="uppercase" fw={600}>{label}</Text>
-                    <Group gap="xs">
-                      {providers.map((p, i) => (
-                        <Tooltip key={`${p.provider_name}-${i}`} label={p.provider_name}>
-                          <Image
-                            src={tmdbImage.logo(p.logo_path, "w92")}
-                            alt={p.provider_name}
-                            w={40}
-                            h={40}
-                            radius="md"
-                            style={{ objectFit: "cover" }}
-                          />
-                        </Tooltip>
-                      ))}
-                    </Group>
-                  </Box>
-                );
-              })}
-            </Box>
-          )}
-
-          {(movie.externalIds?.imdb_id || movie.homepage) && (
-            <Box mb="xl">
-              <Text fw={600} size="lg" mb="sm">Links</Text>
-              <Group gap="sm">
-                {movie.externalIds?.imdb_id && (
-                  <Button
-                    component="a"
-                    href={`https://www.imdb.com/title/${movie.externalIds.imdb_id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    variant="outline"
-                    radius="xl"
-                    size="sm"
-                    leftSection={<ExternalLink size={14} />}
-                  >
-                    IMDb
-                  </Button>
-                )}
-                {movie.homepage && (
-                  <Button
-                    component="a"
-                    href={movie.homepage}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    variant="outline"
-                    radius="xl"
-                    size="sm"
-                    leftSection={<ExternalLink size={14} />}
-                  >
-                    Official Website
-                  </Button>
-                )}
-              </Group>
-            </Box>
-          )}
-
-          {factsLoading ? (
-            <Box mb="xl">
-              <SkeletonBar width={30} />
-              <Box mt="sm"><SkeletonBar width={90} /></Box>
-            </Box>
-          ) : facts.length > 0 ? (
-            <Box mb="xl">
-              <Group justify="space-between" mb="sm">
-                <Text fw={600} size="lg">Facts & Trivia</Text>
-                <Text size="xs" c="dimmed">via Wikipedia</Text>
-              </Group>
-              <Stack gap="md">
-                {facts.map((fact) => (
-                  <Paper
-                    key={fact.id}
-                    p="md"
-                    radius="md"
-                    style={{ background: "var(--mantine-color-cineSphereDark-2)" }}
-                  >
-                    <Group gap="xs" mb="xs">
-                      <Badge variant="light" radius="xl" size="sm" color="violet">
-                        {fact.type.replace(/_/g, " ")}
-                      </Badge>
-                    </Group>
-                    <Text fw={600} size="sm" mb={4}>{fact.heading}</Text>
-                    <Text size="sm" c="dimmed" style={{ lineHeight: 1.7 }}>
-                      {fact.content.slice(0, 600)}
-                      {fact.content.length > 600 && "..."}
-                    </Text>
-                  </Paper>
-                ))}
-              </Stack>
-            </Box>
-          ) : null}
-
-          {!loading && movie?.videos && movie.videos.length > 0 && (
-            <MovieVideos movieId={movieId} videos={movie.videos} compact />
-          )}
-
-          {!mediaLoading && (backdrops.length > 0 || posters.length > 0) && (
-            <MediaGallery
-              movieId={movieId}
-              backdrops={backdrops}
-              posters={posters}
-              compact
-              kind="movie"
-            />
-          )}
-
-          <Box ref={reviewRef}>
-            <Group justify="space-between" mb="md">
-              <Text fw={600} size="lg">Reviews</Text>
-              <Text size="sm" c="dimmed">{reviews.length} {reviews.length === 1 ? "review" : "reviews"}</Text>
-            </Group>
-
-            {reviews.length > 0 ? (
-              <Stack gap="md" mb="xl">
-                {reviews.map((r) => {
-                  const timeAgo = formatTimeAgo(r.createdAt);
-                  return (
-                    <Paper key={r.id} p="md" radius="md" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
-                      <Group gap="sm" mb="xs">
-                        <Avatar src={r.user.avatarUrl} alt={r.user.displayName} size={32} radius="xl" />
-                        <div style={{ flex: 1 }}>
-                          <Text fw={500} size="sm">{r.user.displayName}</Text>
-                          <Text size="xs" c="dimmed">@{r.user.username} · {timeAgo}</Text>
-                        </div>
-                        <Group gap={2}>
-                          {[1, 2, 3, 4, 5].map((s) => (
-                            <Star key={s} size={14} fill={s <= r.rating ? "var(--mantine-color-yellow-5)" : "none"} color="var(--mantine-color-yellow-5)" />
-                          ))}
-                        </Group>
-                      </Group>
-                      <Text size="sm" style={{ lineHeight: 1.6 }}>{r.content}</Text>
-                      <Group gap="xs" mt="sm">
-                        <Heart size={14} style={{ color: "var(--mantine-color-dimmed)" }} />
-                        <Text size="xs" c="dimmed">{r.likes}</Text>
-                      </Group>
-                    </Paper>
-                  );
-                })}
-              </Stack>
-            ) : reviewsLoading ? (
-              <Stack gap="md" mb="xl">
-                {[1, 2].map((i) => (
-                  <Paper key={i} p="md" radius="md" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
-                    <Stack gap="sm">
-                      <Group gap="sm">
-                        <Box style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--mantine-color-cineSphereDark-3)" }} />
-                        <Box style={{ flex: 1, height: 14, borderRadius: 4, background: "var(--mantine-color-cineSphereDark-3)" }} />
-                      </Group>
-                      <Box style={{ height: 60, borderRadius: 4, background: "var(--mantine-color-cineSphereDark-3)" }} />
-                    </Stack>
-                  </Paper>
-                ))}
-              </Stack>
-            ) : (
-              <Text size="sm" c="dimmed" mb="xl">No reviews yet. Be the first to share your thoughts!</Text>
-            )}
-
-            <Paper p="md" radius="md" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
-              <Group justify="space-between" mb="sm">
-                <Text fw={600} size="sm">{editingReviewId ? "Edit Your Review" : "Write a Review"}</Text>
-                {editingReviewId && (
-                  <Button
-                    variant="subtle"
-                    size="xs"
-                    color="gray"
-                    radius="xl"
-                    onClick={() => {
-                      setReviewText("");
-                      setRating(0);
-                      setEditingReviewId(null);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                )}
-              </Group>
-              <Group gap={4} mb="sm">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <ActionIcon
-                    key={s}
-                    variant="subtle"
-                    size="lg"
-                    color="yellow"
-                    style={{ cursor: "pointer" }}
-                    onMouseEnter={() => setHoverRating(s)}
-                    onMouseLeave={() => setHoverRating(0)}
-                    onClick={() => setRating(s === rating ? 0 : s)}
-                  >
-                    <Star
-                      size={22}
-                      fill={s <= (hoverRating || rating) ? "var(--mantine-color-yellow-5)" : "none"}
-                      color="var(--mantine-color-yellow-5)"
+                <Group gap="md">
+                  {collection.poster_path && (
+                    <Image
+                      src={tmdbImage.poster(collection.poster_path, "w92")}
+                      alt={collection.name}
+                      w={54}
+                      h={80}
+                      radius="md"
+                      style={{ objectFit: "cover", flexShrink: 0 }}
                     />
-                  </ActionIcon>
-                ))}
-                {rating > 0 && (
-                  <Text size="xs" c="dimmed" ml="xs">
-                    {["", "Awful", "Bad", "Okay", "Good", "Great"][rating]}
-                  </Text>
-                )}
-              </Group>
-              <Textarea
-                placeholder="Share your thoughts on this movie..."
-                minRows={3}
-                autosize
-                value={reviewText}
-                onChange={(e) => setReviewText(e.currentTarget.value)}
-                mb="sm"
+                  )}
+                  <Box style={{ flex: 1 }}>
+                    <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Part of Collection</Text>
+                    <Text fw={600} size="lg">{collection.name}</Text>
+                  </Box>
+                  <Button
+                    variant="subtle"
+                    radius="xl"
+                    rightSection={<ChevronRight size={16} />}
+                    component="a"
+                    href={`/collections/${collection.id}`}
+                  >
+                    View
+                  </Button>
+                </Group>
+              </Paper>
+            )}
+
+            {/* Watch Party */}
+            <WatchPartyCreate />
+
+            {/* Trailers */}
+            {!loading && movie?.videos && movie.videos.length > 0 && (
+              <Box mb="xl">
+                <MovieVideos movieId={movieId} videos={movie.videos} compact />
+              </Box>
+            )}
+
+            {/* ─── Premium Tabs Section ─── */}
+            <MovieTabs
+              tabs={[
+                { id: "overview", label: "Overview" },
+                { id: "cast", label: "Cast", count: allCast.length },
+                { id: "reviews", label: "Reviews", count: reviews.length },
+                { id: "discussions", label: "Discussions", count: communityPosts.length },
+                { id: "media", label: "Media", count: backdrops.length + posters.length },
+                { id: "trivia", label: "Trivia", count: facts.length },
+                { id: "recommendations", label: "Recommendations" },
+              ]}
+            >
+              {{
+                overview: (
+                  <OverviewTab
+                    overview={movie.overview}
+                    director={director ? { name: director.name, id: director.id } : null}
+                    writerNames={writerNames.slice(0, 3)}
+                    cast={topCast}
+                    budget={hasBudget ? formatCurrency(movie.budget) : undefined}
+                    revenue={hasRevenue ? formatCurrency(movie.revenue) : undefined}
+                    productionCompanies={movie.production_companies}
+                    originalLanguage={movie.original_language?.toUpperCase()}
+                    status={movie.status}
+                    releaseDate={movie.release_date ? new Date(movie.release_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : undefined}
+                    spokenLanguages={movie.spoken_languages?.map((l) => l.english_name).join(", ")}
+                    countries={movie.production_countries?.map((c) => c.name).join(", ")}
+                    popularity={movie.popularity}
+                    keywords={movie.keywords}
+                    watchProviders={watchProvidersContent}
+                  />
+                ),
+                cast: (
+                  <CastTab
+                    cast={allCast}
+                    onPersonClick={(personId) => router.push(`/person/${personId}`)}
+                  />
+                ),
+                reviews: (
+                  <ReviewsTab
+                    reviews={reviewsContent}
+                    writeReview={writeReviewSection}
+                    stats={{
+                      average: avgRating,
+                      total: reviews.length,
+                      distribution: reviewDistribution,
+                    }}
+                  />
+                ),
+                discussions: (
+                  <DiscussionsTab discussions={communityPosts} />
+                ),
+                media: (
+                  <MediaTab
+                    backdrops={backdrops}
+                    posters={posters}
+                    kind="movie"
+                    movieId={movieId}
+                  />
+                ),
+                trivia: (
+                  <TriviaTab facts={facts} />
+                ),
+                recommendations: (
+                  <RecommendationsTab
+                    similar={
+                      <Box>
+                        <Text fw={600} size="lg" mb="md">Similar Movies</Text>
+                        <Text c="dimmed" size="sm">
+                          Discover movies similar to {movie.title}. Similarity is based on genre overlap, keywords, and audience preferences.
+                        </Text>
+                        {movie.externalIds?.imdb_id && (
+                          <Button
+                            component="a"
+                            href={`https://www.imdb.com/title/${movie.externalIds.imdb_id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            variant="outline"
+                            radius="xl"
+                            size="sm"
+                            mt="md"
+                            leftSection={<ExternalLink size={14} />}
+                          >
+                            View on IMDb
+                          </Button>
+                        )}
+                      </Box>
+                    }
+                    aiRecs={
+                      <Box>
+                        <Group gap={6} mb="md">
+                          <Sparkles size={16} color="var(--mantine-color-violet-5)" />
+                          <Text fw={600} size="lg">Recommended For You</Text>
+                        </Group>
+                        <Box
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
+                            gap: 12,
+                          }}
+                        >
+                          {aiRecs.map((rec) => (
+                            <Paper
+                              key={rec.id}
+                              p="sm"
+                              radius="md"
+                              style={{
+                                background: "var(--mantine-color-cineSphereDark-2)",
+                                cursor: "pointer",
+                                transition: "transform 0.15s",
+                              }}
+                              onMouseEnter={(e) => { e.currentTarget.style.transform = "translateY(-4px)"; }}
+                              onMouseLeave={(e) => { e.currentTarget.style.transform = "translateY(0)"; }}
+                            >
+                              <Box
+                                style={{
+                                  width: "100%",
+                                  height: 200,
+                                  borderRadius: 8,
+                                  background: "linear-gradient(135deg, rgba(124,58,237,0.1), rgba(168,85,247,0.05))",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  marginBottom: 8,
+                                }}
+                              >
+                                <Text size="xs" c="dimmed" ta="center" px="xs">
+                                  {rec.title}
+                                </Text>
+                              </Box>
+                              <Text size="sm" fw={500} lineClamp={1}>{rec.title}</Text>
+                              <Group gap={4} mt={2}>
+                                <Star size={10} fill="var(--mantine-color-yellow-5)" color="var(--mantine-color-yellow-5)" />
+                                <Text size="xs" fw={600}>{rec.rating}</Text>
+                                <Text size="xs" c="dimmed">· {rec.year}</Text>
+                              </Group>
+                              <Text size="xs" c="dimmed" mt={2}>{rec.reason}</Text>
+                            </Paper>
+                          ))}
+                        </Box>
+                      </Box>
+                    }
+                  />
+                ),
+              }}
+            </MovieTabs>
+
+            {/* ─── Similar Movies Rows ─── */}
+            <Box mt="xl">
+              <SimilarMoviesRow
+                title="Because You Watched"
+                subtitle={movie.title}
+                movies={[]}
               />
-              <Group justify="flex-end">
-                <Button
-                  variant="filled"
-                  radius="xl"
-                  size="sm"
-                  loading={submitReviewMutation.isPending}
-                  disabled={!reviewText.trim() || !rating}
-                  onClick={handleSubmitReview}
-                >
-                  {editingReviewId ? "Update Review" : "Post Review"}
-                </Button>
-              </Group>
-            </Paper>
+              <SimilarMoviesRow
+                title="Trending Now"
+                movies={[]}
+              />
+            </Box>
           </Box>
-        </Stack>
+
+          {/* ─── Right Sidebar ─── */}
+          <RightSidebar
+            stats={sidebarStats}
+            genres={movie.genres}
+          />
+        </Group>
       </Box>
 
+      {/* ─── Floating Action Panel ─── */}
+      <FloatingActionPanel
+        isInWatchlist={!!userEntry}
+        onWatchlist={() => updateMovieStatus(userEntry ? "plan_to_watch" : "plan_to_watch")}
+        onRate={() => reviewRef.current?.scrollIntoView({ behavior: "smooth" })}
+        onDiscuss={() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })}
+        onShare={() => {
+          if (navigator.share) {
+            navigator.share({ title: movie.title, url: window.location.href });
+          }
+        }}
+      />
+
+      {/* ─── Recommend Modal ─── */}
       <Modal
         opened={recommendOpen}
         onClose={() => setRecommendOpen(false)}

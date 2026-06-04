@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import {
   Badge,
   Box,
+  Button,
   Group,
   Image,
   Paper,
@@ -11,9 +12,9 @@ import {
   Stack,
   Text,
   Title,
+  Tooltip,
 } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
-import { Star } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
@@ -27,6 +28,15 @@ import type {
 } from "@/lib/tmdb/types";
 import { MovieVideos } from "@/components/movies/MovieVideos";
 import { MediaGallery } from "@/components/movies/MediaGallery";
+import { StreamPlayer } from "@/components/streaming/StreamPlayer";
+import { MovieHero } from "@/components/movies/MovieHero";
+import { MovieTabs, OverviewTab, CastTab, MediaTab, DiscussionsTab } from "@/components/movies/MovieTabs";
+import { FloatingActionPanel } from "@/components/movies/FloatingActionPanel";
+import { RightSidebar } from "@/components/movies/RightSidebar";
+import { SimilarMoviesRow } from "@/components/movies/SimilarMoviesRow";
+import { WatchPartyCreate } from "@/components/movies/WatchPartyCreate";
+import { getSidebarStats, getCommunityPosts } from "@/lib/mock-data";
+import { ChevronRight, ExternalLink, Sparkles } from "lucide-react";
 
 function formatRuntime(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -85,346 +95,305 @@ export default function TVShowDetailsPage() {
   const backdrop = tmdbImage.backdrop(show.backdrop_path);
   const poster = tmdbImage.poster(show.poster_path, "w342");
   const avgRuntime = show.episode_run_time?.[0] || 0;
-  const cast = show.credits?.cast?.slice(0, 8) ?? [];
+  const allCast = show.credits?.cast ?? [];
+  const topCast = allCast.slice(0, 8);
+  const trailer = show.videos?.find((v) => v.type === "Trailer" && v.site === "YouTube");
+  const trailerKey = trailer?.key ?? null;
+
+  const sidebarStats = getSidebarStats();
+  const communityPosts = getCommunityPosts();
+
+  const year = show.first_air_date?.slice(0, 4) || "—";
+  const yearEnd = show.last_air_date?.slice(0, 4);
+  const yearDisplay = yearEnd && yearEnd !== year ? `${year}–${yearEnd}` : year;
+
+  const creatorNames = show.created_by?.map((c) => c.name).join(", ");
+
+  const watchProvidersContent = show.watchProviders && Object.keys(show.watchProviders).length > 0 ? (
+    <Box>
+      {(["flatrate", "rent", "buy"] as const).map((type) => {
+        const providers = Object.values(show.watchProviders)
+          .flatMap((r) => r[type] || [])
+          .slice(0, 8);
+        if (providers.length === 0) return null;
+        const label = type === "flatrate" ? "Stream" : type === "rent" ? "Rent" : "Buy";
+        return (
+          <Box key={type} mb="xs">
+            <Text size="xs" c="dimmed" mb={4} tt="uppercase" fw={600}>{label}</Text>
+            <Group gap="xs">
+              {providers.map((p, i) => (
+                <Tooltip key={`${p.provider_name}-${i}`} label={p.provider_name}>
+                  <Image
+                    src={tmdbImage.logo(p.logo_path, "w92")}
+                    alt={p.provider_name}
+                    w={40}
+                    h={40}
+                    radius="md"
+                    style={{ objectFit: "cover" }}
+                  />
+                </Tooltip>
+              ))}
+            </Group>
+          </Box>
+        );
+      })}
+    </Box>
+  ) : null;
+
+  const networksContent = show.networks && show.networks.length > 0 ? (
+    <Group gap="md">
+      {show.networks.map((network) => (
+        <Paper
+          key={network.id}
+          p="md"
+          radius="md"
+          style={{
+            background: "var(--mantine-color-cineSphereDark-2)",
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          {network.logo_path ? (
+            <Image
+              src={tmdbImage.logo(network.logo_path)}
+              alt={network.name}
+              h={24}
+              w="auto"
+              style={{ objectFit: "contain" }}
+            />
+          ) : (
+            <Text size="sm" fw={500}>{network.name}</Text>
+          )}
+        </Paper>
+      ))}
+    </Group>
+  ) : null;
+
+  const seasonsContent = show.seasons && show.seasons.filter((s) => s.season_number > 0).length > 0 ? (
+    <ScrollArea>
+      <Group gap="md" wrap="nowrap">
+        {show.seasons
+          .filter((s) => s.season_number > 0)
+          .map((season: TMDBTVSeason) => (
+            <Paper
+              key={season.id}
+              p="sm"
+              radius="md"
+              style={{
+                minWidth: 160,
+                background: "var(--mantine-color-cineSphereDark-2)",
+                flexShrink: 0,
+              }}
+            >
+              {season.poster_path ? (
+                <Image
+                  src={tmdbImage.poster(season.poster_path, "w154")}
+                  alt={season.name}
+                  h={120}
+                  w="auto"
+                  radius="sm"
+                  style={{ objectFit: "cover", marginBottom: 8 }}
+                />
+              ) : (
+                <Box style={{ height: 120, background: "var(--mantine-color-cineSphereDark-3)", borderRadius: 4, marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Text size="xs" c="dimmed">{season.name}</Text>
+                </Box>
+              )}
+              <Text size="sm" fw={500} lineClamp={1}>{season.name}</Text>
+              <Text size="xs" c="dimmed">
+                {season.episode_count} {season.episode_count === 1 ? "episode" : "episodes"}
+                {season.air_date ? ` · ${season.air_date.slice(0, 4)}` : ""}
+              </Text>
+            </Paper>
+          ))}
+      </Group>
+    </ScrollArea>
+  ) : null;
 
   return (
     <Box>
-      {/* ─── Backdrop Header ─── */}
-      <Box
-        style={{
-          position: "relative",
-          height: "60vh",
-          minHeight: 400,
-          maxHeight: 600,
-          overflow: "hidden",
-        }}
-      >
-        {backdrop ? (
-          <Image src={backdrop} alt={show.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-        ) : (
-          <Box style={{ width: "100%", height: "100%", background: "var(--mantine-color-cineSphereDark-2)" }} />
-        )}
-        <Box
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: "linear-gradient(to top, var(--mantine-color-body) 0%, rgba(0,0,0,0.4) 50%, rgba(0,0,0,0.2) 100%)",
-          }}
-        />
+      {/* ─── Premium Cinematic Hero ─── */}
+      <MovieHero
+        tmdbId={Number(id)}
+        kind="tv"
+        title={show.name}
+        backdropUrl={backdrop}
+        posterUrl={poster}
+        year={yearDisplay}
+        genres={show.genres}
+        tagline={show.tagline}
+        rating={show.vote_average ?? 0}
+        runtime={avgRuntime > 0 ? formatRuntime(avgRuntime) : undefined}
+        overview={show.overview}
+        seasons={show.seasons}
+        trailerKey={trailerKey}
+      />
 
-        <Box style={{ position: "absolute", bottom: 0, left: 0, right: 0, padding: "24px 24px 32px" }}>
-          <Box maw={1280} mx="auto">
-            <div style={{ display: "flex", gap: 24, alignItems: "flex-end" }}>
-              {poster && (
-                <Box visibleFrom="sm" style={{ flexShrink: 0, width: 200, height: 300, borderRadius: 12, overflow: "hidden", boxShadow: "0 8px 30px rgba(0,0,0,0.6)" }}>
-                  <Image src={poster} alt={show.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                </Box>
-              )}
-
-              <Box style={{ flex: 1 }}>
-                <Title order={1} style={{ fontFamily: "var(--font-display)", fontSize: 42, lineHeight: 1.1 }}>
-                  {show.name}
-                </Title>
-                <Group gap="xs" mt="xs">
-                  <Text size="sm">{show.first_air_date?.slice(0, 4) || "—"}</Text>
-                  {show.last_air_date && (
-                    <>
-                      <Text size="sm" c="dimmed">·</Text>
-                      <Text size="sm">{show.last_air_date.slice(0, 4)}</Text>
-                    </>
-                  )}
-                  <Text size="sm" c="dimmed">·</Text>
-                  <Badge variant="outline" radius="sm" size="sm" color="gray">
-                    {show.status === "Returning Series" ? "Ongoing" : show.status}
-                  </Badge>
-                  {avgRuntime > 0 && (
-                    <>
-                      <Text size="sm" c="dimmed">·</Text>
-                      <Text size="sm">{formatRuntime(avgRuntime)}</Text>
-                    </>
-                  )}
-                </Group>
-
-                <Group gap="xs" mt="xs">
-                  <Text size="sm">{show.number_of_seasons} {show.number_of_seasons === 1 ? "season" : "seasons"}</Text>
-                  <Text size="sm" c="dimmed">·</Text>
-                  <Text size="sm">{show.number_of_episodes} {show.number_of_episodes === 1 ? "episode" : "episodes"}</Text>
-                </Group>
-
-                <Group gap={4} mt="xs">
-                  {show.genres?.map((g) => (
-                    <Badge key={g.id} variant="outline" radius="xl" size="sm" color="gray">
-                      {g.name}
-                    </Badge>
-                  ))}
-                </Group>
-
-                {show.tagline && (
-                  <Text size="sm" c="dimmed" mt="xs" fs="italic">{show.tagline}</Text>
-                )}
-
-                <Group mt="md" gap="md">
-                  <Group gap={4}>
-                    <Star size={20} fill="var(--mantine-color-yellow-5)" color="var(--mantine-color-yellow-5)" />
-                    <Text fw={700} size="lg">{show.vote_average?.toFixed(1)}</Text>
-                    <Text size="sm" c="dimmed">/ 10</Text>
-                  </Group>
-                  {show.type && (
-                    <Badge variant="light" radius="xl" size="sm" color="violet">{show.type}</Badge>
-                  )}
-                </Group>
-              </Box>
-            </div>
-          </Box>
-        </Box>
-      </Box>
-
-      {/* ─── Content ─── */}
+      {/* ─── Content: Main + Sidebar ─── */}
       <Box maw={1280} mx="auto" px="md" py="xl">
-        <Stack>
+        <Group align="flex-start" gap="xl">
+          {/* ─── Main Content ─── */}
+          <Box style={{ flex: 1, minWidth: 0 }}>
+            {/* Watch Party */}
+            <WatchPartyCreate />
 
-          {/* Synopsis */}
-          <Box mb="xl">
-            <Text fw={600} size="lg" mb="sm">Synopsis</Text>
-            <Text c="dimmed" style={{ lineHeight: 1.7 }}>
-              {show.overview || "No overview available."}
-            </Text>
-            {show.created_by && show.created_by.length > 0 && (
-              <Text size="sm" c="cineSphereViolet" mt="xs">
-                Created by{" "}
-                {show.created_by.map((c, i) => (
-                  <span key={c.id}>
-                    {i > 0 && <span>, </span>}
-                    <Link href={`/person/${c.id}`} style={{ color: "inherit", textDecoration: "none" }}>
-                      {c.name}
-                    </Link>
-                  </span>
-                ))}
-              </Text>
+            {/* Trailers */}
+            {!loading && show?.videos && show.videos.length > 0 && (
+              <Box mb="xl">
+                <MovieVideos movieId={Number(id)} videos={show.videos} compact />
+              </Box>
             )}
-          </Box>
 
-          {/* Stats */}
-          <Box mb="xl">
-            <Text fw={600} size="lg" mb="sm">At a Glance</Text>
-            <Group gap="md">
-              <Paper p="md" radius="md" style={{ flex: 1, background: "var(--mantine-color-cineSphereDark-2)", minWidth: 140 }}>
-                <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Seasons</Text>
-                <Text fw={700} size="xl" mt={4}>{show.number_of_seasons}</Text>
-              </Paper>
-              <Paper p="md" radius="md" style={{ flex: 1, background: "var(--mantine-color-cineSphereDark-2)", minWidth: 140 }}>
-                <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Episodes</Text>
-                <Text fw={700} size="xl" mt={4}>{show.number_of_episodes}</Text>
-              </Paper>
-              <Paper p="md" radius="md" style={{ flex: 1, background: "var(--mantine-color-cineSphereDark-2)", minWidth: 140 }}>
-                <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Status</Text>
-                <Text fw={700} size="xl" mt={4}>{show.in_production ? "Active" : show.status}</Text>
-              </Paper>
-            </Group>
-          </Box>
-
-          {/* Cast */}
-          {cast.length > 0 && (
-            <Box mb="xl">
-              <Text fw={600} size="lg" mb="sm">Cast</Text>
-              <ScrollArea>
-                <Group gap="md" wrap="nowrap">
-                  {cast.map((actor: TMDBCastMember) => (
-                    <Box key={actor.id} ta="center" style={{ minWidth: 80 }}>
-                      <Link href={`/person/${actor.id}`} style={{ textDecoration: "none" }}>
-                        <Image src={tmdbImage.profile(actor.profile_path) ?? ""} alt={actor.name} w={72} h={72} radius="xl" style={{ objectFit: "cover", margin: "0 auto" }} />
-                        <Text size="xs" fw={500} mt={4} lineClamp={1}>{actor.name}</Text>
-                      </Link>
-                      <Text size="xs" c="dimmed" lineClamp={1}>{actor.character}</Text>
-                    </Box>
-                  ))}
-                </Group>
-              </ScrollArea>
-            </Box>
-          )}
-
-          {/* Networks & Production */}
-          {show.networks && show.networks.length > 0 && (
-            <Box mb="xl">
-              <Text fw={600} size="lg" mb="sm">Networks</Text>
-              <Group gap="md">
-                {show.networks.map((network) => (
-                  <Paper
-                    key={network.id}
-                    p="md"
-                    radius="md"
-                    style={{
-                      background: "var(--mantine-color-cineSphereDark-2)",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 12,
-                    }}
-                  >
-                    {network.logo_path ? (
-                      <Image
-                        src={tmdbImage.logo(network.logo_path)}
-                        alt={network.name}
-                        h={24}
-                        w="auto"
-                        style={{ objectFit: "contain" }}
-                      />
-                    ) : (
-                      <Text size="sm" fw={500}>{network.name}</Text>
+            {/* ─── Premium Tabs ─── */}
+            <MovieTabs
+              tabs={[
+                { id: "overview", label: "Overview" },
+                { id: "cast", label: "Cast", count: allCast.length },
+                { id: "seasons", label: "Seasons", count: show.seasons?.filter((s) => s.season_number > 0).length },
+                { id: "discussions", label: "Discussions", count: communityPosts.length },
+                { id: "media", label: "Media", count: backdrops.length + posters.length },
+              ]}
+            >
+              {{
+                overview: (
+                  <OverviewTab
+                    overview={show.overview}
+                    cast={topCast}
+                    originalLanguage={show.original_language?.toUpperCase()}
+                    status={show.status === "Returning Series" ? "Ongoing" : show.status}
+                    releaseDate={show.first_air_date ? new Date(show.first_air_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : undefined}
+                    countries={show.origin_country?.join(", ")}
+                    popularity={0}
+                    keywords={show.keywords?.results}
+                    watchProviders={watchProvidersContent}
+                  />
+                ),
+                cast: (
+                  <CastTab
+                    cast={allCast}
+                  />
+                ),
+                seasons: (
+                  <Box>
+                    <Text fw={600} size="lg" mb="md">Seasons ({show.number_of_seasons})</Text>
+                    <Group gap="md" mb="xl">
+                      <Paper p="md" radius="md" style={{ flex: 1, background: "var(--mantine-color-cineSphereDark-2)", minWidth: 140 }}>
+                        <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Total Seasons</Text>
+                        <Text fw={700} size="xl" mt={4}>{show.number_of_seasons}</Text>
+                      </Paper>
+                      <Paper p="md" radius="md" style={{ flex: 1, background: "var(--mantine-color-cineSphereDark-2)", minWidth: 140 }}>
+                        <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Total Episodes</Text>
+                        <Text fw={700} size="xl" mt={4}>{show.number_of_episodes}</Text>
+                      </Paper>
+                      <Paper p="md" radius="md" style={{ flex: 1, background: "var(--mantine-color-cineSphereDark-2)", minWidth: 140 }}>
+                        <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Status</Text>
+                        <Text fw={700} size="xl" mt={4}>{show.in_production ? "Active" : show.status}</Text>
+                      </Paper>
+                    </Group>
+                    {networksContent && (
+                      <Box mb="xl">
+                        <Text size="xs" c="dimmed" tt="uppercase" fw={600} mb="sm">Networks</Text>
+                        {networksContent}
+                      </Box>
                     )}
-                  </Paper>
-                ))}
-              </Group>
-            </Box>
-          )}
-
-          {/* Seasons */}
-          {show.seasons && show.seasons.length > 0 && (
-            <Box mb="xl">
-              <Text fw={600} size="lg" mb="sm">Seasons</Text>
-              <ScrollArea>
-                <Group gap="md" wrap="nowrap">
-                  {show.seasons
-                    .filter((s) => s.season_number > 0)
-                    .map((season: TMDBTVSeason) => (
-                      <Paper
-                        key={season.id}
-                        p="sm"
-                        radius="md"
-                        style={{
-                          minWidth: 160,
-                          background: "var(--mantine-color-cineSphereDark-2)",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {season.poster_path ? (
-                          <Image
-                            src={tmdbImage.poster(season.poster_path, "w154")}
-                            alt={season.name}
-                            h={120}
-                            w="auto"
-                            radius="sm"
-                            style={{ objectFit: "cover", marginBottom: 8 }}
-                          />
-                        ) : (
-                          <Box style={{ height: 120, background: "var(--mantine-color-cineSphereDark-3)", borderRadius: 4, marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            <Text size="xs" c="dimmed">{season.name}</Text>
+                    {seasonsContent && (
+                      <Box mb="xl">
+                        <Text size="sm" c="dimmed" tt="uppercase" fw={600} mb="sm">All Seasons</Text>
+                        {seasonsContent}
+                      </Box>
+                    )}
+                    {/* Details */}
+                    <Box mb="xl">
+                      <Text fw={600} size="lg" mb="sm">Details</Text>
+                      <Box style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                        <Box>
+                          <Text size="sm" c="dimmed">Original Language</Text>
+                          <Text size="sm">{show.original_language?.toUpperCase()}</Text>
+                        </Box>
+                        <Box>
+                          <Text size="sm" c="dimmed">Type</Text>
+                          <Text size="sm">{show.type}</Text>
+                        </Box>
+                        {show.last_air_date && (
+                          <Box>
+                            <Text size="sm" c="dimmed">Last Air Date</Text>
+                            <Text size="sm">{new Date(show.last_air_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</Text>
                           </Box>
                         )}
-                        <Text size="sm" fw={500} lineClamp={1}>{season.name}</Text>
-                        <Text size="xs" c="dimmed">
-                          {season.episode_count} {season.episode_count === 1 ? "episode" : "episodes"}
-                          {season.air_date ? ` · ${season.air_date.slice(0, 4)}` : ""}
-                        </Text>
-                      </Paper>
-                    ))}
-                </Group>
-              </ScrollArea>
-            </Box>
-          )}
+                        <Box>
+                          <Text size="sm" c="dimmed">Episode Runtime</Text>
+                          <Text size="sm">{show.episode_run_time?.length ? show.episode_run_time.map((t) => formatRuntime(t)).join(", ") : "—"}</Text>
+                        </Box>
+                        {creatorNames && (
+                          <Box style={{ gridColumn: "1 / -1" }}>
+                            <Text size="sm" c="dimmed">Created by</Text>
+                            <Text size="sm">{creatorNames}</Text>
+                          </Box>
+                        )}
+                      </Box>
+                    </Box>
+                    {show.keywords?.results && show.keywords.results.length > 0 && (
+                      <Box mb="xl">
+                        <Text fw={600} size="lg" mb="sm">Keywords</Text>
+                        <Group gap={4}>
+                          {show.keywords.results.map((kw) => (
+                            <Badge key={kw.id} variant="filled" radius="xl" size="sm" color="violet">
+                              {kw.name}
+                            </Badge>
+                          ))}
+                        </Group>
+                      </Box>
+                    )}
+                    {watchProvidersContent && (
+                      <Box mb="xl">
+                        <Text fw={600} size="lg" mb="sm">Where to Watch</Text>
+                        {watchProvidersContent}
+                      </Box>
+                    )}
+                  </Box>
+                ),
+                discussions: (
+                  <DiscussionsTab discussions={communityPosts} />
+                ),
+                media: (
+                  <MediaTab
+                    backdrops={backdrops}
+                    posters={posters}
+                    kind="tv"
+                    movieId={Number(id)}
+                  />
+                ),
+              }}
+            </MovieTabs>
 
-          {/* Details */}
-          <Box mb="xl">
-            <Text fw={600} size="lg" mb="sm">Details</Text>
-            <Box style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-              <Box>
-                <Text size="sm" c="dimmed">Original Language</Text>
-                <Text size="sm">{show.original_language?.toUpperCase()}</Text>
-              </Box>
-              <Box>
-                <Text size="sm" c="dimmed">Status</Text>
-                <Text size="sm">{show.status}</Text>
-              </Box>
-              <Box>
-                <Text size="sm" c="dimmed">Type</Text>
-                <Text size="sm">{show.type}</Text>
-              </Box>
-              <Box>
-                <Text size="sm" c="dimmed">First Air Date</Text>
-                <Text size="sm">{show.first_air_date ? new Date(show.first_air_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : "—"}</Text>
-              </Box>
-              {show.last_air_date && (
-                <Box>
-                  <Text size="sm" c="dimmed">Last Air Date</Text>
-                  <Text size="sm">{new Date(show.last_air_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</Text>
-                </Box>
-              )}
-              <Box>
-                <Text size="sm" c="dimmed">Origin Countries</Text>
-                <Text size="sm">{show.origin_country?.join(", ") || "—"}</Text>
-              </Box>
-              {show.episode_run_time && show.episode_run_time.length > 0 && (
-                <Box>
-                  <Text size="sm" c="dimmed">Episode Runtime</Text>
-                  <Text size="sm">{show.episode_run_time.map((t) => formatRuntime(t)).join(", ")}</Text>
-                </Box>
-              )}
+            {/* Similar */}
+            <Box mt="xl">
+              <SimilarMoviesRow
+                title="Because You Watched"
+                subtitle={show.name}
+                movies={[]}
+              />
             </Box>
           </Box>
 
-          {/* Keywords */}
-          {show.keywords?.results && show.keywords.results.length > 0 && (
-            <Box mb="xl">
-              <Text fw={600} size="lg" mb="sm">Keywords</Text>
-              <Group gap={4}>
-                {show.keywords.results.map((kw) => (
-                  <Badge key={kw.id} variant="filled" radius="xl" size="sm" color="violet">
-                    {kw.name}
-                  </Badge>
-                ))}
-              </Group>
-            </Box>
-          )}
-
-          {/* Streaming Providers */}
-          {show.watchProviders && Object.keys(show.watchProviders).length > 0 && (
-            <Box mb="xl">
-              <Text fw={600} size="lg" mb="sm">Where to Watch</Text>
-              {(["flatrate", "rent", "buy"] as const).map((type) => {
-                const providers = Object.values(show.watchProviders)
-                  .flatMap((r) => r[type] || [])
-                  .slice(0, 8);
-                if (providers.length === 0) return null;
-                const label = type === "flatrate" ? "Stream" : type === "rent" ? "Rent" : "Buy";
-                return (
-                  <Box key={type} mb="xs">
-                    <Text size="xs" c="dimmed" mb={4} tt="uppercase" fw={600}>{label}</Text>
-                    <Group gap="xs">
-                      {providers.map((p, i) => (
-                        <Box key={`${p.provider_name}-${i}`}>
-                          <Image
-                            src={tmdbImage.logo(p.logo_path, "w92")}
-                            alt={p.provider_name}
-                            w={40}
-                            h={40}
-                            radius="md"
-                            style={{ objectFit: "cover" }}
-                          />
-                        </Box>
-                      ))}
-                    </Group>
-                  </Box>
-                );
-              })}
-            </Box>
-          )}
-
-          {/* Videos */}
-          {!loading && show?.videos && show.videos.length > 0 && (
-            <MovieVideos movieId={Number(id)} videos={show.videos} compact />
-          )}
-
-          {/* Media */}
-          {(backdrops.length > 0 || posters.length > 0) && (
-            <MediaGallery
-              movieId={Number(id)}
-              backdrops={backdrops}
-              posters={posters}
-              compact
-              kind="tv"
-            />
-          )}
-        </Stack>
+          {/* ─── Right Sidebar ─── */}
+          <RightSidebar
+            stats={sidebarStats}
+            genres={show.genres}
+          />
+        </Group>
       </Box>
+
+      {/* ─── Floating Action Panel ─── */}
+      <FloatingActionPanel
+        onDiscuss={() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })}
+        onShare={() => {
+          if (navigator.share) {
+            navigator.share({ title: show.name, url: window.location.href });
+          }
+        }}
+      />
     </Box>
   );
 }
