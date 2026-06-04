@@ -17,11 +17,15 @@ import {
   Heart,
   Share2,
   Star,
-  Info,
 } from "lucide-react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { StreamPlayer } from "@/components/streaming/StreamPlayer";
 import type { TMDBGenre, TMDBTVSeason } from "@/lib/tmdb/types";
+
+interface QualityBadge {
+  label: string;
+  variant: "gradient" | "outline";
+}
 
 interface MovieHeroProps {
   tmdbId: number;
@@ -38,17 +42,35 @@ interface MovieHeroProps {
   overview?: string;
   seasons?: TMDBTVSeason[];
   imdbId?: string | null;
-
-  /** Trailer video key (YouTube) */
   trailerKey?: string | null;
+  qualityBadges?: QualityBadge[];
 
-  /** Callbacks */
   onFavorite?: () => void;
   onWatchlist?: () => void;
   onShare?: () => void;
   isFavorited?: boolean;
   isInWatchlist?: boolean;
+
+  continueWatching?: {
+    progress: number;
+    remaining: string;
+  } | null;
 }
+
+const QUALITY_MAP: Record<string, QualityBadge[]> = {
+  high: [
+    { label: "4K UHD", variant: "gradient" },
+    { label: "Dolby Atmos", variant: "outline" },
+    { label: "HDR10", variant: "outline" },
+  ],
+  medium: [
+    { label: "Full HD", variant: "gradient" },
+    { label: "5.1 Surround", variant: "outline" },
+  ],
+  low: [
+    { label: "HD", variant: "gradient" },
+  ],
+};
 
 export function MovieHero({
   tmdbId,
@@ -66,19 +88,36 @@ export function MovieHero({
   seasons,
   imdbId,
   trailerKey,
+  qualityBadges,
   onFavorite,
   onWatchlist,
   onShare,
   isFavorited,
   isInWatchlist,
+  continueWatching,
 }: MovieHeroProps) {
   const [showTrailer, setShowTrailer] = useState(false);
+  const [backdropError, setBackdropError] = useState(false);
   const { scrollY } = useScroll();
-  const backdropScale = useTransform(scrollY, [0, 500], [1, 1.2]);
-  const backdropOpacity = useTransform(scrollY, [0, 400], [1, 0.15]);
-  const infoY = useTransform(scrollY, [0, 400], [0, 80]);
+
+  const badges = qualityBadges ?? (rating >= 7 ? QUALITY_MAP.high : rating >= 5 ? QUALITY_MAP.medium : QUALITY_MAP.low);
+
+  const backdropScale = useTransform(scrollY, [0, 600], [1, 1.25]);
+  const backdropOpacity = useTransform(scrollY, [0, 500], [1, 0.1]);
+  const backdropBlur = useTransform(scrollY, [0, 500], [0, 8]);
+  const infoY = useTransform(scrollY, [0, 400], [0, 100]);
+  const infoOpacity = useTransform(scrollY, [0, 400], [1, 0.85]);
 
   const formattedRating = rating > 0 ? rating.toFixed(1) : "—";
+
+  function handleShare() {
+    if (navigator.share) {
+      navigator.share({ title, url: window.location.href }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(window.location.href).catch(() => {});
+    }
+    onShare?.();
+  }
 
   return (
     <>
@@ -88,8 +127,9 @@ export function MovieHero({
           width: "100%",
           height: "85vh",
           minHeight: 560,
-          maxHeight: 900,
+          maxHeight: 960,
           overflow: "hidden",
+          willChange: "transform",
         }}
       >
         {/* Animated backdrop with parallax */}
@@ -99,13 +139,17 @@ export function MovieHero({
             inset: 0,
             scale: backdropScale,
             opacity: backdropOpacity,
+            filter: useTransform(backdropBlur, (v) => `blur(${v}px)`),
+            willChange: "transform, opacity",
           }}
         >
-          {backdropUrl ? (
+          {backdropUrl && !backdropError ? (
             <Box
               component="img"
               src={backdropUrl}
               alt={title}
+              loading="lazy"
+              onError={() => setBackdropError(true)}
               style={{
                 width: "100%",
                 height: "100%",
@@ -118,7 +162,7 @@ export function MovieHero({
               style={{
                 width: "100%",
                 height: "100%",
-                background: "var(--mantine-color-cineSphereDark-2)",
+                background: "linear-gradient(135deg, var(--mantine-color-cineSphereDark-0) 0%, var(--mantine-color-cineSphereDark-2) 100%)",
               }}
             />
           )}
@@ -132,10 +176,11 @@ export function MovieHero({
             background: `linear-gradient(
               to top,
               var(--mantine-color-body) 0%,
-              rgba(0,0,0,0.6) 40%,
-              rgba(0,0,0,0.3) 70%,
-              rgba(0,0,0,0.1) 100%
+              rgba(0,0,0,0.65) 35%,
+              rgba(0,0,0,0.25) 65%,
+              rgba(0,0,0,0.05) 100%
             )`,
+            pointerEvents: "none",
           }}
         />
         <Box
@@ -144,9 +189,10 @@ export function MovieHero({
             top: 0,
             left: 0,
             right: 0,
-            height: 160,
+            height: 200,
             background:
-              "linear-gradient(rgba(0,0,0,0.6) 0%, transparent 100%)",
+              "linear-gradient(rgba(0,0,0,0.7) 0%, transparent 100%)",
+            pointerEvents: "none",
           }}
         />
 
@@ -154,48 +200,43 @@ export function MovieHero({
         <Box
           style={{
             position: "absolute",
-            top: 16,
-            left: 16,
-            right: 16,
-            display: "flex",
-            justifyContent: "space-between",
+            top: 20,
+            left: 20,
+            right: 20,
             zIndex: 5,
           }}
         >
           <Group gap={6}>
-            <Badge
-              variant="gradient"
-              gradient={{ from: "violet", to: "pink" }}
-              radius="sm"
-              size="sm"
-              style={{ letterSpacing: "0.05em", fontWeight: 600 }}
-            >
-              4K UHD
-            </Badge>
-            <Badge
-              variant="outline"
-              color="gray"
-              radius="sm"
-              size="sm"
-              style={{
-                borderColor: "rgba(255,255,255,0.25)",
-                color: "rgba(255,255,255,0.8)",
-              }}
-            >
-              Dolby Atmos
-            </Badge>
-            <Badge
-              variant="outline"
-              color="gray"
-              radius="sm"
-              size="sm"
-              style={{
-                borderColor: "rgba(255,255,255,0.25)",
-                color: "rgba(255,255,255,0.8)",
-              }}
-            >
-              HDR10
-            </Badge>
+            {badges.map((b) =>
+              b.variant === "gradient" ? (
+                <Badge
+                  key={b.label}
+                  variant="gradient"
+                  gradient={{ from: "violet", to: "pink" }}
+                  radius="sm"
+                  size="sm"
+                  style={{ letterSpacing: "0.05em", fontWeight: 700, textTransform: "uppercase" }}
+                >
+                  {b.label}
+                </Badge>
+              ) : (
+                <Badge
+                  key={b.label}
+                  variant="outline"
+                  color="gray"
+                  radius="sm"
+                  size="sm"
+                  style={{
+                    borderColor: "rgba(255,255,255,0.2)",
+                    color: "rgba(255,255,255,0.75)",
+                    fontWeight: 600,
+                    letterSpacing: "0.03em",
+                  }}
+                >
+                  {b.label}
+                </Badge>
+              )
+            )}
           </Group>
         </Box>
 
@@ -239,15 +280,16 @@ export function MovieHero({
           </Box>
         )}
 
-        {/* Info overlay that scrolls up on scroll */}
+        {/* Info overlay */}
         <motion.div
           style={{
             position: "absolute",
             bottom: 0,
             left: 0,
             right: 0,
-            padding: "24px 24px 40px",
+            padding: "24px 24px 48px",
             y: infoY,
+            opacity: infoOpacity,
           }}
         >
           <Box maw={1280} mx="auto">
@@ -264,6 +306,7 @@ export function MovieHero({
                   initial={{ opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.6, ease: "easeOut" }}
+                  style={{ flexShrink: 0 }}
                 >
                   <Box
                     visibleFrom="sm"
@@ -273,8 +316,17 @@ export function MovieHero({
                       height: 300,
                       borderRadius: 14,
                       overflow: "hidden",
-                      boxShadow: "0 12px 40px rgba(0,0,0,0.7)",
+                      boxShadow: "0 16px 48px rgba(0,0,0,0.7)",
                       border: "1px solid rgba(255,255,255,0.06)",
+                      transition: "transform 0.3s ease, box-shadow 0.3s ease",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.transform = "translateY(-4px) scale(1.02)";
+                      e.currentTarget.style.boxShadow = "0 20px 60px rgba(0,0,0,0.8)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.transform = "";
+                      e.currentTarget.style.boxShadow = "";
                     }}
                   >
                     <Box
@@ -301,9 +353,10 @@ export function MovieHero({
                     order={1}
                     style={{
                       fontFamily: "var(--font-display)",
-                      fontSize: "clamp(28px, 4vw, 48px)",
-                      lineHeight: 1.1,
-                      textShadow: "0 2px 12px rgba(0,0,0,0.5)",
+                      fontSize: "clamp(28px, 4vw, 52px)",
+                      lineHeight: 1.08,
+                      textShadow: "0 2px 16px rgba(0,0,0,0.5)",
+                      letterSpacing: "-0.01em",
                     }}
                   >
                     {title}
@@ -316,8 +369,8 @@ export function MovieHero({
                   transition={{ duration: 0.5, delay: 0.2 }}
                 >
                   {/* Metadata row */}
-                  <Group gap="xs" mt={8}>
-                    <Text size="sm" fw={600}>
+                  <Group gap="xs" mt={10}>
+                    <Text size="sm" fw={600} c="white">
                       {year}
                     </Text>
                     {certification && (
@@ -331,6 +384,7 @@ export function MovieHero({
                           style={{
                             borderColor: "rgba(255,255,255,0.25)",
                             color: "rgba(255,255,255,0.7)",
+                            fontWeight: 600,
                           }}
                         >
                           {certification}
@@ -340,7 +394,7 @@ export function MovieHero({
                     {runtime && (
                       <>
                         <Text size="sm" c="dimmed">·</Text>
-                        <Text size="sm">{runtime}</Text>
+                        <Text size="sm" c="rgba(255,255,255,0.85)">{runtime}</Text>
                       </>
                     )}
                     <Text size="sm" c="dimmed">·</Text>
@@ -350,7 +404,7 @@ export function MovieHero({
                         fill="var(--mantine-color-yellow-5)"
                         color="var(--mantine-color-yellow-5)"
                       />
-                      <Text size="sm" fw={700}>
+                      <Text size="sm" fw={700} c="white">
                         {formattedRating}
                       </Text>
                       <Text size="xs" c="dimmed">
@@ -365,7 +419,7 @@ export function MovieHero({
                           color="yellow"
                           size="sm"
                           radius="sm"
-                          style={{ background: "#f5c518", color: "#000", fontWeight: 600 }}
+                          style={{ background: "#f5c518", color: "#000", fontWeight: 700 }}
                         >
                           IMDb
                         </Badge>
@@ -375,7 +429,7 @@ export function MovieHero({
 
                   {/* Genre badges */}
                   {genres && genres.length > 0 && (
-                    <Group gap={6} mt={8}>
+                    <Group gap={6} mt={10}>
                       {genres.map((g) => (
                         <Badge
                           key={g.id}
@@ -384,9 +438,10 @@ export function MovieHero({
                           size="sm"
                           color="violet"
                           style={{
-                            background: "rgba(124,58,237,0.15)",
+                            background: "rgba(124,58,237,0.12)",
                             color: "rgba(196,181,253,0.95)",
-                            border: "1px solid rgba(124,58,237,0.2)",
+                            border: "1px solid rgba(124,58,237,0.18)",
+                            fontWeight: 500,
                           }}
                         >
                           {g.name}
@@ -399,12 +454,14 @@ export function MovieHero({
                   {tagline && (
                     <Text
                       size="sm"
-                      c="dimmed"
-                      mt={6}
+                      c="rgba(255,255,255,0.55)"
+                      mt={8}
                       fs="italic"
                       style={{
                         textShadow: "0 1px 4px rgba(0,0,0,0.4)",
                         maxWidth: 600,
+                        fontFamily: "var(--font-display)",
+                        fontSize: 15,
                       }}
                     >
                       {tagline}
@@ -427,7 +484,6 @@ export function MovieHero({
                       seasons={seasons}
                     />
 
-                    {/* Watch Trailer */}
                     {trailerKey && (
                       <Button
                         variant="outline"
@@ -438,15 +494,23 @@ export function MovieHero({
                           color: "white",
                           fontWeight: 600,
                           fontSize: 14,
+                          transition: "border-color 0.2s, background 0.2s",
                         }}
                         leftSection={<Play size={18} />}
                         onClick={() => setShowTrailer(true)}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.borderColor = "rgba(255,255,255,0.4)";
+                          e.currentTarget.style.background = "rgba(255,255,255,0.05)";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.borderColor = "rgba(255,255,255,0.2)";
+                          e.currentTarget.style.background = "transparent";
+                        }}
                       >
                         Trailer
                       </Button>
                     )}
 
-                    {/* Watchlist */}
                     <Tooltip label={isInWatchlist ? "Remove from Watchlist" : "Add to Watchlist"}>
                       <ActionIcon
                         variant={isInWatchlist ? "filled" : "subtle"}
@@ -455,13 +519,15 @@ export function MovieHero({
                         radius="xl"
                         onClick={onWatchlist}
                         style={{
-                          background: isInWatchlist
-                            ? undefined
-                            : "rgba(255,255,255,0.08)",
+                          background: isInWatchlist ? undefined : "rgba(255,255,255,0.08)",
                           backdropFilter: "blur(8px)",
+                          WebkitBackdropFilter: "blur(8px)",
                           width: 44,
                           height: 44,
+                          transition: "transform 0.15s",
                         }}
+                        onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.transform = ""; }}
                       >
                         <Bookmark
                           size={18}
@@ -470,7 +536,6 @@ export function MovieHero({
                       </ActionIcon>
                     </Tooltip>
 
-                    {/* Favorite */}
                     <Tooltip label={isFavorited ? "Remove from Favorites" : "Add to Favorites"}>
                       <ActionIcon
                         variant={isFavorited ? "filled" : "subtle"}
@@ -479,13 +544,15 @@ export function MovieHero({
                         radius="xl"
                         onClick={onFavorite}
                         style={{
-                          background: isFavorited
-                            ? undefined
-                            : "rgba(255,255,255,0.08)",
+                          background: isFavorited ? undefined : "rgba(255,255,255,0.08)",
                           backdropFilter: "blur(8px)",
+                          WebkitBackdropFilter: "blur(8px)",
                           width: 44,
                           height: 44,
+                          transition: "transform 0.15s",
                         }}
+                        onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.transform = ""; }}
                       >
                         <Heart
                           size={18}
@@ -494,91 +561,79 @@ export function MovieHero({
                       </ActionIcon>
                     </Tooltip>
 
-                    {/* Share */}
                     <Tooltip label="Share">
                       <ActionIcon
                         variant="subtle"
                         color="gray"
                         size="lg"
                         radius="xl"
-                        onClick={onShare}
+                        onClick={handleShare}
                         style={{
                           background: "rgba(255,255,255,0.08)",
                           backdropFilter: "blur(8px)",
+                          WebkitBackdropFilter: "blur(8px)",
                           width: 44,
                           height: 44,
+                          transition: "transform 0.15s",
                         }}
+                        onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.transform = ""; }}
                       >
                         <Share2 size={18} />
-                      </ActionIcon>
-                    </Tooltip>
-
-                    {/* More info — tagline/overview expand */}
-                    <Tooltip label="More Info">
-                      <ActionIcon
-                        variant="subtle"
-                        color="gray"
-                        size="lg"
-                        radius="xl"
-                        style={{
-                          background: "rgba(255,255,255,0.08)",
-                          backdropFilter: "blur(8px)",
-                          width: 44,
-                          height: 44,
-                        }}
-                      >
-                        <Info size={18} />
                       </ActionIcon>
                     </Tooltip>
                   </Group>
                 </motion.div>
 
                 {/* Continue watching bar */}
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: 0.4 }}
-                >
-                  <Box
-                    mt="sm"
-                    style={{
-                      maxWidth: 400,
-                      background: "rgba(255,255,255,0.06)",
-                      borderRadius: 8,
-                      padding: "8px 12px",
-                      backdropFilter: "blur(8px)",
-                    }}
+                {continueWatching && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.4 }}
                   >
-                    <Group justify="space-between" mb={4}>
-                      <Text size="xs" c="dimmed" fw={600}>
-                        Continue Watching
-                      </Text>
-                      <Text size="xs" c="dimmed">
-                        46m remaining
-                      </Text>
-                    </Group>
                     <Box
+                      mt="sm"
                       style={{
-                        width: "100%",
-                        height: 4,
-                        borderRadius: 2,
-                        background: "rgba(255,255,255,0.1)",
-                        overflow: "hidden",
+                        maxWidth: 400,
+                        background: "rgba(255,255,255,0.05)",
+                        borderRadius: 10,
+                        padding: "10px 14px",
+                        backdropFilter: "blur(12px)",
+                        WebkitBackdropFilter: "blur(12px)",
+                        border: "1px solid rgba(255,255,255,0.04)",
                       }}
                     >
+                      <Group justify="space-between" mb={6}>
+                        <Text size="xs" c="rgba(255,255,255,0.5)" fw={600}>
+                          Continue Watching
+                        </Text>
+                        <Text size="xs" c="rgba(255,255,255,0.4)">
+                          {continueWatching.remaining} remaining
+                        </Text>
+                      </Group>
                       <Box
                         style={{
-                          width: "67%",
-                          height: "100%",
+                          width: "100%",
+                          height: 3,
                           borderRadius: 2,
-                          background:
-                            "linear-gradient(90deg, #7c3aed, #a855f7)",
-                          transition: "width 0.3s",
+                          background: "rgba(255,255,255,0.08)",
+                          overflow: "hidden",
                         }}
-                      />
+                      >
+                        <Box
+                          style={{
+                            width: `${continueWatching.progress}%`,
+                            height: "100%",
+                            borderRadius: 2,
+                            background: "linear-gradient(90deg, #7c3aed, #a855f7)",
+                            transition: "width 0.3s",
+                          }}
+                        />
+                      </Box>
                     </Box>
-                  </Box>
-                </motion.div>
+                  </motion.div>
+                )}
               </Box>
             </div>
           </Box>

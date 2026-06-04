@@ -168,6 +168,7 @@ export default function MovieDetailsPage() {
   const [showNextWatch, setShowNextWatch] = useState(false);
   const [nextWatchRecs, setNextWatchRecs] = useState<NextWatchMovie[]>([]);
   const [nextWatchLoading, setNextWatchLoading] = useState(false);
+  const [isFavorited, setIsFavorited] = useState(false);
 
   const addMovieMutation = useAddUserMovie();
   const deleteMovieMutation = useDeleteUserMovie();
@@ -484,6 +485,16 @@ export default function MovieDetailsPage() {
         imdbId={movie.externalIds?.imdb_id}
         trailerKey={trailerKey}
         isInWatchlist={!!userEntry}
+        isFavorited={isFavorited}
+        onFavorite={() => setIsFavorited((v) => !v)}
+        onWatchlist={() => userEntry ? removeMovieFromList() : updateMovieStatus("plan_to_watch")}
+        onShare={() => {
+          if (navigator.share) {
+            navigator.share({ title: movie.title, url: window.location.href }).catch(() => {});
+          } else {
+            navigator.clipboard.writeText(window.location.href).catch(() => {});
+          }
+        }}
       />
 
       {/* ─── Content: Main + Sidebar ─── */}
@@ -722,13 +733,17 @@ export default function MovieDetailsPage() {
 
       {/* ─── Floating Action Panel ─── */}
       <FloatingActionPanel
+        isFavorited={isFavorited}
+        onFavorite={() => setIsFavorited((v) => !v)}
         isInWatchlist={!!userEntry}
-        onWatchlist={() => updateMovieStatus(userEntry ? "plan_to_watch" : "plan_to_watch")}
+        onWatchlist={() => userEntry ? removeMovieFromList() : updateMovieStatus("plan_to_watch")}
         onRate={() => reviewRef.current?.scrollIntoView({ behavior: "smooth" })}
         onDiscuss={() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })}
         onShare={() => {
           if (navigator.share) {
-            navigator.share({ title: movie.title, url: window.location.href });
+            navigator.share({ title: movie.title, url: window.location.href }).catch(() => {});
+          } else {
+            navigator.clipboard.writeText(window.location.href).catch(() => {});
           }
         }}
       />
