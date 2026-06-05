@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse, notFound } from "@/lib/api/response";
 import { db } from "@/lib/db";
 import { movies } from "@/lib/db/schema";
+import { eq } from "drizzle-orm";
+import { tmdbFetch } from "@/lib/tmdb/fetch";
 import type {
   TMDBMovie,
   TMDBCredits,
@@ -9,16 +11,6 @@ import type {
   TMDBKeywordsResponse,
   TMDBExternalIds,
 } from "@/lib/tmdb/types";
-
-const TMDB_BASE = "https://api.themoviedb.org/3";
-const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-
-async function fetchFromTMDB<T>(endpoint: string): Promise<T> {
-  const url = `${TMDB_BASE}/${endpoint}?api_key=${API_KEY}&language=en-US`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`TMDB error: ${res.status}`);
-  return res.json();
-}
 
 interface TMDBVideosResponse {
   results: { key: string; name: string; site: string; type: string }[];
@@ -32,6 +24,12 @@ interface TMDBProvidersResponse {
   }>;
 }
 
+async function fetchTMDBJson<T>(endpoint: string): Promise<T> {
+  const res = await tmdbFetch(endpoint, { language: "en-US" });
+  if (!res.ok) throw new Error(`TMDB error: ${res.status}`);
+  return res.json();
+}
+
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -43,13 +41,13 @@ export async function GET(
   try {
     const [movie, credits, videos, providers, releaseDates, keywords, externalIds] =
       await Promise.all([
-        fetchFromTMDB<TMDBMovie>(`movie/${movieId}`),
-        fetchFromTMDB<TMDBCredits>(`movie/${movieId}/credits`),
-        fetchFromTMDB<TMDBVideosResponse>(`movie/${movieId}/videos`),
-        fetchFromTMDB<TMDBProvidersResponse>(`movie/${movieId}/watch/providers`),
-        fetchFromTMDB<TMDBReleaseDatesResponse>(`movie/${movieId}/release_dates`),
-        fetchFromTMDB<TMDBKeywordsResponse>(`movie/${movieId}/keywords`),
-        fetchFromTMDB<TMDBExternalIds>(`movie/${movieId}/external_ids`),
+        fetchTMDBJson<TMDBMovie>(`movie/${movieId}`),
+        fetchTMDBJson<TMDBCredits>(`movie/${movieId}/credits`),
+        fetchTMDBJson<TMDBVideosResponse>(`movie/${movieId}/videos`),
+        fetchTMDBJson<TMDBProvidersResponse>(`movie/${movieId}/watch/providers`),
+        fetchTMDBJson<TMDBReleaseDatesResponse>(`movie/${movieId}/release_dates`),
+        fetchTMDBJson<TMDBKeywordsResponse>(`movie/${movieId}/keywords`),
+        fetchTMDBJson<TMDBExternalIds>(`movie/${movieId}/external_ids`),
       ]);
 
     const trailer = videos.results.find(
@@ -97,6 +95,10 @@ export async function GET(
       externalIds,
     });
   } catch {
+    const cached = await db.select().from(movies).where(eq(movies.id, movieId)).limit(1).then(r => r[0] ?? null);
+    if (cached) {
+      return successResponse(cached);
+    }
     return notFound("Movie not found");
   }
 }
