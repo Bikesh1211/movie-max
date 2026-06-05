@@ -3,7 +3,7 @@ import "dotenv/config";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
-import { movies, moviePredictions } from "../lib/db/schema";
+import { movies, moviePredictions } from "../src/lib/db/schema";
 import { createId } from "@paralleldrive/cuid2";
 
 const connectionString = process.env.DATABASE_URL!;
