@@ -171,6 +171,15 @@
 ## Streaming
 
 - **Stream Player**: Modal-based video player (`components/streaming/StreamPlayer.tsx`). Supports both movie and TV (season/episode picker). Configurable provider chain via `lib/streaming/config.ts`.
+
+## Watch Party
+
+- **Watch Party**: A synchronized group viewing session where users watch a movie or TV show together. Host creates the party from a movie/TV detail page, invites friends, and participants watch via the shared StreamPlayer on a dedicated `/watch-party/[id]` page.
+- **Party States**: `active` (streaming), `paused` (stopped but not ended), `ended` (finished, read-only).
+- **Party Sync**: Host-led synchronization. The host can broadcast sync events (play/pause/seek) via Supabase Realtime broadcast channels. Participants see the host's position reference and can manually sync. Frame-perfect sync is not guaranteed due to iframe embed constraints.
+- **Party Chat**: Free-text group chat persisted in `party_messages` table, broadcast via Supabase Realtime for instant delivery. Separate from the 1:1 conversation system.
+- **Party Participants**: Users invited to or joined in a party. Status lifecycle: `invited` → `joined` → `left`. Tracked in `watch_party_participants` table.
+- **Supabase Realtime**: Used as the ephemeral real-time layer for sync events and presence tracking. Each party gets a dedicated channel (`watch-party:{partyId}`). A transitive dependency via `@supabase/supabase-js`. No additional infrastructure needed.
 - **Provider Chain**: Default: VidSrc → 2Embed → MultiEmbed. Configurable via `NEXT_PUBLIC_STREAMING_FALLBACK_ORDER` env var. Custom provider via `NEXT_PUBLIC_STREAMING_CUSTOM_URL`.
 - **Auto-fallback**: If the current provider doesn't load within 8 seconds, automatically tries the next provider in the chain. If all fail, shows "All sources unavailable" with a Retry button.
 - **Manual Provider Switcher**: Dropdown in the player top-left to manually switch between available streaming sources.

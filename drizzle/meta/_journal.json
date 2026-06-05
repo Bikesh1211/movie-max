@@ -43,6 +43,13 @@
       "when": 1780549137496,
       "tag": "0005_dapper_fenris",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1780593603787,
+      "tag": "0006_yielding_skullbuster",
+      "breakpoints": true
     }
   ]
 }

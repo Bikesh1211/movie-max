@@ -554,7 +554,11 @@ export default function MovieDetailsPage() {
             )}
 
             {/* Watch Party */}
-            <WatchPartyCreate />
+            <WatchPartyCreate
+              movieTvId={movieId}
+              kind="movie"
+              title={movie.title}
+            />
 
             {/* Trailers */}
             {!loading && movie?.videos && movie.videos.length > 0 && (

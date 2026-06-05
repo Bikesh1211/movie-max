@@ -237,7 +237,11 @@ export default function TVShowDetailsPage() {
           {/* ─── Main Content ─── */}
           <Box style={{ flex: 1, minWidth: 0 }}>
             {/* Watch Party */}
-            <WatchPartyCreate />
+            <WatchPartyCreate
+              movieTvId={Number(id)}
+              kind="tv"
+              title={show.name}
+            />
 
             {/* Trailers */}
             {!loading && show?.videos && show.videos.length > 0 && (

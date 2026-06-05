@@ -757,3 +757,65 @@ export const entityFollows = pgTable(
     entityIdx: index("entity_follows_entity_idx").on(table.entityType, table.entityId),
   }),
 );
+
+// ─── Watch Parties ───
+export const watchParties = pgTable("watch_parties", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  hostUserId: text("host_user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  movieTvId: integer("movie_tv_id").notNull(),
+  kind: text("kind", { enum: ["movie", "tv"] }).notNull(),
+  season: integer("season"),
+  episode: integer("episode"),
+  status: text("status", { enum: ["active", "paused", "ended"] })
+    .notNull()
+    .default("active"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at")
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const watchPartyParticipants = pgTable(
+  "watch_party_participants",
+  {
+    id: text("id")
+      .primaryKey()
+      .$default(() => createId()),
+    partyId: text("party_id")
+      .notNull()
+      .references(() => watchParties.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: text("status", { enum: ["invited", "joined", "left"] })
+      .notNull()
+      .default("invited"),
+    joinedAt: timestamp("joined_at").notNull().defaultNow(),
+  },
+  (table) => ({
+    partyParticipantIdx: uniqueIndex("watch_party_participant_idx").on(
+      table.partyId,
+      table.userId,
+    ),
+  }),
+);
+
+// ─── Party Messages ───
+export const partyMessages = pgTable("party_messages", {
+  id: text("id")
+    .primaryKey()
+    .$default(() => createId()),
+  partyId: text("party_id")
+    .notNull()
+    .references(() => watchParties.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
