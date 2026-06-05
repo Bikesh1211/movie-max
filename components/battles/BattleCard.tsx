@@ -42,7 +42,7 @@ export function BattleCard({ battle }: BattleCardProps) {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "linear-gradient(135deg, #7c3aed, #ec4899)",
+            background: "#6366F1",
             flexShrink: 0,
           }}
         >

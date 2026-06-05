@@ -31,6 +31,8 @@ import {
   Maximize,
 } from "lucide-react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/queries/client";
 import { useSidebar } from "@/components/layout/SidebarContext";
 import { loadYouTubeAPI } from "@/lib/youtube/player";
 
@@ -83,7 +85,6 @@ function posterImg(path: string | null, size = "w185") {
 export function ReelsFeedTab() {
   const [reels, setReels] = useState<ReelItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [showInfo, setShowInfo] = useState(false);
   const [muted, setMuted] = useState(true);
   const [creditsMap, setCreditsMap] = useState<Record<number, CreditsData>>({});
@@ -91,14 +92,13 @@ export function ReelsFeedTab() {
   const [personSheetOpen, setPersonSheetOpen] = useState(false);
   const [personData, setPersonData] = useState<any>(null);
   const [fetchedMovies, setFetchedMovies] = useState<Set<number>>(new Set());
-  const [personLoading, setPersonLoading] = useState(false);
   const [playerOpen, setPlayerOpen] = useState<{
     videoKey: string;
     movieId: number;
     movieTitle: string;
   } | null>(null);
   const [similarMovies, setSimilarMovies] = useState<any[]>([]);
-  const [similarLoading, setSimilarLoading] = useState(false);
+  // similarLoading derived from useQuery below
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -122,25 +122,29 @@ export function ReelsFeedTab() {
   const reelPlayerRef = useRef<YT.Player | null>(null);
   const reelPlayerContainerRef = useRef<HTMLDivElement>(null);
   const modalPlayerContainerRef = useRef<HTMLDivElement>(null);
-  const seedRef = useRef(Math.floor(Math.random() * 100));
+  const [seed] = useState(Math.floor(Math.random() * 100));
   const currentIndexRef = useRef(currentIndex);
   currentIndexRef.current = currentIndex;
   const [apiReady, setApiReady] = useState(false);
 
   /* ── Load reels (page 1) ── */
 
+  const { data: reelsData, isLoading: loading } = useQuery({
+    queryKey: ["reels-feed", "page-1", seed],
+    queryFn: () =>
+      api<{ data: ReelItem[]; meta: { hasMore: boolean } }>(
+        `/api/reels?page=1&seed=${seed}`,
+      ),
+    staleTime: 120_000,
+    retry: 2,
+  });
+
   useEffect(() => {
-    setLoading(true);
-    fetch(`/api/reels?page=1&seed=${seedRef.current}`)
-      .then((r) => r.json())
-      .then((json) => {
-        setReels(json.data || []);
-        setHasMore(json.meta?.hasMore ?? false);
-        setPage(1);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, []);
+    if (!reelsData) return;
+    setReels(reelsData.data || []);
+    setHasMore(reelsData.meta?.hasMore ?? false);
+    setPage(1);
+  }, [reelsData]);
 
   /* ── Load YouTube IFrame API ── */
 
@@ -158,7 +162,7 @@ export function ReelsFeedTab() {
 
     setLoadingMore(true);
     const nextPage = page + 1;
-    fetch(`/api/reels?page=${nextPage}&seed=${seedRef.current}`)
+    fetch(`/api/reels?page=${nextPage}&seed=${seed}`)
       .then((r) => r.json())
       .then((json) => {
         const newReels = json.data || [];
@@ -209,29 +213,30 @@ export function ReelsFeedTab() {
 
   /* ── Fetch credits when slide changes ── */
 
+  const currentReelId = reels[currentIndex]?.movieId;
+  const shouldFetchCredits =
+    currentReelId != null && !fetchedMovies.has(currentReelId);
+
+  const { data: creditsResponse } = useQuery({
+    queryKey: ["reels-credits", currentReelId],
+    queryFn: () => api<{ data: { credits: CreditsData } }>(`/api/movies/${currentReelId}`),
+    enabled: shouldFetchCredits,
+    staleTime: 300_000,
+    retry: 1,
+  });
+
   useEffect(() => {
-    const reel = reels[currentIndex];
-    if (!reel || fetchedMovies.has(reel.movieId)) return;
-
-    fetchedMovies.add(reel.movieId);
-    setFetchedMovies(new Set(fetchedMovies));
-
-    fetch(`/api/movies/${reel.movieId}`)
-      .then((r) => r.json())
-      .then((json) => {
-        const data = json.data;
-        if (data?.credits) {
-          setCreditsMap((prev) => ({
-            ...prev,
-            [reel.movieId]: {
-              cast: (data.credits.cast || []).slice(0, 20),
-              crew: data.credits.crew || [],
-            },
-          }));
-        }
-      })
-      .catch(() => {});
-  }, [currentIndex, reels, fetchedMovies]);
+    if (!creditsResponse?.data?.credits || currentReelId == null) return;
+    const credits = creditsResponse.data.credits;
+    setCreditsMap((prev) => ({
+      ...prev,
+      [currentReelId]: {
+        cast: (credits.cast || []).slice(0, 20),
+        crew: credits.crew || [],
+      },
+    }));
+    setFetchedMovies((prev) => new Set(prev).add(currentReelId));
+  }, [creditsResponse, currentReelId]);
 
   /* ── Mute / Unmute via YouTube postMessage ── */
 
@@ -316,19 +321,24 @@ export function ReelsFeedTab() {
 
   /* ── Person Sheet ── */
 
+  const [selectedPersonId, setSelectedPersonId] = useState<number | null>(null);
+
+  const { data: personQueryData, isFetching: personLoading } = useQuery({
+    queryKey: ["person-detail", selectedPersonId],
+    queryFn: () => api<{ data: unknown }>(`/api/person/${selectedPersonId}`),
+    enabled: selectedPersonId != null,
+    staleTime: 300_000,
+  });
+
+  useEffect(() => {
+    if (!personQueryData) return;
+    setPersonData(personQueryData.data || null);
+  }, [personQueryData]);
+
   const openPersonSheet = useCallback(
     (person: { id: number; name: string }) => {
-      setPersonLoading(true);
+      setSelectedPersonId(person.id);
       setPersonSheetOpen(true);
-      fetch(`/api/person/${person.id}`)
-        .then((r) => r.json())
-        .then((json) => {
-          setPersonData(json.data || null);
-          setPersonLoading(false);
-        })
-        .catch(() => {
-          setPersonLoading(false);
-        });
     },
     [],
   );
@@ -340,20 +350,16 @@ export function ReelsFeedTab() {
 
   /* ── Fetch similar movies when player opens ── */
 
+  const { data: similarResponse, isFetching: similarLoading } = useQuery({
+    queryKey: ["similar-movies", playerOpen?.movieId],
+    queryFn: () => api<{ data: unknown[] }>(`/api/movies/${playerOpen!.movieId}/similar`),
+    enabled: playerOpen != null,
+    staleTime: 300_000,
+  });
+
   useEffect(() => {
-    if (!playerOpen) {
-      setSimilarMovies([]);
-      return;
-    }
-    setSimilarLoading(true);
-    fetch(`/api/movies/${playerOpen.movieId}/similar`)
-      .then((r) => r.json())
-      .then((json) => {
-        setSimilarMovies(json.data || []);
-        setSimilarLoading(false);
-      })
-      .catch(() => setSimilarLoading(false));
-  }, [playerOpen?.movieId]);
+    setSimilarMovies(similarResponse?.data || []);
+  }, [similarResponse]);
 
   /* ── Create / destroy reel YouTube Player ── */
 

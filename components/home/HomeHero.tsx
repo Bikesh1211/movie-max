@@ -22,17 +22,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { tmdbImage } from "@/lib/tmdb/client";
 import { GENRES } from "@/lib/tmdb/genres";
-import type { TMDBMovieListItem } from "@/lib/tmdb/types";
-
-interface UserXPData {
-  totalXp: number;
-  level: number;
-  currentLevelXp: number;
-  nextLevelXp: number;
-  progress: number;
-  moviesWatched: number;
-  reviewsCount: number;
-}
+import { useMoviesList } from "@/lib/queries/movies";
+import { useUserXP } from "@/lib/queries/user";
+import { HeroSearch } from "./HeroSearch";
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -62,37 +54,23 @@ export function HomeHero() {
   const { user, isSignedIn } = useUser();
   const displayName =
     isSignedIn && user ? user.firstName || user.username || "there" : "there";
-  const [movies, setMovies] = useState<TMDBMovieListItem[]>([]);
+  const { data: movies, isLoading: loading } = useMoviesList({ category: "trending" });
+  const { data: xpData } = useUserXP();
   const [current, setCurrent] = useState(0);
-  const [xpData, setXpData] = useState<UserXPData | null>(null);
-  const [loading, setLoading] = useState(true);
   const [paused, setPaused] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
-  useEffect(() => {
-    Promise.all([
-      fetch("/api/movies?category=trending").then((r) => r.json()),
-      isSignedIn
-        ? fetch("/api/user/xp").then((r) => r.json())
-        : Promise.resolve(null),
-    ])
-      .then(([moviesRes, xpRes]) => {
-        if (moviesRes?.data?.length > 0) setMovies(moviesRes.data);
-        if (xpRes?.data) setXpData(xpRes.data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [isSignedIn]);
+  const movieList = movies || [];
 
   useEffect(() => {
-    if (movies.length < 2 || paused) return;
+    if (movieList.length < 2 || paused) return;
     timerRef.current = setInterval(() => {
-      setCurrent((p) => (p + 1) % movies.length);
+      setCurrent((p) => (p + 1) % movieList.length);
     }, 7000);
     return () => clearInterval(timerRef.current);
-  }, [movies.length, paused]);
+  }, [movieList.length, paused]);
 
-  const movie = movies[current];
+  const movie = movieList[current];
 
   return (
     <Box
@@ -128,7 +106,7 @@ export function HomeHero() {
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(to bottom, rgba(7,7,10,0.25) 0%, rgba(7,7,10,0.8) 70%, #07070a 100%)",
+            "linear-gradient(to bottom, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.8) 70%, var(--mantine-color-cineSphereDark-0) 100%)",
         }}
       />
 
@@ -144,78 +122,90 @@ export function HomeHero() {
         }}
       >
         <Box>
-          <motion.div
-            key={`date-${current}`}
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
+          <Box
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+            }}
           >
-            <Text size="xs" c="gray.5" fw={500} mb={2} style={{ letterSpacing: 0.3 }}>
-              {formatDate()}
-            </Text>
-          </motion.div>
-          <Group gap="sm" align="center" wrap="wrap">
-            <motion.div
-              key={`greeting-${current}`}
-              initial={{ opacity: 0, x: -10 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.4, delay: 0.1 }}
-            >
-              <Text
-                size="28px"
-                fw={700}
-                c="white"
-                style={{
-                  lineHeight: 1.15,
-                  fontFamily: "var(--font-display)",
-                }}
+            <Box>
+              <motion.div
+                key={`date-${current}`}
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4 }}
               >
-                {getGreeting()}, {displayName}
-              </Text>
-            </motion.div>
-
-            {xpData && (
-              <Paper
-                px="sm"
-                py={4}
-                radius="xl"
-                style={{
-                  background: "rgba(245,158,11,0.15)",
-                  border: "1px solid rgba(245,158,11,0.25)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                <Trophy size={14} color="#f59e0b" />
-                <Text size="xs" c="amber.5" fw={600}>
-                  Lvl {xpData.level}
+                <Text size="xs" c="gray.5" fw={500} mb={2} style={{ letterSpacing: 0.3 }}>
+                  {formatDate()}
                 </Text>
-                <Box
-                  style={{
-                    width: 60,
-                    height: 4,
-                    borderRadius: 2,
-                    background: "rgba(255,255,255,0.1)",
-                    overflow: "hidden",
-                  }}
+              </motion.div>
+              <Group gap="sm" align="center" wrap="wrap">
+                <motion.div
+                  key={`greeting-${current}`}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.4, delay: 0.1 }}
                 >
-                  <Box
+                  <Text
+                    size="28px"
+                    fw={700}
+                    c="white"
                     style={{
-                      height: "100%",
-                      width: `${xpData.progress}%`,
-                      background: "#d97706",
-                      borderRadius: 2,
-                      transition: "width 0.5s ease",
+                      lineHeight: 1.15,
+                      fontFamily: "var(--font-display)",
                     }}
-                  />
-                </Box>
-                <Text size="10px" c="gray.5">
-                  {xpData.totalXp.toLocaleString()} XP
-                </Text>
-              </Paper>
-            )}
-          </Group>
+                  >
+                    {getGreeting()}, {displayName}
+                  </Text>
+                </motion.div>
+
+                {xpData && (
+                  <Paper
+                    px="sm"
+                    py={4}
+                    radius="xl"
+                    style={{
+                      background: "rgba(245,158,11,0.15)",
+                      border: "1px solid rgba(245,158,11,0.25)",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    <Trophy size={14} color="#f59e0b" />
+                    <Text size="xs" c="amber.5" fw={600}>
+                      Lvl {xpData.level}
+                    </Text>
+                    <Box
+                      style={{
+                        width: 60,
+                        height: 4,
+                        borderRadius: 2,
+                        background: "rgba(255,255,255,0.1)",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <Box
+                        style={{
+                          height: "100%",
+                          width: `${xpData.progress}%`,
+                          background: "#d97706",
+                          borderRadius: 2,
+                          transition: "width 0.5s ease",
+                        }}
+                      />
+                    </Box>
+                    <Text size="10px" c="gray.5">
+                      {xpData.totalXp.toLocaleString()} XP
+                    </Text>
+                  </Paper>
+                )}
+              </Group>
+            </Box>
+
+            <HeroSearch />
+          </Box>
         </Box>
 
         <Box>
@@ -370,10 +360,10 @@ export function HomeHero() {
           ) : null}
         </Box>
 
-        {movies.length > 1 && (
+        {movieList.length > 1 && (
           <Box>
             <Group gap={8} justify="flex-start" wrap="nowrap">
-              {movies.slice(0, 7).map((m, i) => (
+              {movieList.slice(0, 7).map((m, i) => (
                 <Box
                   key={m.id}
                   component="button"

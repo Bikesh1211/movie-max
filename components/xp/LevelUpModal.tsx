@@ -25,7 +25,7 @@ export function LevelUpModal({ opened, oldLevel, newLevel, levelTitle, onClose }
       }}
       styles={{
         content: {
-          background: "linear-gradient(135deg, #12121a 0%, #1a1a2e 100%)",
+          background: "var(--mantine-color-cineSphereDark-1)",
           border: "1px solid rgba(255,255,255,0.08)",
           borderRadius: 24,
           overflow: "hidden",
@@ -54,12 +54,12 @@ export function LevelUpModal({ opened, oldLevel, newLevel, levelTitle, onClose }
                     width: 72,
                     height: 72,
                     borderRadius: "50%",
-                    background: "linear-gradient(135deg, #7c3aed, #ec4899)",
+                    background: "#6366F1",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     margin: "0 auto",
-                    boxShadow: "0 8px 32px rgba(124,58,237,0.4)",
+                    boxShadow: "0 8px 32px rgba(99,102,241,0.4)",
                   }}
                 >
                   <Trophy size={32} color="white" />
@@ -91,7 +91,7 @@ export function LevelUpModal({ opened, oldLevel, newLevel, levelTitle, onClose }
                   animate={{ x: 0, opacity: 1 }}
                   transition={{ delay: 0.3, duration: 0.3 }}
                 >
-                  <TrendingUp size={32} color="#a855f7" />
+                  <TrendingUp size={32} color="#7C3AED" />
                 </motion.div>
                 <Text
                   size="48px"
@@ -100,7 +100,7 @@ export function LevelUpModal({ opened, oldLevel, newLevel, levelTitle, onClose }
                   style={{
                     fontFamily: "var(--font-display)",
                     lineHeight: 1,
-                    background: "linear-gradient(135deg, #7c3aed, #ec4899)",
+                    background: "#6366F1",
                     WebkitBackgroundClip: "text",
                     WebkitTextFillColor: "transparent",
                   }}
@@ -127,11 +127,10 @@ export function LevelUpModal({ opened, oldLevel, newLevel, levelTitle, onClose }
                 fullWidth
                 mt="lg"
                 radius="xl"
-                variant="gradient"
-                gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+                variant="filled"
                 onClick={onClose}
                 rightSection={<Sparkles size={16} />}
-                style={{ boxShadow: "0 4px 24px rgba(124,58,237,0.35)" }}
+                style={{ boxShadow: "0 4px 24px rgba(99,102,241,0.35)" }}
               >
                 Continue
               </Button>

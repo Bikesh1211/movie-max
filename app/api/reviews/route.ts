@@ -7,8 +7,8 @@ import {
   badRequest,
   unauthorized,
 } from "@/lib/api/response";
-import { requireAuth } from "@/lib/auth/clerk";
-import { eq, desc, sql } from "drizzle-orm";
+import { requireAuth, getAuth } from "@/lib/auth/clerk";
+import { eq, desc, and, sql } from "drizzle-orm";
 import { logActivity } from "@/lib/activity";
 import { addXP } from "@/lib/xp";
 
@@ -64,7 +64,15 @@ export async function GET(request: NextRequest) {
     .limit(limit)
     .offset(offset);
 
-  return successResponse(data);
+  let myReview = null;
+  if (movieId) {
+    const session = await getAuth();
+    if (session?.userId) {
+      myReview = data.find((r) => r.user.id === session.userId) || null;
+    }
+  }
+
+  return successResponse(data, myReview ? { myReview } : undefined);
 }
 
 export async function POST(request: NextRequest) {
@@ -81,15 +89,30 @@ export async function POST(request: NextRequest) {
     return badRequest("Rating must be between 1 and 5");
   }
 
-  const review = await db
-    .insert(reviews)
-    .values({
-      userId,
-      movieId: Number(movieId),
-      content,
-      rating,
-    })
-    .returning();
+  const existing = await db
+    .select({ id: reviews.id })
+    .from(reviews)
+    .where(and(eq(reviews.userId, userId), eq(reviews.movieId, Number(movieId))))
+    .limit(1);
+
+  let review;
+  let isUpdate = false;
+
+  if (existing.length) {
+    isUpdate = true;
+    const updated = await db
+      .update(reviews)
+      .set({ content, rating })
+      .where(eq(reviews.id, existing[0].id))
+      .returning();
+    review = updated[0];
+  } else {
+    const inserted = await db
+      .insert(reviews)
+      .values({ userId, movieId: Number(movieId), content, rating })
+      .returning();
+    review = inserted[0];
+  }
 
   const movie = await db
     .select({ title: movies.title, posterPath: movies.posterPath })
@@ -98,15 +121,20 @@ export async function POST(request: NextRequest) {
     .limit(1)
     .then((r) => r[0]);
 
-  logActivity(userId, "review", {
-    movieId: Number(movieId),
-    movieTitle: movie?.title || null,
-    moviePoster: movie?.posterPath || null,
-    rating,
-    reviewPreview: content.slice(0, 200),
-  });
+  if (!isUpdate) {
+    logActivity(userId, "review", {
+      movieId: Number(movieId),
+      movieTitle: movie?.title || null,
+      moviePoster: movie?.posterPath || null,
+      rating,
+      reviewPreview: content.slice(0, 200),
+    });
+  }
 
   const xpResult = await addXP(userId, "review", "movie", String(movieId));
 
-  return createdResponse(review[0], xpResult.awarded ? { xp: xpResult } : undefined);
+  if (isUpdate) {
+    return successResponse(review, xpResult.awarded ? { xp: xpResult } : undefined);
+  }
+  return createdResponse(review, xpResult.awarded ? { xp: xpResult } : undefined);
 }

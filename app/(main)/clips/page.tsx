@@ -51,11 +51,11 @@ interface Meta {
 
 const TYPE_COLORS: Record<string, string> = {
   Trailer: "#ef4444",
-  Teaser: "#f97316",
-  Clip: "#7c3aed",
+  Teaser: "#F59E0B",
+  Clip: "#6366F1",
   "Behind the Scenes": "#f59e0b",
   Featurette: "#22c55e",
-  Bloopers: "#ec4899",
+  Bloopers: "#8B5CF6",
   "Opening Credits": "#06b6d4",
   Interview: "#8b5cf6",
 };
@@ -675,8 +675,8 @@ export default function ClipsPage() {
                 >
                   <Heart
                     size={24}
-                    fill={isLiked ? "#f43f5e" : "none"}
-                    color={isLiked ? "#f43f5e" : "white"}
+                    fill={isLiked ? "#EF4444" : "none"}
+                    color={isLiked ? "#EF4444" : "white"}
                   />
                 </ActionIcon>
                 <Text

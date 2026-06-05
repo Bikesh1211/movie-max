@@ -15,7 +15,7 @@ export function LevelBadge({ level, size = "md" }: LevelBadgeProps) {
         width: dim,
         height: dim,
         borderRadius: "50%",
-        background: "linear-gradient(135deg, #7c3aed, #ec4899)",
+        background: "#6366F1",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",

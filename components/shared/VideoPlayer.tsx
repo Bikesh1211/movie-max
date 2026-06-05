@@ -105,11 +105,11 @@ function YouTubePlayer({
                 width: 56,
                 height: 56,
                 borderRadius: "50%",
-                background: "rgba(124,58,237,0.9)",
+                background: "rgba(99,102,241,0.9)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                boxShadow: "0 4px 20px rgba(124,58,237,0.4)",
+                boxShadow: "0 4px 20px rgba(99,102,241,0.4)",
                 transition: "transform 0.2s",
               }}
             >

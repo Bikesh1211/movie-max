@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   Badge,
   Box,
@@ -12,10 +11,11 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { CalendarDays, ChevronRight, Shuffle } from "lucide-react";
+import { CalendarDays, ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import { useDailyPick } from "@/lib/queries/recommendations";
 
 const GENRE_LABELS: Record<number, string> = {
   28: "Action",
@@ -57,18 +57,8 @@ function formatDate() {
 }
 
 export function DailyPick() {
-  const [pick, setPick] = useState<DailyPickItem | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch("/api/recommendations/daily")
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.data) setPick(json.data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+  const { data: pickRaw, isLoading: loading } = useDailyPick();
+  const pick = pickRaw as DailyPickItem | null;
 
   if (loading) {
     return (
@@ -89,7 +79,7 @@ export function DailyPick() {
   return (
     <Box px="md" maw={900} mx="auto" py="lg">
       <Group gap={8} mb="sm">
-        <CalendarDays size={18} color="#a78bfa" />
+        <CalendarDays size={18} color="#818CF8" />
         <Text
           size="sm"
           fw={700}
@@ -132,11 +122,11 @@ export function DailyPick() {
             <Group gap={8} mb="xs">
               <Badge
                 size="sm"
-                variant="gradient"
+                variant="filled"
                 gradient={
                   pick.type === "movie"
-                    ? { from: "#7c3aed", to: "#a855f7", deg: 135 }
-                    : { from: "#ec4899", to: "#f472b6", deg: 135 }
+                    ? { from: "#6366F1", to: "#7C3AED", deg: 135 }
+                    : { from: "#8B5CF6", to: "#f472b6", deg: 135 }
                 }
               >
                 {pick.type === "movie" ? "Movie" : "TV Show"}

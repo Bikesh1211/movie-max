@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Box, SegmentedControl, Stack, Text, Title, Loader, Center, Button, Group } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
+import { useQuery } from "@tanstack/react-query";
 import { Plus, Swords } from "lucide-react";
+import { api } from "@/lib/queries/client";
 import { BattleCard } from "@/components/battles/BattleCard";
 import { CreateBattleModal } from "@/components/battles/CreateBattleModal";
 import type { BattleSummary } from "@/lib/types";
@@ -20,18 +21,14 @@ export default function BattlesPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const tab = searchParams.get("tab") || "trending";
-  const [battles, setBattles] = useState<BattleSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: battlesRaw, isLoading: loading } = useQuery({
+    queryKey: ["battles", "list", tab],
+    queryFn: () =>
+      api<{ data: BattleSummary[] }>(`/api/battles?tab=${tab}&limit=20`),
+    select: (res) => res.data,
+  });
+  const battles = battlesRaw ?? [];
   const [showCreate, { open, close }] = useDisclosure(false);
-
-  useEffect(() => {
-    setLoading(true);
-    fetch(`/api/battles?tab=${tab}&limit=20`)
-      .then((r) => r.json())
-      .then((json) => setBattles(json.data || []))
-      .catch(() => setBattles([]))
-      .finally(() => setLoading(false));
-  }, [tab]);
 
   function handleTabChange(value: string) {
     router.replace(`/battles?tab=${value}`);
@@ -45,8 +42,7 @@ export default function BattlesPage() {
           <Title order={2} style={{ fontFamily: "var(--font-display)" }}>Battles</Title>
         </Group>
         <Button
-          variant="gradient"
-          gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+          variant="filled"
           radius="xl"
           leftSection={<Plus size={16} />}
           onClick={open}

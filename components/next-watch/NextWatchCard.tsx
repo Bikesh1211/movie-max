@@ -69,8 +69,8 @@ export function NextWatchCard({ sourceTitle, recommendations, onDismiss }: NextW
           radius="lg"
           mb="xl"
           style={{
-            background: "linear-gradient(135deg, rgba(124,58,237,0.08) 0%, rgba(236,72,153,0.06) 100%)",
-            border: "1px solid rgba(124,58,237,0.2)",
+            background: "rgba(99,102,241,0.08)",
+            border: "1px solid rgba(99,102,241,0.2)",
             position: "relative",
             overflow: "hidden",
           }}
@@ -83,7 +83,7 @@ export function NextWatchCard({ sourceTitle, recommendations, onDismiss }: NextW
               width: 200,
               height: 200,
               borderRadius: "50%",
-              background: "radial-gradient(circle, rgba(124,58,237,0.12) 0%, transparent 70%)",
+              background: "rgba(99,102,241,0.12)",
               pointerEvents: "none",
             }}
           />
@@ -95,7 +95,7 @@ export function NextWatchCard({ sourceTitle, recommendations, onDismiss }: NextW
                   width: 32,
                   height: 32,
                   borderRadius: 8,
-                  background: "linear-gradient(135deg, #7c3aed, #ec4899)",
+                  background: "#6366F1",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -144,8 +144,8 @@ export function NextWatchCard({ sourceTitle, recommendations, onDismiss }: NextW
                     flexDirection: "column",
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = "rgba(124,58,237,0.3)";
-                    e.currentTarget.style.boxShadow = "0 4px 20px rgba(124,58,237,0.15)";
+                    e.currentTarget.style.borderColor = "rgba(99,102,241,0.3)";
+                    e.currentTarget.style.boxShadow = "0 4px 20px rgba(99,102,241,0.15)";
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.borderColor = "var(--mantine-color-cineSphereDark-3)";

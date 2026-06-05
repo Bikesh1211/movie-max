@@ -13,13 +13,12 @@ import {
 } from "@mantine/core";
 import {
   Bell,
-  BookMarked,
-  BookOpen,
   Bookmark,
   Calendar,
   ChevronLeft,
   ChevronRight,
   Clapperboard,
+  Compass,
   Film,
   Home,
   LogIn,
@@ -27,11 +26,9 @@ import {
   Mail,
   MessageSquare,
   Moon,
-  Plus,
-  Search,
   Shuffle,
   Sun,
-  Swords,
+  Target,
   Tv,
   User,
   Users,
@@ -48,16 +45,16 @@ interface SidebarProps {
 
 const discoverItems = [
   { label: "Home", icon: Home, href: "/" },
-  { label: "Search", icon: Search, href: "/search" },
   { label: "Movies", icon: Film, href: "/movies" },
   { label: "TV Shows", icon: Tv, href: "/tv" },
   { label: "Trailers", icon: Clapperboard, href: "/reels" },
   { label: "Clips", icon: Film, href: "/clips" },
   { label: "Reviews", icon: MessageSquare, href: "/reviews" },
+  { label: "Predictions", icon: Target, href: "/predictions" },
   // { label: "Quotes", icon: BookOpen, href: "/quotes" },
-  { label: "Upcoming", icon: Calendar, href: "/upcoming" },
+  // { label: "Upcoming", icon: Calendar, href: "/upcoming" },
   // { label: "Battles", icon: Swords, href: "/battles" },
-  { label: "Recommend Movie", icon: Shuffle, href: "/recommend" },
+  { label: "Recommend", icon: Shuffle, href: "/recommend" },
 ];
 
 const socialItems = [
@@ -87,8 +84,8 @@ export function AppSidebar({
   };
 
   return (
-    <Stack h="100%" justify="space-between" gap={0}>
-      <Box>
+    <Stack h="100%" gap={0}>
+      <Box style={{ flex: 1, overflow: "auto" }}>
         <Box
           px={desktopOpened ? "md" : "xs"}
           py="md"
@@ -115,8 +112,7 @@ export function AppSidebar({
               fw={700}
               size="lg"
               style={{ fontFamily: "var(--font-display)" }}
-              variant="gradient"
-              gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+              variant="filled"
             >
               CineLinq
             </Text>
@@ -126,118 +122,116 @@ export function AppSidebar({
         <Divider mb="sm" />
 
         <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
-          <Text size="xs" fw={600} c="dimmed" px="sm" pb={4} style={{ letterSpacing: 1, textTransform: "uppercase" }}>
-            {desktopOpened ? "Discover" : ""}
-          </Text>
-          {discoverItems.map((item) => {
-            const isActive = pathname === item.href;
-            const link = (
+          {desktopOpened ? (
+            <>
               <NavLink
-                key={item.href}
-                component={Link}
-                href={item.href}
-                onClick={closeMobile}
-                label={desktopOpened ? item.label : undefined}
-                leftSection={<item.icon size={20} />}
-                active={isActive}
+                label="Discover"
+                leftSection={<Compass size={20} />}
+                defaultOpened
                 variant="filled"
-                color={isActive ? "cineSphereViolet" : undefined}
                 style={{ borderRadius: "var(--mantine-radius-md)" }}
                 p="sm"
-              />
-            );
+                childrenOffset={8}
+              >
+                {discoverItems.map((item) => (
+                  <NavLink
+                    key={item.href}
+                    component={Link}
+                    href={item.href}
+                    onClick={closeMobile}
+                    label={item.label}
+                    leftSection={<item.icon size={18} />}
+                    active={pathname === item.href}
+                    variant="filled"
+                    color={pathname === item.href ? "cineSphereViolet" : undefined}
+                    style={{ borderRadius: "var(--mantine-radius-md)" }}
+                    p="sm"
+                  />
+                ))}
+              </NavLink>
 
-            if (!desktopOpened) {
-              return (
-                <Tooltip
-                  key={item.href}
-                  label={item.label}
-                  position="right"
-                  offset={8}
-                >
-                  {link}
-                </Tooltip>
-              );
-            }
-            return link;
-          })}
-        </Stack>
+              <Divider my="sm" />
 
-        <Divider my="sm" />
-
-        <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
-          <Text size="xs" fw={600} c="dimmed" px="sm" pb={4} style={{ letterSpacing: 1, textTransform: "uppercase" }}>
-            {desktopOpened ? "Social" : ""}
-          </Text>
-          {socialItems.map((item) => {
-            const isActive = pathname === item.href;
-            const link = (
               <NavLink
-                key={item.href}
-                component={Link}
-                href={item.href}
-                onClick={closeMobile}
-                label={desktopOpened ? item.label : undefined}
-                leftSection={<item.icon size={20} />}
-                active={isActive}
+                label="Social"
+                leftSection={<Users size={20} />}
+                defaultOpened
                 variant="filled"
-                color={isActive ? "cineSphereViolet" : undefined}
                 style={{ borderRadius: "var(--mantine-radius-md)" }}
                 p="sm"
-              />
-            );
+                childrenOffset={8}
+              >
+                {socialItems.map((item) => (
+                  <NavLink
+                    key={item.href}
+                    component={Link}
+                    href={item.href}
+                    onClick={closeMobile}
+                    label={item.label}
+                    leftSection={<item.icon size={18} />}
+                    active={pathname === item.href}
+                    variant="filled"
+                    color={pathname === item.href ? "cineSphereViolet" : undefined}
+                    style={{ borderRadius: "var(--mantine-radius-md)" }}
+                    p="sm"
+                  />
+                ))}
+              </NavLink>
 
-            if (!desktopOpened) {
-              return (
-                <Tooltip
-                  key={item.href}
-                  label={item.label}
-                  position="right"
-                  offset={8}
-                >
-                  {link}
-                </Tooltip>
-              );
-            }
-            return link;
-          })}
-        </Stack>
+              <Divider my="sm" />
 
-        <Divider my="sm" />
-
-        <Stack gap={2} px={desktopOpened ? "sm" : "xs"}>
-          {libraryItems.map((item) => {
-            const isActive = pathname === item.href.split("?")[0];
-            const link = (
               <NavLink
-                key={item.href}
-                component={Link}
-                href={item.href}
-                onClick={closeMobile}
-                label={desktopOpened ? item.label : undefined}
-                leftSection={<item.icon size={20} />}
-                active={isActive}
+                label="Library"
+                leftSection={<Bookmark size={20} />}
+                defaultOpened
                 variant="filled"
-                color={isActive ? "cineSphereViolet" : undefined}
                 style={{ borderRadius: "var(--mantine-radius-md)" }}
                 p="sm"
-              />
-            );
+                childrenOffset={8}
+              >
+                {libraryItems.map((item) => (
+                  <NavLink
+                    key={item.href}
+                    component={Link}
+                    href={item.href}
+                    onClick={closeMobile}
+                    label={item.label}
+                    leftSection={<item.icon size={18} />}
+                    active={pathname === item.href.split("?")[0]}
+                    variant="filled"
+                    color={pathname === item.href.split("?")[0] ? "cineSphereViolet" : undefined}
+                    style={{ borderRadius: "var(--mantine-radius-md)" }}
+                    p="sm"
+                  />
+                ))}
+              </NavLink>
 
-            if (!desktopOpened) {
-              return (
-                <Tooltip
-                  key={item.href}
-                  label={item.label}
-                  position="right"
-                  offset={8}
-                >
-                  {link}
-                </Tooltip>
-              );
-            }
-            return link;
-          })}
+              {/* <Divider my="sm" />
+              <DiscoveryHubGroup desktopOpened={desktopOpened} closeMobile={closeMobile} pathname={pathname} /> */}
+            </>
+          ) : (
+            <>
+              {[...discoverItems, ...socialItems, ...libraryItems].map((item) => {
+                const isActive = pathname === item.href;
+                return (
+                  <Tooltip key={item.href} label={item.label} position="right" offset={8}>
+                    <NavLink
+                      component={Link}
+                      href={item.href}
+                      onClick={closeMobile}
+                      leftSection={<item.icon size={20} />}
+                      active={isActive}
+                      variant="filled"
+                      color={isActive ? "cineSphereViolet" : undefined}
+                      style={{ borderRadius: "var(--mantine-radius-md)" }}
+                      p="sm"
+                    />
+                  </Tooltip>
+                );
+              })}
+              {/* <DiscoveryHubGroup desktopOpened={desktopOpened} closeMobile={closeMobile} pathname={pathname} /> */}
+            </>
+          )}
         </Stack>
       </Box>
 
@@ -277,3 +271,67 @@ export function AppSidebar({
     </Stack>
   );
 }
+
+/* const discoveryHubLinks = [
+  { label: "Genres", icon: Film, href: "/discover?tab=genres" },
+  { label: "Studios", icon: Building2, href: "/discover?tab=studios" },
+  { label: "Franchises", icon: Library, href: "/discover?tab=collections" },
+  { label: "Universes", icon: Globe, href: "/discover?tab=universes" },
+];
+
+function DiscoveryHubGroup({
+  desktopOpened,
+  closeMobile,
+  pathname,
+}: {
+  desktopOpened: boolean;
+  closeMobile: () => void;
+  pathname: string;
+}) {
+  if (!desktopOpened) {
+    return (
+      <Tooltip label="Browse" position="right" offset={8}>
+        <NavLink
+          component={Link}
+          href="/discover"
+          onClick={closeMobile}
+          leftSection={<Compass size={20} />}
+          variant="filled"
+          style={{ borderRadius: "var(--mantine-radius-md)" }}
+          p="sm"
+        />
+      </Tooltip>
+    );
+  }
+
+  return (
+    <NavLink
+      label="Browse"
+      leftSection={<Compass size={20} />}
+      defaultOpened={false}
+      variant="filled"
+      style={{ borderRadius: "var(--mantine-radius-md)" }}
+      p="sm"
+      childrenOffset={8}
+    >
+      {discoveryHubLinks.map((item) => {
+        const isActive = pathname === item.href;
+        return (
+          <NavLink
+            key={item.href}
+            component={Link}
+            href={item.href}
+            onClick={closeMobile}
+            label={item.label}
+            leftSection={<item.icon size={18} />}
+            active={isActive}
+            variant="filled"
+            color={isActive ? "cineSphereViolet" : undefined}
+            style={{ borderRadius: "var(--mantine-radius-md)" }}
+            p="sm"
+          />
+        );
+      })}
+    </NavLink>
+  );
+} */

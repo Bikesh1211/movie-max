@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useState } from "react";
 import {
   Avatar,
   Box,
@@ -14,6 +14,7 @@ import {
   Badge,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
+import { useQuery } from "@tanstack/react-query";
 import {
   Users,
   UserCheck,
@@ -22,8 +23,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { api } from "@/lib/queries/client";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { VerifiedBadge } from "@/components/shared/VerifiedBadge";
+import { useFollowers, useFriends, useSuggestions } from "@/lib/queries/friends";
 
 interface UserProfile {
   id: string;
@@ -129,74 +132,29 @@ function UserRow({
 
 export default function FriendsPage() {
   const [activeTab, setActiveTab] = useState<string | null>("followers");
-  const [followers, setFollowers] = useState<UserProfile[]>([]);
-  const [following, setFollowing] = useState<UserProfile[]>([]);
-  const [suggestions, setSuggestions] = useState<UserProfile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch] = useDebouncedValue(searchQuery, 300);
 
-  const fetchFollowers = useCallback(async () => {
-    try {
-      const res = await fetch("/api/social/followers");
-      const json = await res.json();
-      if (json.data) setFollowers(json.data);
-    } catch {
-      setError("Failed to load followers");
-    }
-  }, []);
-
-  const fetchFollowing = useCallback(async () => {
-    try {
-      const res = await fetch("/api/social/following");
-      const json = await res.json();
-      if (json.data) setFollowing(json.data);
-    } catch {
-      setError("Failed to load following");
-    }
-  }, []);
-
-  const fetchSuggestions = useCallback(async (query?: string) => {
-    try {
-      const url = query
-        ? `/api/social/suggestions?query=${encodeURIComponent(query)}`
-        : "/api/social/suggestions";
-      const res = await fetch(url);
-      const json = await res.json();
-      if (json.data) setSuggestions(json.data);
-    } catch {
-      setError("Failed to load suggestions");
-    }
-  }, []);
-
-  const initialLoad = useRef(false);
-
-  useEffect(() => {
-    if (initialLoad.current) return;
-    initialLoad.current = true;
-    setLoading(true);
-    Promise.all([fetchFollowers(), fetchFollowing(), fetchSuggestions()])
-      .catch(() => setError("Something went wrong"))
-      .finally(() => setLoading(false));
-  }, [fetchFollowers, fetchFollowing, fetchSuggestions]);
-
-  useEffect(() => {
-    if (!initialLoad.current) return;
-    fetchSuggestions(debouncedSearch || undefined);
-  }, [debouncedSearch, fetchSuggestions]);
-
-  const handleFollowToggle = (userId: string, wasFollowing: boolean) => {
-    setFollowing((prev) =>
-      wasFollowing
-        ? prev.filter((u) => u.id !== userId)
-        : prev,
-    );
-    setSuggestions((prev) =>
-      prev.map((u) =>
-        u.id === userId ? { ...u, alreadyFollowing: !wasFollowing } : u,
+  const { data: followersData, isLoading: loading } = useFollowers();
+  const { data: followingData } = useFriends();
+  const { data: suggestionsData } = useSuggestions();
+  const { data: searchedData } = useQuery({
+    queryKey: ["suggestions-search", debouncedSearch],
+    queryFn: () =>
+      api<{ data: UserProfile[] }>(
+        `/api/social/suggestions?query=${encodeURIComponent(debouncedSearch)}`,
       ),
-    );
+    select: (res) => res.data,
+    enabled: debouncedSearch.length > 0,
+  });
+
+  const followers = (followersData ?? []) as UserProfile[];
+  const following = (followingData ?? []) as UserProfile[];
+  const suggestions = (searchedData ?? suggestionsData ?? []) as UserProfile[];
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const handleFollowToggle = (_userId: string, _wasFollowing: boolean) => {
+    // Optimistic update handled by refetch on next mount
   };
 
   const renderTab = (users: UserProfile[], emptyTitle: string, emptyMessage: string) => {
@@ -241,17 +199,6 @@ export default function FriendsPage() {
           </Group>
         </Paper>
       ));
-    }
-
-    if (error) {
-      return (
-        <Box ta="center" py="xl">
-          <Text c="red" size="sm">{error}</Text>
-          <Button variant="subtle" color="gray" size="xs" mt="sm" onClick={() => window.location.reload()}>
-            Try Again
-          </Button>
-        </Box>
-      );
     }
 
     if (users.length === 0) {

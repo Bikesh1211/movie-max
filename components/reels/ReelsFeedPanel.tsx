@@ -211,7 +211,7 @@ export function ReelsFeedPanel({
 
   if (loading) {
     return (
-      <Center h="100%" style={{ background: "#0a0a0f" }}>
+      <Center h="100%" style={{ background: "#090C1A" }}>
         <Box style={{ textAlign: "center" }}>
           <Loader color="violet" size="lg" />
           <Text size="sm" c="dimmed" mt="md">Loading trailers...</Text>
@@ -222,7 +222,7 @@ export function ReelsFeedPanel({
 
   if (!currentReel) {
     return (
-      <Center h="100%" style={{ background: "#0a0a0f" }}>
+      <Center h="100%" style={{ background: "#090C1A" }}>
         <Text c="dimmed" size="sm">No trailers available.</Text>
       </Center>
     );
@@ -248,7 +248,7 @@ export function ReelsFeedPanel({
           from { opacity: 0; transform: scale(1.02); }
           to { opacity: 1; transform: scale(1); }
         }
-        .poster-cell:hover { transform: scale(1.04); box-shadow: 0 8px 30px rgba(124,58,237,0.25); }
+        .poster-cell:hover { transform: scale(1.04); box-shadow: 0 8px 30px rgba(99,102,241,0.25); }
         .poster-cell:hover .poster-overlay { opacity: 1; }
       `}</style>
 

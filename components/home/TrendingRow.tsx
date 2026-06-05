@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import {
   Box,
   Text,
   Group,
   Image,
-  Badge,
   Paper,
   Title,
 } from "@mantine/core";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { tmdbImage } from "@/lib/tmdb/client";
+import { api } from "@/lib/queries/client";
+import { useMoviesList } from "@/lib/queries/movies";
 import type { TMDBMovieListItem } from "@/lib/tmdb/types";
 
 interface TrendingRowProps {
@@ -23,23 +25,22 @@ interface TrendingRowProps {
 }
 
 export function TrendingRow({ title, category = "trending", genre, endpoint }: TrendingRowProps) {
-  const [items, setItems] = useState<TMDBMovieListItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setLoading(true);
-    const url = endpoint || (genre
-      ? `/api/movies?category=popular&genre=${genre}`
-      : `/api/movies?category=${category}`);
-    fetch(url)
-      .then((r) => r.json())
-      .then((json) => {
-        if (json?.data) setItems(json.data.slice(0, 15));
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [category, genre, endpoint]);
+  const stdQuery = useMoviesList(
+    genre ? { category: "popular", genre: String(genre) } : { category },
+  );
+
+  const customQuery = useQuery({
+    queryKey: ["trending-row-custom", endpoint],
+    queryFn: () => api<{ data: TMDBMovieListItem[] }>(endpoint!),
+    select: (res) => res.data,
+    enabled: !!endpoint,
+  });
+
+  const rawItems = endpoint ? customQuery.data : stdQuery.data;
+  const loading = endpoint ? customQuery.isLoading : stdQuery.isLoading;
+  const items = (rawItems ?? []).slice(0, 15);
 
   const scroll = (dir: "left" | "right") => {
     if (!scrollRef.current) return;
@@ -170,7 +171,7 @@ export function TrendingRow({ title, category = "trending", genre, endpoint }: T
                         {item.title}
                       </Text>
                       <Group gap={4} align="center">
-                        <Star size={10} fill="#fbbf24" color="#fbbf24" />
+                        <Star size={10} fill="#F59E0B" color="#F59E0B" />
                         <Text size="10px" c="yellow.5">
                           {item.vote_average?.toFixed(1)}
                         </Text>

@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   Badge,
@@ -13,10 +12,13 @@ import {
   Text,
   Title,
 } from "@mantine/core";
+import { useQuery } from "@tanstack/react-query";
 import { Star } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import { api } from "@/lib/queries/client";
+import { useTVDetail } from "@/lib/queries/tv";
 import type {
   TMDBTVShow,
   TMDBTVSeason,
@@ -30,10 +32,6 @@ function formatRuntime(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return `${h}h ${m}m`;
-}
-
-function formatSeasonEpisode(s: number, e: number): string {
-  return `S${s.toString().padStart(2, "0")} · E${e.toString().padStart(2, "0")}`;
 }
 
 function SkeletonBar({ width }: { width: number }) {
@@ -51,28 +49,19 @@ function SkeletonBar({ width }: { width: number }) {
 
 export default function TVShowDetailsPage() {
   const { id } = useParams<{ id: string }>();
-  const [show, setShow] = useState<TMDBTVShow | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [backdrops, setBackdrops] = useState<TMDBMovieImage[]>([]);
-  const [posters, setPosters] = useState<TMDBMovieImage[]>([]);
-  const [mediaLoading, setMediaLoading] = useState(true);
+  const { data: showData, isLoading: loading } = useTVDetail(Number(id));
+  const { data: imagesData } = useQuery({
+    queryKey: ["tv-images", id],
+    queryFn: () =>
+      api<{ data: { backdrops: TMDBMovieImage[]; posters: TMDBMovieImage[] } }>(
+        `/api/tv/${id}/images`,
+      ),
+    select: (res) => res.data,
+  });
 
-  useEffect(() => {
-    fetch(`/api/tv/${id}`)
-      .then((r) => r.json())
-      .then((json) => { setShow(json.data); setLoading(false); })
-      .catch(() => setLoading(false));
-    fetch(`/api/tv/${id}/images`)
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.data) {
-          setBackdrops(json.data.backdrops || []);
-          setPosters(json.data.posters || []);
-        }
-        setMediaLoading(false);
-      })
-      .catch(() => setMediaLoading(false));
-  }, [id]);
+  const show = showData as TMDBTVShow | null;
+  const backdrops = imagesData?.backdrops ?? [];
+  const posters = imagesData?.posters ?? [];
 
   if (loading) {
     return (
@@ -425,7 +414,7 @@ export default function TVShowDetailsPage() {
           )}
 
           {/* Media */}
-          {!mediaLoading && (backdrops.length > 0 || posters.length > 0) && (
+          {(backdrops.length > 0 || posters.length > 0) && (
             <MediaGallery
               movieId={Number(id)}
               backdrops={backdrops}

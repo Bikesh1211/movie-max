@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(Number(searchParams.get("limit")) || 20, 50);
   const offset = Math.max(Number(searchParams.get("offset")) || 0, 0);
 
-  let where = sql`1=1`;
+  let where = sql`${activityEvents.type} = 'review'`;
 
   if (userId) {
     const followed = await db
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       .where(eq(follows.followerId, userId));
     const followedIds = followed.map((f) => f.followingId);
     if (followedIds.length > 0) {
-      where = inArray(activityEvents.userId, followedIds);
+      where = sql`${where} AND ${inArray(activityEvents.userId, followedIds)}`;
     }
   }
 

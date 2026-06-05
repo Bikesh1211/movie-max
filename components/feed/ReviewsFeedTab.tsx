@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useEffect, useRef, useMemo } from "react";
 import { ActionIcon, Avatar, Box, Text, Image, Card, Stack, Group, Loader } from "@mantine/core";
 import { Heart, MessageCircle, Share2, Clock, Star } from "lucide-react";
+import { useReviewsFeed } from "@/lib/queries/reviews";
 
 interface ReviewData {
   id: string;
@@ -40,102 +41,40 @@ function formatTimeAgo(date: string): string {
 }
 
 export function ReviewsFeedTab() {
-  const [groups, setGroups] = useState<MovieReviewGroup[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const {
+    data: reviewsRaw,
+    isLoading: loading,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+  } = useReviewsFeed(30);
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const offsetRef = useRef(0);
-  const fetchingRef = useRef(false);
 
-  const fetchReviews = useCallback(async (reset = false) => {
-    if (fetchingRef.current) return;
-    fetchingRef.current = true;
-
-    try {
-      const params = new URLSearchParams({
-        limit: "30",
-        offset: reset ? "0" : String(offsetRef.current),
-      });
-      const res = await fetch(`/api/reviews?${params}`);
-      const json = await res.json();
-      const data: ReviewData[] = json.data || [];
-
-      if (reset) {
-        offsetRef.current = data.length;
+  const groups = useMemo(() => {
+    const reviews = (reviewsRaw ?? []) as ReviewData[];
+    const map = new Map<string, MovieReviewGroup>();
+    for (const review of reviews) {
+      const key = review.movie.id;
+      if (map.has(key)) {
+        map.get(key)!.reviews.push(review);
       } else {
-        offsetRef.current += data.length;
+        map.set(key, { movie: review.movie, reviews: [review] });
       }
-      setHasMore(json.hasMore ?? data.length >= 30);
-
-      // Group by movie
-      const map = new Map<string, MovieReviewGroup>();
-      const allItems = reset ? data : [...data];
-      const prev = reset ? [] : groups;
-      const existingMovieIds = new Set(prev.map((g) => g.movie.id));
-
-      for (const review of allItems) {
-        const key = review.movie.id;
-        if (map.has(key)) {
-          map.get(key)!.reviews.push(review);
-        } else {
-          map.set(key, { movie: review.movie, reviews: [review] });
-        }
-      }
-
-      // Merge with existing groups on pagination
-      if (reset) {
-        setGroups(Array.from(map.values()));
-      } else {
-        const newGroups = [...prev];
-        for (const [key, val] of map) {
-          if (existingMovieIds.has(key)) {
-            const idx = newGroups.findIndex((g) => g.movie.id === key);
-            if (idx >= 0) {
-              const existingUserIds = new Set(newGroups[idx].reviews.map((r) => r.user.id));
-              for (const r of val.reviews) {
-                if (!existingUserIds.has(r.user.id)) {
-                  newGroups[idx].reviews.push(r);
-                }
-              }
-            }
-          } else {
-            newGroups.push(val);
-          }
-        }
-        setGroups(newGroups);
-      }
-    } catch {
-      // fail silently
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-      fetchingRef.current = false;
     }
-  }, []);
+    return Array.from(map.values());
+  }, [reviewsRaw]);
 
   useEffect(() => {
-    fetchReviews(true);
-  }, [fetchReviews]);
-
-  // Infinite scroll
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !hasMore || loadingMore) return;
-
+    if (!sentinelRef.current || !hasNextPage || isFetchingNextPage) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && hasMore && !fetchingRef.current) {
-          setLoadingMore(true);
-          fetchReviews();
-        }
+        if (entry.isIntersecting) fetchNextPage();
       },
       { rootMargin: "400px" },
     );
-
-    observer.observe(sentinel);
+    observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [hasMore, loadingMore, fetchReviews]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   if (loading) {
     return (
@@ -201,8 +140,8 @@ export function ReviewsFeedTab() {
                         <Star
                           key={i}
                           size={14}
-                          fill={i < review.rating ? "#f59f00" : "none"}
-                          color={i < review.rating ? "#f59f00" : "var(--mantine-color-gray-6)"}
+                          fill={i < review.rating ? "#F59E0B" : "none"}
+                          color={i < review.rating ? "#F59E0B" : "var(--mantine-color-gray-6)"}
                         />
                       ))}
                     </Group>
@@ -244,7 +183,7 @@ export function ReviewsFeedTab() {
 
         <div ref={sentinelRef} style={{ height: 1 }} />
 
-        {loadingMore && (
+        {isFetchingNextPage && (
           <Box style={{ display: "flex", justifyContent: "center", padding: 24 }}>
             <Loader size="sm" color="violet" />
           </Box>

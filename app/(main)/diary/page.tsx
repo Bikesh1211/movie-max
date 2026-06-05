@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import {
   Box,
   Group,
@@ -22,12 +22,12 @@ import {
   Eye,
   Trash2,
   Clock,
-  TrendingUp,
   Film,
 } from "lucide-react";
-import { useAuth } from "@clerk/nextjs";
 import { AddMovieModal } from "@/components/diary/AddMovieModal";
 import { tmdbImage } from "@/lib/tmdb/client";
+import { useUserMovies } from "@/lib/queries/diary";
+import { useDeleteUserMovie } from "@/lib/queries/mutations";
 
 interface DiaryEntry {
   id: string;
@@ -108,61 +108,43 @@ function calcStreak(entries: DiaryEntry[]): number {
 }
 
 export default function DiaryPage() {
-  const { isSignedIn } = useAuth();
-  const [entries, setEntries] = useState<DiaryEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data: entries,
+    isLoading: loading,
+  } = useUserMovies("watched") as {
+    data: DiaryEntry[] | undefined;
+    isLoading: boolean;
+  };
+
+  const deleteMutation = useDeleteUserMovie();
   const [opened, { open, close }] = useDisclosure(false);
 
-  useEffect(() => {
-    if (!isSignedIn) {
-      setLoading(false);
-      return;
-    }
-    fetch("/api/user-movies?status=watched")
-      .then((r) => r.json())
-      .then((json) => {
-        setEntries(json.data || []);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, [isSignedIn]);
-
-  function handleAdded() {
-    fetch("/api/user-movies?status=watched")
-      .then((r) => r.json())
-      .then((json) => setEntries(json.data || []));
-  }
-
-  async function handleDelete(movieId: number) {
-    try {
-      await fetch(`/api/user-movies/${movieId}`, { method: "DELETE" });
-      setEntries((prev) => prev.filter((e) => e.movie.id !== movieId));
-    } catch {
-      // ignore
-    }
+  function handleDelete(movieId: number) {
+    deleteMutation.mutate(movieId);
   }
 
   const stats = useMemo(() => {
     const now = new Date();
-    const thisMonth = entries.filter((e) => {
-      if (!e.watchedAt) return false;
-      return isSameMonthYear(e.watchedAt, now.toISOString());
+    const e = entries ?? [];
+    const thisMonth = e.filter((entry) => {
+      if (!entry.watchedAt) return false;
+      return isSameMonthYear(entry.watchedAt, now.toISOString());
     });
-    const thisYear = entries.filter((e) => {
-      if (!e.watchedAt) return false;
-      return new Date(e.watchedAt).getFullYear() === now.getFullYear();
+    const thisYear = e.filter((entry) => {
+      if (!entry.watchedAt) return false;
+      return new Date(entry.watchedAt).getFullYear() === now.getFullYear();
     });
     return {
-      total: entries.length,
+      total: e.length,
       thisMonth: thisMonth.length,
       thisYear: thisYear.length,
-      streak: calcStreak(entries),
+      streak: calcStreak(e),
     };
   }, [entries]);
 
   const groups = useMemo(() => {
     const map = new Map<string, DiaryEntry[]>();
-    for (const e of entries) {
+    for (const e of entries ?? []) {
       if (!e.watchedAt) continue;
       const key = monthYearLabel(e.watchedAt);
       if (!map.has(key)) map.set(key, []);
@@ -185,7 +167,6 @@ export default function DiaryPage() {
 
   return (
     <Box>
-      {/* Page header */}
       <Box px="md" pt="lg" pb="sm">
         <Group gap="sm" mb={2}>
           <BookMarked size={22} color="var(--mantine-color-violet-5)" />
@@ -198,7 +179,6 @@ export default function DiaryPage() {
         </Text>
       </Box>
 
-      {/* Stats bar */}
       <Box px="md" pb="sm">
         <Paper
           p="md"
@@ -208,7 +188,6 @@ export default function DiaryPage() {
             border: "1px solid var(--mantine-color-default-border)",
           }}
         >
-          {/* Year progress */}
           <Box mb="md">
             <Group justify="space-between" mb={4}>
               <Group gap={4}>
@@ -233,7 +212,7 @@ export default function DiaryPage() {
                 style={{
                   height: "100%",
                   width: `${Math.min((stats.thisYear / 52) * 100, 100)}%`,
-                  background: "linear-gradient(90deg, #7c3aed, #ec4899)",
+                  background: "#6366F1",
                   borderRadius: 3,
                   transition: "width 0.5s ease",
                 }}
@@ -285,7 +264,6 @@ export default function DiaryPage() {
         </Paper>
       </Box>
 
-      {/* Timeline */}
       {groups.length === 0 ? (
         <Box px="md">
           <Paper
@@ -305,8 +283,7 @@ export default function DiaryPage() {
               Start tracking the movies you watch
             </Text>
             <Button
-              variant="gradient"
-              gradient={{ from: "violet", to: "pink", deg: 135 }}
+              variant="filled"
               mt="md"
               leftSection={<Plus size={16} />}
               onClick={open}
@@ -358,7 +335,6 @@ export default function DiaryPage() {
                       }}
                     >
                       <Group gap="sm" align="flex-start" wrap="nowrap">
-                        {/* Poster with hover scale */}
                         <Box
                           style={{
                             flexShrink: 0,
@@ -378,7 +354,6 @@ export default function DiaryPage() {
                           />
                         </Box>
 
-                        {/* Details */}
                         <Box style={{ flex: 1, minWidth: 0 }}>
                           <Group justify="space-between" align="flex-start">
                             <Box style={{ minWidth: 0 }}>
@@ -406,7 +381,6 @@ export default function DiaryPage() {
                             </ActionIcon>
                           </Group>
 
-                          {/* Rating + note row */}
                           <Group gap="sm" mt={6} align="center">
                             {entry.rating ? (
                               <Group gap={2}>
@@ -458,7 +432,6 @@ export default function DiaryPage() {
         </Box>
       )}
 
-      {/* FAB - Add to Diary */}
       <Box
         style={{
           position: "fixed",
@@ -468,21 +441,20 @@ export default function DiaryPage() {
         }}
       >
         <Button
-          variant="gradient"
-          gradient={{ from: "violet", to: "pink", deg: 135 }}
+          variant="filled"
           radius="xl"
           size="md"
           leftSection={<Plus size={18} />}
           onClick={open}
           style={{
-            boxShadow: "0 4px 20px rgba(124,58,237,0.4)",
+            boxShadow: "0 4px 20px rgba(99,102,241,0.4)",
           }}
         >
           Add to Diary
         </Button>
       </Box>
 
-      <AddMovieModal opened={opened} onClose={close} onAdded={handleAdded} />
+      <AddMovieModal opened={opened} onClose={close} />
     </Box>
   );
 }

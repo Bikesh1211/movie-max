@@ -172,8 +172,7 @@ export function CommentsSheet({
             style={{ flex: 1 }}
           />
           <Button
-            variant="gradient"
-            gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
+            variant="filled"
             onClick={handleSubmit}
             loading={submitting}
             disabled={!text.trim()}

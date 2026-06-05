@@ -142,20 +142,18 @@ export default function QuotesPage() {
         </Title>
         <Group gap="sm">
           <Button
-            variant={searchMode === "keyword" ? "gradient" : "default"}
+            variant={searchMode === "keyword" ? "filled" : "default"}
             size="xs"
             radius="xl"
             onClick={() => setSearchMode("keyword")}
-            gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
           >
             By Keyword
           </Button>
           <Button
-            variant={searchMode === "title" ? "gradient" : "default"}
+            variant={searchMode === "title" ? "filled" : "default"}
             size="xs"
             radius="xl"
             onClick={() => setSearchMode("title")}
-            gradient={{ from: "#7c3aed", to: "#ec4899", deg: 135 }}
           >
             By Movie
           </Button>

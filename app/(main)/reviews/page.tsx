@@ -777,7 +777,7 @@ export default function ReviewsPage() {
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "center",
-                                background: isPlaying ? "rgba(124,58,237,0.2)" : "rgba(0,0,0,0.15)",
+                                background: isPlaying ? "rgba(99,102,241,0.2)" : "rgba(0,0,0,0.15)",
                                 transition: "background 0.2s",
                               }}
                             >
@@ -786,7 +786,7 @@ export default function ReviewsPage() {
                                   width: 40,
                                   height: 40,
                                   borderRadius: "50%",
-                                  background: isPlaying ? "rgba(124,58,237,0.9)" : "rgba(239,68,68,0.9)",
+                                  background: isPlaying ? "rgba(99,102,241,0.9)" : "rgba(239,68,68,0.9)",
                                   display: "flex",
                                   alignItems: "center",
                                   justifyContent: "center",

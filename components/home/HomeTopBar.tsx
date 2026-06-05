@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import {
   Box,
   Group,
@@ -25,20 +24,8 @@ import { useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { tmdbImage } from "@/lib/tmdb/client";
 import { GENRES } from "@/lib/tmdb/genres";
-import type { TMDBMovieListItem } from "@/lib/tmdb/types";
-
-interface UserXPData {
-  totalXp: number;
-  level: number;
-  title: string;
-  currentLevelXp: number;
-  nextLevelXp: number;
-  progress: number;
-  moviesWatched: number;
-  reviewsCount: number;
-  commentsCount: number;
-  likesReceived: number;
-}
+import { useMoviesList } from "@/lib/queries/movies";
+import { useUserXP } from "@/lib/queries/user";
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -68,24 +55,9 @@ export function HomeTopBar() {
   const { user, isSignedIn } = useUser();
   const displayName =
     isSignedIn && user ? user.firstName || user.username || "there" : "there";
-  const [featured, setFeatured] = useState<TMDBMovieListItem | null>(null);
-  const [xpData, setXpData] = useState<UserXPData | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    Promise.all([
-      fetch("/api/movies?category=trending&page=1").then((r) => r.json()),
-      isSignedIn
-        ? fetch("/api/user/xp").then((r) => r.json())
-        : Promise.resolve(null),
-    ])
-      .then(([moviesRes, xpRes]) => {
-        if (moviesRes?.data?.length > 0) setFeatured(moviesRes.data[0]);
-        if (xpRes?.data) setXpData(xpRes.data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [isSignedIn]);
+  const { data: movies, isLoading: loading } = useMoviesList({ category: "trending" });
+  const { data: xpData } = useUserXP();
+  const featured = (movies ?? [])[0] ?? null;
 
   return (
     <Box>
@@ -158,7 +130,7 @@ export function HomeTopBar() {
                 style={{
                   height: "100%",
                   width: `${xpData.progress}%`,
-                  background: "linear-gradient(90deg, #7c3aed, #ec4899)",
+                  background: "#6366F1",
                   borderRadius: 2,
                   transition: "width 0.5s ease",
                 }}

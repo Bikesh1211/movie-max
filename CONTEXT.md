@@ -8,9 +8,9 @@
 
 ## Navigation
 
-- **Primary Navigation (mobile)**: Bottom tab bar — Menu (hamburger) | Home | Create (+) | Notifications | Profile. Menu button slides open the full sidebar drawer with all navigation links (Discover, Social, Library groups) — same as desktop.
-- **Create (+)**: Central, prominent gradient pill in the bottom nav bar for posting reviews, reels, and content.
-- **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Items grouped: Discover (Home, Movies, Trailers, Clips, Reviews, Quotes, Upcoming, Battles, Explore), Social (Messages, Notifications), Library, Profile. Hybrid — bottom tabs on mobile, sidebar on desktop.
+- **Primary Navigation (mobile)**: Grounded bottom bar — ☰ | Home | Clips | Create | Messages | Search | Profile. Menu button slides open the full sidebar drawer with all navigation links (Discover, Social, Library groups) — same as desktop. Labels hidden, icons-only with active color state.
+- **Create (+)**: Center tab in the bottom nav bar for posting reviews, reels, and content.
+- **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Items grouped: Discover (Home, Search, Movies, TV Shows, Trailers, Clips, Reviews, Upcoming, Recommend Movie), Social (Friends, Messages, Notifications), Library, Profile. Hybrid — bottom tabs on mobile, sidebar on desktop.
 
 ## Notifications
 
@@ -209,6 +209,17 @@
 - **TMDB Similar Movies**: Algorithm powering the Search a Movie tab. Uses TMDB's proprietary hybrid algorithm (genre overlap, keywords, cast/crew connections, and collaborative co-viewing patterns) to find movies related to a user-selected seed movie. Returns up to 12 results in a horizontal scroll row.
 - **Taste Profile**: A user's personal preference model built from their `userMovieEntries` where `rating >= 4`. Contains preferred genre IDs, per-genre average ratings, and a list of top genres sorted by weight. Used exclusively by the content-based filtering engine.
 - **Algorithm Metadata**: Score breakdown and explanation returned alongside each recommendation. Includes total score, genre/rating/popularity sub-scores, explanation text, number of candidates evaluated, and taste profile summary (watched count, top genres).
+
+## Movie Predictions
+
+- **Prediction**: A user's forecast of an upcoming movie's performance metrics (IMDb score, RT Critics score, Opening Weekend Box Office). Users compete for accuracy scores and climb leaderboards.
+- **Prediction League**: The feature at `/predictions` where users browse upcoming movies open for predictions, submit forecasts, and see scored results after release.
+- **Prediction Fields**: Three metrics per movie — IMDb Score (0.0–10.0), RT Critics Score (0–100%), Opening Weekend Box Office ($). Users predict all three before the prediction window closes.
+- **Prediction Window**: Opens when a movie is added to the prediction pool. Closes at the movie's release date. After closing, no further predictions can be submitted.
+- **Prediction Results**: After release, when actual metrics are available, results are published. Each user's accuracy is scored per field: IMDb (`max(0, 100 - |diff| × 10)`), RT (`max(0, 100 - |diff|)`), Box Office (`max(0, 100 - (|diff| / actual) × 100)`). Total score is the average of all three field scores.
+- **Leaderboard**: Ranked list of users by total prediction accuracy across all scored predictions. Available at `/predictions/leaderboard`.
+- **Prediction Lifecycle**: `open` (accepting submissions) → `closed` (locked, awaiting results) → `results` (actuals published, scores computed).
+- **User Prediction**: A user's submitted forecast for a specific movie prediction. Stored in `userPredictions` table with unique constraint on (predictionId, userId) — one prediction per user per movie.
 
 ## XP & Gamification
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import {
   Anchor,
   Box,
@@ -18,6 +17,7 @@ import { Calendar, Clock, Film } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import { useUpcomingMovies } from "@/lib/queries/movies";
 
 interface UpcomingMovie {
   id: number;
@@ -62,11 +62,11 @@ function CountdownBadge({ daysUntil }: { daysUntil: number }) {
     );
   }
 
-  const color = daysUntil <= 7 ? "#f59e0b" : "#7c3aed";
+  const color = daysUntil <= 7 ? "#f59e0b" : "#6366F1";
   const bg =
     daysUntil <= 7
       ? "rgba(245,158,11,0.12)"
-      : "rgba(124,58,237,0.12)";
+      : "rgba(99,102,241,0.12)";
 
   return (
     <Text
@@ -85,18 +85,8 @@ function CountdownBadge({ daysUntil }: { daysUntil: number }) {
 }
 
 export function UpcomingFeedTab() {
-  const [movies, setMovies] = useState<UpcomingMovie[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch("/api/movies/upcoming")
-      .then((r) => r.json())
-      .then((json) => {
-        setMovies(json.data || []);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, []);
+  const { data: moviesRaw, isLoading: loading } = useUpcomingMovies();
+  const movies = (moviesRaw ?? []) as UpcomingMovie[];
 
   if (loading) {
     return (
@@ -265,7 +255,7 @@ export function UpcomingFeedTab() {
                           padding: "2px 10px",
                           borderRadius: 20,
                           background:
-                            "linear-gradient(135deg, rgba(124,58,237,0.15), rgba(236,72,153,0.15))",
+                            "rgba(99,102,241,0.15)",
                           color: "#c4b5fd",
                           whiteSpace: "nowrap",
                         }}

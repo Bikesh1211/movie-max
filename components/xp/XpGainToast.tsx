@@ -22,8 +22,8 @@ export function XpGainToast({ xpEarned }: XpGainToastProps) {
           py="sm"
           style={{
             borderRadius: 999,
-            background: "linear-gradient(135deg, rgba(124,58,237,0.9), rgba(236,72,153,0.9))",
-            boxShadow: "0 8px 32px rgba(124,58,237,0.4), 0 0 40px rgba(236,72,153,0.15)",
+            background: "rgba(99,102,241,0.9)",
+            boxShadow: "0 8px 32px rgba(99,102,241,0.4), 0 0 40px rgba(139,92,246,0.15)",
             border: "1px solid rgba(255,255,255,0.15)",
             backdropFilter: "blur(12px)",
             display: "flex",

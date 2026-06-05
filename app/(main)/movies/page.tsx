@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Box,
   Card,
@@ -16,6 +16,7 @@ import { Film, Search } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
+import { useMoviesList } from "@/lib/queries/movies";
 import type { TMDBMovieListItem } from "@/lib/tmdb/types";
 
 const TABS = [
@@ -99,37 +100,36 @@ export default function MoviesPage() {
   const [tab, setTab] = useState("trending");
   const [genre, setGenre] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [results, setResults] = useState<TMDBMovieListItem[] | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const tabParam = params.get("tab");
-    if (tabParam && TABS.some((t) => t.value === tabParam)) {
-      setTab(tabParam);
-    }
-  }, []);
+  const { data: searchResults, isLoading: searchLoading } = useMoviesList(
+    searchQuery ? { query: searchQuery } : { query: undefined },
+  );
 
   return (
     <Box maw={1200} mx="auto" py="md" px="md">
       <Group justify="space-between" mb="lg" wrap="wrap" gap="md">
-        <Title order={2} style={{ fontFamily: "var(--font-display)" }}>
-          Discover Movies
-        </Title>
+        <Group gap="sm">
+          <Box
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              background: "linear-gradient(135deg, #6366F1, #d946ef)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Film size={18} color="white" />
+          </Box>
+          <Title order={2} style={{ fontFamily: "var(--font-display)" }}>
+            Discover Movies
+          </Title>
+        </Group>
         <TextInput
           placeholder="Search movies..."
           leftSection={<Search size={16} />}
           value={searchQuery}
-          onChange={async (e) => {
-            const q = e.currentTarget.value;
-            setSearchQuery(q);
-            if (!q) { setResults(null); return; }
-            setLoading(true);
-            const res = await fetch(`/api/movies?query=${encodeURIComponent(q)}`);
-            const json = await res.json();
-            setResults(json.data);
-            setLoading(false);
-          }}
+          onChange={(e) => setSearchQuery(e.currentTarget.value)}
           radius="xl"
           maw={320}
           styles={{
@@ -141,12 +141,12 @@ export default function MoviesPage() {
         />
       </Group>
 
-      {results !== null ? (
+      {searchQuery ? (
         <Box>
           <Text size="sm" c="dimmed" mb="md">
             Results for &ldquo;{searchQuery}&rdquo;
           </Text>
-          {loading ? <Text c="dimmed">Searching...</Text> : <MovieGrid movies={results} />}
+          {searchLoading ? <Text c="dimmed">Searching...</Text> : <MovieGrid movies={searchResults || []} />}
         </Box>
       ) : (
         <>
@@ -201,7 +201,7 @@ export default function MoviesPage() {
                   flexShrink: 0,
                   background:
                     genre === g.id
-                      ? "linear-gradient(135deg, #7c3aed, #ec4899)"
+                      ? "#6366F1"
                       : "rgba(255,255,255,0.06)",
                   color: genre === g.id ? "#fff" : "rgba(255,255,255,0.55)",
                   transition: "all 0.2s ease",
@@ -220,18 +220,10 @@ export default function MoviesPage() {
 }
 
 function MovieGridTab({ tab, genre }: { tab: string; genre: number | null }) {
-  const [movies, setMovies] = useState<TMDBMovieListItem[] | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    let url = `/api/movies?category=${tab}`;
-    if (genre) url += `&genre=${genre}`;
-    fetch(url)
-      .then((r) => r.json())
-      .then((json) => { setMovies(json.data); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, [tab, genre]);
+  const { data: movies, isLoading: loading } = useMoviesList({
+    category: tab,
+    genre: genre ? String(genre) : undefined,
+  });
 
   if (loading) {
     return (

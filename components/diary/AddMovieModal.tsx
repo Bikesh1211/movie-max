@@ -16,14 +16,15 @@ import {
   UnstyledButton,
   Chip,
 } from "@mantine/core";
-import { Search, Star, Calendar, Check } from "lucide-react";
+import { Search, Star, Calendar } from "lucide-react";
 import { tmdbImage } from "@/lib/tmdb/client";
 import type { TMDBMovieListItem } from "@/lib/tmdb/types";
+import { useAddUserMovie } from "@/lib/queries/mutations";
 
 interface AddMovieModalProps {
   opened: boolean;
   onClose: () => void;
-  onAdded: () => void;
+  onAdded?: () => void;
 }
 
 type DatePreset = "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "custom";
@@ -87,7 +88,8 @@ export function AddMovieModal({ opened, onClose, onAdded }: AddMovieModalProps) 
   const [datePreset, setDatePreset] = useState<DatePreset>("today");
   const [customDate, setCustomDate] = useState(new Date().toISOString().slice(0, 10));
   const [note, setNote] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+
+  const addMovieMutation = useAddUserMovie();
 
   function handleSearch(val: string) {
     setQuery(val);
@@ -128,27 +130,22 @@ export function AddMovieModal({ opened, onClose, onAdded }: AddMovieModalProps) 
 
   async function handleSubmit() {
     if (!selected) return;
-    setSubmitting(true);
-    try {
-      await fetch("/api/user-movies", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          movieId: selected.id,
-          status: "watched",
-          rating: rating || null,
-          watchedAt: getEffectiveDate(),
-          review: note || null,
-        }),
-      });
-      reset();
-      onAdded();
-      onClose();
-    } catch {
-      // ignore
-    } finally {
-      setSubmitting(false);
-    }
+    addMovieMutation.mutate(
+      {
+        movieId: selected.id,
+        status: "watched",
+        rating: rating || null,
+        watchedAt: getEffectiveDate(),
+        review: note || null,
+      },
+      {
+        onSuccess: () => {
+          reset();
+          onAdded?.();
+          onClose();
+        },
+      },
+    );
   }
 
   return (
@@ -168,7 +165,6 @@ export function AddMovieModal({ opened, onClose, onAdded }: AddMovieModalProps) 
       }}
     >
       <Stack gap="md">
-        {/* Step 1: Search */}
         {!selected && (
           <>
             <TextInput
@@ -233,7 +229,6 @@ export function AddMovieModal({ opened, onClose, onAdded }: AddMovieModalProps) 
           </>
         )}
 
-        {/* Step 2: Details */}
         {selected && (
           <>
             <Paper
@@ -275,7 +270,6 @@ export function AddMovieModal({ opened, onClose, onAdded }: AddMovieModalProps) 
               </Group>
             </Paper>
 
-            {/* Rating */}
             <Box>
               <Text size="xs" fw={600} c="gray.5" mb={4}>
                 Your rating
@@ -307,7 +301,6 @@ export function AddMovieModal({ opened, onClose, onAdded }: AddMovieModalProps) 
               </Group>
             </Box>
 
-            {/* When did you watch it? */}
             <Box>
               <Text size="xs" fw={600} c="gray.5" mb={4}>
                 When did you watch it?
@@ -356,7 +349,6 @@ export function AddMovieModal({ opened, onClose, onAdded }: AddMovieModalProps) 
               )}
             </Box>
 
-            {/* Personal note */}
             <Box>
               <Text size="xs" fw={600} c="gray.5" mb={4}>
                 Personal note
@@ -382,10 +374,9 @@ export function AddMovieModal({ opened, onClose, onAdded }: AddMovieModalProps) 
                 Cancel
               </Button>
               <Button
-                variant="gradient"
-                gradient={{ from: "violet", to: "pink", deg: 135 }}
+                variant="filled"
                 onClick={handleSubmit}
-                loading={submitting}
+                loading={addMovieMutation.isPending}
               >
                 Add to Diary
               </Button>

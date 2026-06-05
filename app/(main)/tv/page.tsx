@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Box,
   Card,
@@ -9,21 +9,15 @@ import {
   SegmentedControl,
   SimpleGrid,
   Text,
+  TextInput,
   Title,
 } from "@mantine/core";
-import { Tv } from "lucide-react";
+import { Search, Tv } from "lucide-react";
 import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
-
-interface TMDBTVListItem {
-  id: number;
-  name: string;
-  poster_path: string | null;
-  first_air_date: string;
-  vote_average: number;
-  overview: string;
-}
+import { useTVList } from "@/lib/queries/tv";
+import type { TMDBTVListItem } from "@/lib/tmdb/types";
 
 const TABS = [
   { label: "Trending", value: "trending" },
@@ -100,18 +94,10 @@ function TVGrid({ shows }: { shows: TMDBTVListItem[] }) {
 }
 
 function TVGridTab({ tab, genre }: { tab: string; genre: number | null }) {
-  const [shows, setShows] = useState<TMDBTVListItem[] | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    let url = `/api/tv?category=${tab}`;
-    if (genre) url += `&genre=${genre}`;
-    fetch(url)
-      .then((r) => r.json())
-      .then((json) => { setShows(json.data); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, [tab, genre]);
+  const { data: shows, isLoading: loading } = useTVList({
+    category: tab,
+    genre: genre ? String(genre) : undefined,
+  });
 
   if (loading) {
     return (
@@ -135,77 +121,121 @@ function TVGridTab({ tab, genre }: { tab: string; genre: number | null }) {
 export default function TVShowsPage() {
   const [tab, setTab] = useState("trending");
   const [genre, setGenre] = useState<number | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const { data: searchResults, isLoading: searchLoading } = useTVList(
+    searchQuery ? { query: searchQuery } : { query: undefined },
+  );
 
   return (
     <Box maw={1200} mx="auto" py="md" px="md">
       <Group justify="space-between" mb="lg" wrap="wrap" gap="md">
-        <Title order={2} style={{ fontFamily: "var(--font-display)" }}>
-          Discover TV Shows
-        </Title>
-      </Group>
-
-      <Box
-        style={{
-          overflowX: "auto",
-          marginBottom: 12,
-          scrollbarWidth: "none",
-        }}
-      >
-        <SegmentedControl
-          value={tab}
-          onChange={(v) => { setTab(v); setGenre(null); }}
-          data={TABS}
+        <Group gap="sm">
+          <Box
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              background: "linear-gradient(135deg, #7C3AED, #6366F1)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Tv size={18} color="white" />
+          </Box>
+          <Title order={2} style={{ fontFamily: "var(--font-display)" }}>
+            Discover TV Shows
+          </Title>
+        </Group>
+        <TextInput
+          placeholder="Search TV shows..."
+          leftSection={<Search size={16} />}
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.currentTarget.value)}
           radius="xl"
-          size="sm"
-          color="cineSphereViolet"
+          maw={320}
           styles={{
-            root: {
+            input: {
               background: "var(--mantine-color-cineSphereDark-1)",
               border: "1px solid var(--mantine-color-cineSphereDark-4)",
-              minWidth: 500,
             },
           }}
         />
-      </Box>
+      </Group>
 
-      <Box
-        style={{
-          display: "flex",
-          gap: 6,
-          overflowX: "auto",
-          paddingBottom: 6,
-          marginBottom: 20,
-          scrollbarWidth: "none",
-        }}
-      >
-        {GENRES.map((g) => (
+      {searchQuery ? (
+        <Box>
+          <Text size="sm" c="dimmed" mb="md">
+            Results for &ldquo;{searchQuery}&rdquo;
+          </Text>
+          {searchLoading ? <Text c="dimmed">Searching...</Text> : <TVGrid shows={searchResults || []} />}
+        </Box>
+      ) : (
+        <>
           <Box
-            key={g.id}
-            component="button"
-            onClick={() => setGenre(genre === g.id ? null : g.id)}
             style={{
-              padding: "5px 14px",
-              borderRadius: 20,
-              border: "none",
-              cursor: "pointer",
-              whiteSpace: "nowrap",
-              fontSize: 12,
-              fontWeight: 600,
-              flexShrink: 0,
-              background:
-                genre === g.id
-                  ? "linear-gradient(135deg, #7c3aed, #ec4899)"
-                  : "rgba(255,255,255,0.06)",
-              color: genre === g.id ? "#fff" : "rgba(255,255,255,0.55)",
-              transition: "all 0.2s ease",
+              overflowX: "auto",
+              marginBottom: 12,
+              scrollbarWidth: "none",
             }}
           >
-            {g.label}
+            <SegmentedControl
+              value={tab}
+              onChange={(v) => { setTab(v); setGenre(null); }}
+              data={TABS}
+              radius="xl"
+              size="sm"
+              color="cineSphereViolet"
+              styles={{
+                root: {
+                  background: "var(--mantine-color-cineSphereDark-1)",
+                  border: "1px solid var(--mantine-color-cineSphereDark-4)",
+                  minWidth: 500,
+                },
+              }}
+            />
           </Box>
-        ))}
-      </Box>
 
-      <TVGridTab tab={tab} genre={genre} />
+          <Box
+            style={{
+              display: "flex",
+              gap: 6,
+              overflowX: "auto",
+              paddingBottom: 6,
+              marginBottom: 20,
+              scrollbarWidth: "none",
+            }}
+          >
+            {GENRES.map((g) => (
+              <Box
+                key={g.id}
+                component="button"
+                onClick={() => setGenre(genre === g.id ? null : g.id)}
+                style={{
+                  padding: "5px 14px",
+                  borderRadius: 20,
+                  border: "none",
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  flexShrink: 0,
+                  background:
+                    genre === g.id
+                      ? "#6366F1"
+                      : "rgba(255,255,255,0.06)",
+                  color: genre === g.id ? "#fff" : "rgba(255,255,255,0.55)",
+                  transition: "all 0.2s ease",
+                }}
+              >
+                {g.label}
+              </Box>
+            ))}
+          </Box>
+
+          <TVGridTab tab={tab} genre={genre} />
+        </>
+      )}
     </Box>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Box,
@@ -22,7 +22,6 @@ import {
   Bookmark,
   Calendar,
   FolderHeart,
-  BookMarked,
   Flame,
   Plus,
   Star,
@@ -35,7 +34,8 @@ import {
 import { EmptyState } from "@/components/ui/EmptyState";
 import { tmdbImage } from "@/lib/tmdb/client";
 import { AddMovieModal } from "@/components/diary/AddMovieModal";
-import { useAuth } from "@clerk/nextjs";
+import { useUserMovies } from "@/lib/queries/diary";
+import { useDeleteUserMovie } from "@/lib/queries/mutations";
 
 interface WatchlistItem {
   id: string;
@@ -127,80 +127,53 @@ function calcStreak(entries: DiaryEntry[]): number {
 export default function LibraryPage() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const { isSignedIn } = useAuth();
 
   const [activeTab, setActiveTab] = useState(tabParam === "diary" ? "diary" : "watchlist");
 
-  useEffect(() => {
-    if (tabParam === "diary") setActiveTab("diary");
-  }, [tabParam]);
+  const {
+    data: watchlist,
+    isLoading: watchlistLoading,
+  } = useUserMovies("plan_to_watch") as {
+    data: WatchlistItem[] | undefined;
+    isLoading: boolean;
+  };
+  const {
+    data: diary,
+    isLoading: diaryLoading,
+  } = useUserMovies("watched") as {
+    data: DiaryEntry[] | undefined;
+    isLoading: boolean;
+  };
 
-  // Watchlist state
-  const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
-  const [watchlistLoading, setWatchlistLoading] = useState(true);
-
-  // Diary state
-  const [diary, setDiary] = useState<DiaryEntry[]>([]);
-  const [diaryLoading, setDiaryLoading] = useState(true);
+  const deleteMutation = useDeleteUserMovie();
   const [opened, { open, close }] = useDisclosure(false);
 
-  useEffect(() => {
-    fetch("/api/user-movies?status=plan_to_watch")
-      .then((r) => r.json())
-      .then((json) => { setWatchlist(json.data || []); setWatchlistLoading(false); })
-      .catch(() => setWatchlistLoading(false));
-  }, []);
-
-  useEffect(() => {
-    if (!isSignedIn) {
-      setDiaryLoading(false);
-      return;
-    }
-    fetch("/api/user-movies?status=watched")
-      .then((r) => r.json())
-      .then((json) => {
-        setDiary(json.data || []);
-        setDiaryLoading(false);
-      })
-      .catch(() => setDiaryLoading(false));
-  }, [isSignedIn]);
-
-  function handleDiaryAdded() {
-    fetch("/api/user-movies?status=watched")
-      .then((r) => r.json())
-      .then((json) => setDiary(json.data || []));
-  }
-
   async function handleDiaryDelete(movieId: number) {
-    try {
-      await fetch(`/api/user-movies/${movieId}`, { method: "DELETE" });
-      setDiary((prev) => prev.filter((e) => e.movie.id !== movieId));
-    } catch {
-      // ignore
-    }
+    deleteMutation.mutate(movieId);
   }
 
   const stats = useMemo(() => {
     const now = new Date();
-    const thisMonth = diary.filter((e) => {
+    const entries = diary ?? [];
+    const thisMonth = entries.filter((e) => {
       if (!e.watchedAt) return false;
       return isSameMonthYear(e.watchedAt, now.toISOString());
     });
-    const thisYear = diary.filter((e) => {
+    const thisYear = entries.filter((e) => {
       if (!e.watchedAt) return false;
       return new Date(e.watchedAt).getFullYear() === now.getFullYear();
     });
     return {
-      total: diary.length,
+      total: entries.length,
       thisMonth: thisMonth.length,
       thisYear: thisYear.length,
-      streak: calcStreak(diary),
+      streak: calcStreak(entries),
     };
   }, [diary]);
 
   const diaryGroups = useMemo(() => {
     const map = new Map<string, DiaryEntry[]>();
-    for (const e of diary) {
+    for (const e of diary ?? []) {
       if (!e.watchedAt) continue;
       const key = monthYearLabel(e.watchedAt);
       if (!map.has(key)) map.set(key, []);
@@ -229,7 +202,7 @@ export default function LibraryPage() {
         <Tabs.Panel value="watchlist">
           {watchlistLoading ? (
             <Text c="dimmed">Loading...</Text>
-          ) : watchlist.length > 0 ? (
+          ) : watchlist && watchlist.length > 0 ? (
             <>
               <Box mb="md"><Text size="sm" c="dimmed">{watchlist.length} movies</Text></Box>
               <Grid>
@@ -261,7 +234,6 @@ export default function LibraryPage() {
             <Box p="xl" ta="center"><Loader /></Box>
           ) : (
             <>
-              {/* Stats bar */}
               <Box mb="md">
                 <Paper
                   p="md"
@@ -295,7 +267,7 @@ export default function LibraryPage() {
                         style={{
                           height: "100%",
                           width: `${Math.min((stats.thisYear / 52) * 100, 100)}%`,
-                          background: "linear-gradient(90deg, #7c3aed, #ec4899)",
+                          background: "#6366F1",
                           borderRadius: 3,
                           transition: "width 0.5s ease",
                         }}
@@ -327,7 +299,6 @@ export default function LibraryPage() {
                 </Paper>
               </Box>
 
-              {/* Timeline */}
               {diaryGroups.length === 0 ? (
                 <Paper
                   p="xl"
@@ -342,8 +313,7 @@ export default function LibraryPage() {
                   <Text size="md" fw={600} c="gray.4">Your diary is empty</Text>
                   <Text size="sm" c="dimmed" mt={4}>Start tracking the movies you watch</Text>
                   <Button
-                    variant="gradient"
-                    gradient={{ from: "violet", to: "pink", deg: 135 }}
+                    variant="filled"
                     mt="md"
                     leftSection={<Plus size={16} />}
                     onClick={open}
@@ -442,22 +412,20 @@ export default function LibraryPage() {
                 </Box>
               )}
 
-              {/* FAB - Add to Diary */}
               <Box style={{ position: "fixed", bottom: 80, right: 16, zIndex: 50 }}>
                 <Button
-                  variant="gradient"
-                  gradient={{ from: "violet", to: "pink", deg: 135 }}
+                  variant="filled"
                   radius="xl"
                   size="md"
                   leftSection={<Plus size={18} />}
                   onClick={open}
-                  style={{ boxShadow: "0 4px 20px rgba(124,58,237,0.4)" }}
+                  style={{ boxShadow: "0 4px 20px rgba(99,102,241,0.4)" }}
                 >
                   Add to Diary
                 </Button>
               </Box>
 
-              <AddMovieModal opened={opened} onClose={close} onAdded={handleDiaryAdded} />
+              <AddMovieModal opened={opened} onClose={close} />
             </>
           )}
         </Tabs.Panel>

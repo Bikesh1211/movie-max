@@ -31,8 +31,9 @@ import {
   Swords,
 } from "lucide-react";
 import Link from "next/link";
-import { useState, useEffect, useRef, type CSSProperties } from "react";
+import { useRef, useEffect, type CSSProperties } from "react";
 import { formatDistanceToNow } from "date-fns";
+import { useSections, useHomeFeed } from "@/lib/queries/feed";
 
 const IMG_BASE = "https://image.tmdb.org/t/p";
 
@@ -98,10 +99,10 @@ const ACTIVITY_LABELS: Record<string, string> = {
 /* ─── Quick Actions ─── */
 
 const quickActions = [
-  { label: "Review", icon: Edit3, href: "/create", color: "#7c3aed" },
-  { label: "Movies", icon: Tv, href: "/movies", color: "#ec4899" },
-  { label: "Quotes", icon: MessageSquare, href: "/quotes", color: "#f97316" },
-  { label: "Battles", icon: Swords, href: "/battles", color: "#a78bfa" },
+  { label: "Review", icon: Edit3, href: "/create", color: "#6366F1" },
+  { label: "Movies", icon: Tv, href: "/movies", color: "#8B5CF6" },
+  { label: "Quotes", icon: MessageSquare, href: "/quotes", color: "#F59E0B" },
+  { label: "Battles", icon: Swords, href: "/battles", color: "#818CF8" },
 ];
 
 function QuickActions() {
@@ -111,7 +112,7 @@ function QuickActions() {
         p={6}
         radius="xl"
         style={{
-          background: "rgba(18,18,26,0.85)",
+          background: "rgba(14,19,37,0.85)",
           backdropFilter: "blur(20px)",
           WebkitBackdropFilter: "blur(20px)",
           border: "1px solid rgba(255,255,255,0.06)",
@@ -522,59 +523,31 @@ function FeedCardSkeleton() {
 /* ─── Main component ─── */
 
 export function HomeFeed() {
-  const [sections, setSections] = useState<SectionsData | null>(null);
-  const [items, setItems] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const [offset, setOffset] = useState(0);
+  const { data: sections } = useSections();
+  const {
+    data: feedData,
+    isLoading: feedLoading,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+  } = useHomeFeed(20);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setLoading(true);
-    Promise.all([
-      fetch("/api/feed/home?limit=20").then((r) => r.json()),
-      fetch("/api/feed/sections").then((r) => r.json()).catch(() => ({ data: null })),
-    ])
-      .then(([feedJson, sectionsJson]) => {
-        setItems(feedJson.data || []);
-        setHasMore(feedJson.meta?.hasMore ?? false);
-        setOffset(feedJson.meta?.offset ?? 20);
-        if (sectionsJson.data) setSections(sectionsJson.data);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, []);
+  const sectionsData = sections as SectionsData | null;
+  const items = feedData?.pages ?? [];
+  const loading = feedLoading;
 
   useEffect(() => {
-    if (!hasMore || loadingMore || loading) return;
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return;
+    if (!sentinelRef.current || !hasNextPage || isFetchingNextPage) return;
     const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          setLoadingMore(true);
-          fetch(`/api/feed/home?limit=20&offset=${offset}`)
-            .then((r) => r.json())
-            .then((json) => {
-              const newItems = json.data || [];
-              if (newItems.length === 0) {
-                setHasMore(false);
-              } else {
-                setItems((prev) => [...prev, ...newItems]);
-                setHasMore(json.meta?.hasMore ?? false);
-                setOffset(json.meta?.offset ?? offset + 20);
-              }
-              setLoadingMore(false);
-            })
-            .catch(() => setLoadingMore(false));
-        }
+      ([entry]) => {
+        if (entry.isIntersecting) fetchNextPage();
       },
       { rootMargin: "400px" },
     );
-    observer.observe(sentinel);
+    observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [hasMore, loadingMore, loading, offset]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   /* ─── Loading state ─── */
   if (loading) {
@@ -595,11 +568,11 @@ export function HomeFeed() {
   }
 
   const hasSections =
-    sections?.popularRightNow?.length ||
-    sections?.trendingReviews?.length ||
-    sections?.continueWatching?.length ||
-    sections?.becauseYouWatched?.length ||
-    sections?.trendingAmongFriends?.length;
+    sectionsData?.popularRightNow?.length ||
+    sectionsData?.trendingReviews?.length ||
+    sectionsData?.continueWatching?.length ||
+    sectionsData?.becauseYouWatched?.length ||
+    sectionsData?.trendingAmongFriends?.length;
 
   /* ─── Empty state ─── */
   if (!hasSections && items.length === 0) {
@@ -633,7 +606,7 @@ export function HomeFeed() {
   }
 
   /* ─── Loading more skeleton ─── */
-  const loadingMoreCards = loadingMore
+  const loadingMoreCards = isFetchingNextPage
     ? Array.from({ length: 2 }, (_, i) => <FeedCardSkeleton key={`loading-more-${i}`} />)
     : null;
 
@@ -644,23 +617,23 @@ export function HomeFeed() {
       {/* ─── Sections ─── */}
       {hasSections && (
         <Box px="md" pb="sm">
-          {sections?.popularRightNow?.length > 0 && (
+          {sectionsData?.popularRightNow?.length > 0 && (
             <Box>
-              <SectionHeader icon={<Flame size={18} />} title="Popular Right Now" count={sections.popularRightNow.length} />
+              <SectionHeader icon={<Flame size={18} />} title="Popular Right Now" count={sectionsData.popularRightNow.length} />
               <Stack gap={6} pb="sm">
-                {sections.popularRightNow.map((m, i) => (
+                {sectionsData.popularRightNow.map((m, i) => (
                   <PopularRightNowCard key={`prn-${m.id}`} item={m} rank={i + 1} />
                 ))}
               </Stack>
             </Box>
           )}
 
-          {sections?.trendingReviews?.length > 0 && (
+          {sectionsData?.trendingReviews?.length > 0 && (
             <Box>
-              <SectionHeader icon={<TrendingUp size={18} />} title="Trending Reviews" count={sections.trendingReviews.length} />
+              <SectionHeader icon={<TrendingUp size={18} />} title="Trending Reviews" count={sectionsData.trendingReviews.length} />
               <Box pb="sm">
                 <HorizontalScroll>
-                  {sections.trendingReviews.map((r) => (
+                  {sectionsData.trendingReviews.map((r) => (
                     <TrendingReviewCard key={r.id} item={r} />
                   ))}
                 </HorizontalScroll>
@@ -668,12 +641,12 @@ export function HomeFeed() {
             </Box>
           )}
 
-          {sections?.continueWatching?.length > 0 && (
+          {sectionsData?.continueWatching?.length > 0 && (
             <Box>
-              <SectionHeader icon={<Clock size={18} />} title="Continue Watching" href="/library" count={sections.continueWatching.length} />
+              <SectionHeader icon={<Clock size={18} />} title="Continue Watching" href="/library" count={sectionsData.continueWatching.length} />
               <Box pb="sm">
                 <HorizontalScroll>
-                  {sections.continueWatching.map((item) => (
+                  {sectionsData.continueWatching.map((item) => (
                     <DiaryMovieCard key={`cw-${item.movieId}`} item={item} />
                   ))}
                 </HorizontalScroll>
@@ -681,12 +654,12 @@ export function HomeFeed() {
             </Box>
           )}
 
-          {sections?.becauseYouWatched?.length > 0 && (
+          {sectionsData?.becauseYouWatched?.length > 0 && (
             <Box>
-              <SectionHeader icon={<Film size={18} />} title="Because You Watched" count={sections.becauseYouWatched.length} />
+              <SectionHeader icon={<Film size={18} />} title="Because You Watched" count={sectionsData.becauseYouWatched.length} />
               <Box pb="sm">
                 <HorizontalScroll>
-                  {sections.becauseYouWatched.map((m) => (
+                  {sectionsData.becauseYouWatched.map((m) => (
                     <MovieCard key={`byw-${m.id}`} movie={m} size="sm" />
                   ))}
                 </HorizontalScroll>
@@ -694,12 +667,12 @@ export function HomeFeed() {
             </Box>
           )}
 
-          {sections?.trendingAmongFriends?.length > 0 && (
+          {sectionsData?.trendingAmongFriends?.length > 0 && (
             <Box>
-              <SectionHeader icon={<Users size={18} />} title="Trending Among Friends" count={sections.trendingAmongFriends.length} />
+              <SectionHeader icon={<Users size={18} />} title="Trending Among Friends" count={sectionsData.trendingAmongFriends.length} />
               <Box pb="sm">
                 <HorizontalScroll>
-                  {sections.trendingAmongFriends.map((m) => (
+                  {sectionsData.trendingAmongFriends.map((m) => (
                     <MovieCard key={`taf-${m.id}`} movie={m} size="sm" />
                   ))}
                 </HorizontalScroll>
@@ -732,8 +705,8 @@ export function HomeFeed() {
 
       {/* ─── Sentinel ─── */}
       <Box ref={sentinelRef} py="lg" ta="center">
-        {loadingMore && <Loader color="violet" size="sm" />}
-        {!hasMore && items.length > 0 && (
+        {isFetchingNextPage && <Loader color="violet" size="sm" />}
+        {!hasNextPage && items.length > 0 && (
           <Text size="xs" c="dimmed">
             You&apos;re all caught up
           </Text>

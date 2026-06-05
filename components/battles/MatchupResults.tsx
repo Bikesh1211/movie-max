@@ -43,7 +43,7 @@ export function MatchupResults({ matchup }: MatchupResultsProps) {
             top: 0,
             height: "100%",
             width: `${pctA}%`,
-            background: "linear-gradient(90deg, #7c3aed, #a855f7)",
+            background: "#6366F1",
             borderRadius: 4,
             transition: "width 0.8s ease",
           }}
@@ -55,7 +55,7 @@ export function MatchupResults({ matchup }: MatchupResultsProps) {
             top: 0,
             height: "100%",
             width: `${pctB}%`,
-            background: "linear-gradient(90deg, #ec4899, #f472b6)",
+            background: "#8B5CF6",
             borderRadius: 4,
             transition: "width 0.8s ease",
           }}
