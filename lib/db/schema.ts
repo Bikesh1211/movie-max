@@ -1,4 +1,5 @@
 import {
+  pgSchema,
   pgTable,
   text,
   integer,
@@ -10,7 +11,10 @@ import {
   uniqueIndex,
   primaryKey,
 } from "drizzle-orm/pg-core";
+
 import { createId } from "@paralleldrive/cuid2";
+
+const moviemax = pgSchema("moviemax");
 
 // ─── Helpers ───
 const timestamps = {
@@ -22,7 +26,7 @@ const timestamps = {
 };
 
 // ─── Users (synced from Clerk) ───
-export const users = pgTable("users", {
+export const users = moviemax.table("users", {
   id: text("id").primaryKey(),
   clerkId: text("clerk_id").unique().notNull(),
   username: text("username").unique().notNull(),
@@ -37,7 +41,7 @@ export const users = pgTable("users", {
 });
 
 // ─── User Preferences (key-value store) ───
-export const userPreferences = pgTable(
+export const userPreferences = moviemax.table(
   "user_preferences",
   {
     userId: text("user_id")
@@ -57,7 +61,7 @@ export const userPreferences = pgTable(
 );
 
 // ─── Movies (cached from TMDB) ───
-export const movies = pgTable("movies", {
+export const movies = moviemax.table("movies", {
   id: integer("id").primaryKey(),
   title: text("title").notNull(),
   overview: text("overview"),
@@ -75,7 +79,7 @@ export const movies = pgTable("movies", {
 });
 
 // ─── Reviews ───
-export const reviews = pgTable("reviews", {
+export const reviews = moviemax.table("reviews", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -92,7 +96,7 @@ export const reviews = pgTable("reviews", {
 });
 
 // ─── Posts (reels, discussions, trailers) ───
-export const posts = pgTable("posts", {
+export const posts = moviemax.table("posts", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -119,7 +123,7 @@ export const posts = pgTable("posts", {
 });
 
 // ─── Watchlist Items ───
-export const watchlistItems = pgTable(
+export const watchlistItems = moviemax.table(
   "watchlist_items",
   {
     id: text("id")
@@ -143,7 +147,7 @@ export const watchlistItems = pgTable(
 );
 
 // ─── Diary Entries ───
-export const diaryEntries = pgTable("diary_entries", {
+export const diaryEntries = moviemax.table("diary_entries", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -160,7 +164,7 @@ export const diaryEntries = pgTable("diary_entries", {
 });
 
 // ─── User Movie Entries (unified watchlist + diary) ───
-export const userMovieEntries = pgTable(
+export const userMovieEntries = moviemax.table(
   "user_movie_entries",
   {
     id: text("id")
@@ -194,7 +198,7 @@ export const userMovieEntries = pgTable(
 );
 
 // ─── Favorite Movies (curated) ───
-export const favoriteMovies = pgTable(
+export const favoriteMovies = moviemax.table(
   "favorite_movies",
   {
     userId: text("user_id")
@@ -212,7 +216,7 @@ export const favoriteMovies = pgTable(
 );
 
 // ─── Favorite People (actors & directors) ───
-export const favoritePeople = pgTable(
+export const favoritePeople = moviemax.table(
   "favorite_people",
   {
     userId: text("user_id")
@@ -231,7 +235,7 @@ export const favoritePeople = pgTable(
 );
 
 // ─── Follows ───
-export const follows = pgTable(
+export const follows = moviemax.table(
   "follows",
   {
     followerId: text("follower_id")
@@ -248,7 +252,7 @@ export const follows = pgTable(
 );
 
 // ─── Likes (polymorphic) ───
-export const likes = pgTable(
+export const likes = moviemax.table(
   "likes",
   {
     id: text("id")
@@ -271,7 +275,7 @@ export const likes = pgTable(
 );
 
 // ─── Comments (polymorphic) ───
-export const comments = pgTable("comments", {
+export const comments = moviemax.table("comments", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -286,7 +290,7 @@ export const comments = pgTable("comments", {
 });
 
 // ─── Activity Events (social feed) ───
-export const activityEvents = pgTable("activity_events", {
+export const activityEvents = moviemax.table("activity_events", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -309,7 +313,7 @@ export const activityEvents = pgTable("activity_events", {
 }));
 
 // ─── Conversations (movie recommendations between 2 users) ───
-export const conversations = pgTable(
+export const conversations = moviemax.table(
   "conversations",
   {
     id: text("id")
@@ -334,7 +338,7 @@ export const conversations = pgTable(
 );
 
 // ─── Conversation Messages ───
-export const conversationMessages = pgTable("conversation_messages", {
+export const conversationMessages = moviemax.table("conversation_messages", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -353,7 +357,7 @@ export const conversationMessages = pgTable("conversation_messages", {
 });
 
 // ─── Notifications ───
-export const notifications = pgTable("notifications", {
+export const notifications = moviemax.table("notifications", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -372,7 +376,7 @@ export const notifications = pgTable("notifications", {
 });
 
 // ─── Battles (movie vs movie comparisons) ───
-export const battles = pgTable("battles", {
+export const battles = moviemax.table("battles", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -388,7 +392,7 @@ export const battles = pgTable("battles", {
   userIdIdx: index("battles_user_id_idx").on(table.userId),
 }));
 
-export const battleMatchups = pgTable("battle_matchups", {
+export const battleMatchups = moviemax.table("battle_matchups", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -408,7 +412,7 @@ export const battleMatchups = pgTable("battle_matchups", {
   battleIdIdx: index("battle_matchups_battle_id_idx").on(table.battleId),
 }));
 
-export const battleVotes = pgTable("battle_votes", {
+export const battleVotes = moviemax.table("battle_votes", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -429,7 +433,7 @@ export const battleVotes = pgTable("battle_votes", {
 }));
 
 // ─── Movie Quotes ───
-export const movieQuotes = pgTable(
+export const movieQuotes = moviemax.table(
   "movie_quotes",
   {
     id: text("id")
@@ -452,7 +456,7 @@ export const movieQuotes = pgTable(
 );
 
 // ─── TMDB Cache (API response cache) ───
-export const tmdbCache = pgTable("tmdb_cache", {
+export const tmdbCache = moviemax.table("tmdb_cache", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
   expiresAt: timestamp("expires_at").notNull(),
@@ -460,7 +464,7 @@ export const tmdbCache = pgTable("tmdb_cache", {
 });
 
 // ─── User Stats (XP & gamification) ───
-export const userStats = pgTable("user_stats", {
+export const userStats = moviemax.table("user_stats", {
   userId: text("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
@@ -474,7 +478,7 @@ export const userStats = pgTable("user_stats", {
 });
 
 // ─── XP Logs (audit trail & anti-spam) ───
-export const xpLogs = pgTable(
+export const xpLogs = moviemax.table(
   "xp_logs",
   {
     id: text("id")
@@ -502,13 +506,13 @@ export const xpLogs = pgTable(
 );
 
 // ─── Genres (normalized from TMDB) ───
-export const genres = pgTable("genres", {
+export const genres = moviemax.table("genres", {
   id: integer("id").primaryKey(),
   name: text("name").notNull(),
 });
 
 // ─── Movie-Genre junction ───
-export const movieGenres = pgTable(
+export const movieGenres = moviemax.table(
   "movie_genres",
   {
     movieId: integer("movie_id")
@@ -525,7 +529,7 @@ export const movieGenres = pgTable(
 );
 
 // ─── Production Companies (studios + production companies from TMDB) ───
-export const productionCompanies = pgTable("production_companies", {
+export const productionCompanies = moviemax.table("production_companies", {
   id: integer("id").primaryKey(),
   name: text("name").notNull(),
   logoPath: text("logo_path"),
@@ -534,7 +538,7 @@ export const productionCompanies = pgTable("production_companies", {
 });
 
 // ─── Movie-Company junction ───
-export const movieCompanies = pgTable(
+export const movieCompanies = moviemax.table(
   "movie_companies",
   {
     movieId: integer("movie_id")
@@ -551,7 +555,7 @@ export const movieCompanies = pgTable(
 );
 
 // ─── Collections (TMDB collections → franchises/series) ───
-export const collections = pgTable("collections", {
+export const collections = moviemax.table("collections", {
   id: integer("id").primaryKey(),
   name: text("name").notNull(),
   posterPath: text("poster_path"),
@@ -560,7 +564,7 @@ export const collections = pgTable("collections", {
 });
 
 // ─── Movie-Collection junction ───
-export const movieCollections = pgTable(
+export const movieCollections = moviemax.table(
   "movie_collections",
   {
     movieId: integer("movie_id")
@@ -577,7 +581,7 @@ export const movieCollections = pgTable(
 );
 
 // ─── People (actors, directors, crew from TMDB) ───
-export const people = pgTable("people", {
+export const people = moviemax.table("people", {
   id: integer("id").primaryKey(),
   name: text("name").notNull(),
   profilePath: text("profile_path"),
@@ -587,7 +591,7 @@ export const people = pgTable("people", {
 });
 
 // ─── Movie Cast junction ───
-export const movieCast = pgTable(
+export const movieCast = moviemax.table(
   "movie_cast",
   {
     movieId: integer("movie_id")
@@ -607,7 +611,7 @@ export const movieCast = pgTable(
 );
 
 // ─── Movie Crew junction ───
-export const movieCrew = pgTable(
+export const movieCrew = moviemax.table(
   "movie_crew",
   {
     movieId: integer("movie_id")
@@ -628,14 +632,14 @@ export const movieCrew = pgTable(
 );
 
 // ─── Languages (ISO 639-1 lookup) ───
-export const languages = pgTable("languages", {
+export const languages = moviemax.table("languages", {
   code: text("code").primaryKey(),
   name: text("name").notNull(),
   englishName: text("english_name").notNull(),
 });
 
 // ─── Movie-Language junction ───
-export const movieLanguages = pgTable(
+export const movieLanguages = moviemax.table(
   "movie_languages",
   {
     movieId: integer("movie_id")
@@ -652,7 +656,7 @@ export const movieLanguages = pgTable(
 );
 
 // ─── Universes (curated: MCU, DC, MonsterVerse, etc.) ───
-export const universes = pgTable("universes", {
+export const universes = moviemax.table("universes", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -666,7 +670,7 @@ export const universes = pgTable("universes", {
 });
 
 // ─── Universe-Collections mapping ───
-export const universeCollections = pgTable(
+export const universeCollections = moviemax.table(
   "universe_collections",
   {
     universeId: text("universe_id")
@@ -683,7 +687,7 @@ export const universeCollections = pgTable(
 );
 
 // ─── Movie Predictions (prediction league) ───
-export const moviePredictions = pgTable("movie_predictions", {
+export const moviePredictions = moviemax.table("movie_predictions", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -706,7 +710,7 @@ export const moviePredictions = pgTable("movie_predictions", {
   movieIdx: uniqueIndex("movie_predictions_movie_idx").on(table.movieId),
 }));
 
-export const userPredictions = pgTable("user_predictions", {
+export const userPredictions = moviemax.table("user_predictions", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -733,7 +737,7 @@ export const userPredictions = pgTable("user_predictions", {
 }));
 
 // ─── Entity Follows (polymorphic follows for discovery entities) ───
-export const entityFollows = pgTable(
+export const entityFollows = moviemax.table(
   "entity_follows",
   {
     id: text("id")
@@ -759,7 +763,7 @@ export const entityFollows = pgTable(
 );
 
 // ─── Watch Parties ───
-export const watchParties = pgTable("watch_parties", {
+export const watchParties = moviemax.table("watch_parties", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
@@ -780,7 +784,7 @@ export const watchParties = pgTable("watch_parties", {
     .$onUpdate(() => new Date()),
 });
 
-export const watchPartyParticipants = pgTable(
+export const watchPartyParticipants = moviemax.table(
   "watch_party_participants",
   {
     id: text("id")
@@ -806,7 +810,7 @@ export const watchPartyParticipants = pgTable(
 );
 
 // ─── Party Messages ───
-export const partyMessages = pgTable("party_messages", {
+export const partyMessages = moviemax.table("party_messages", {
   id: text("id")
     .primaryKey()
     .$default(() => createId()),
