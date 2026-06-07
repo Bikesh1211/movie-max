@@ -9,7 +9,7 @@ import { clerkAppearance } from "@/lib/auth/appearance";
 
 function RegisterForm() {
   const searchParams = useSearchParams();
-  const redirectUrl = searchParams.get("redirect_url") || "/onboarding";
+  const redirectUrl = searchParams.get("redirect_url") || "/";
 
   return (
     <motion.div

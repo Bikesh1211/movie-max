@@ -10,7 +10,6 @@ import { MobileDrawer } from "@/components/layout/MobileDrawer";
 import { AppSidebar } from "@/components/layout/Sidebar";
 import { SidebarContext } from "@/components/layout/SidebarContext";
 import { XpProvider } from "@/components/xp/XpProvider";
-import { OnboardingGate } from "@/components/auth/OnboardingGate";
 
 interface AppShellLayoutProps {
   children: ReactNode;
@@ -60,9 +59,7 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
 
         <AppShell.Main>
           <XpProvider>
-            <OnboardingGate>
-              {children}
-            </OnboardingGate>
+            {children}
           </XpProvider>
         </AppShell.Main>
 
