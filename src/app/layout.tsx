@@ -1,5 +1,5 @@
 import "@mantine/core/styles.css";
-import "./globals.css";
+import "@/styles/globals.css";
 
 import { ColorSchemeScript, MantineProvider } from "@mantine/core";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import { Geist_Mono, Instrument_Serif, Inter } from "next/font/google";
 
 import { theme } from "@/lib/theme";
-import { QueryProvider } from "@/components/providers/QueryProvider";
+import { QueryProvider } from "@/providers/QueryProvider";
 
 const inter = Inter({
   subsets: ["latin"],
