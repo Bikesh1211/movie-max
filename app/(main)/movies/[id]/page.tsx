@@ -53,7 +53,6 @@ import { useFriends } from "@/lib/queries/friends";
 import { useAddUserMovie, useDeleteUserMovie, useSubmitReview, useSendRecommendation } from "@/lib/queries/mutations";
 import { MovieHero } from "@/components/movies/MovieHero";
 import { MovieTabs, OverviewTab, CastTab, ReviewsTab, DiscussionsTab, MediaTab, TriviaTab, RecommendationsTab } from "@/components/movies/MovieTabs";
-import { FloatingActionPanel } from "@/components/movies/FloatingActionPanel";
 import { RightSidebar } from "@/components/movies/RightSidebar";
 import { SimilarMoviesRow } from "@/components/movies/SimilarMoviesRow";
 import { WatchPartyCreate } from "@/components/movies/WatchPartyCreate";
@@ -735,23 +734,6 @@ export default function MovieDetailsPage() {
           />
         </Group>
       </Box>
-
-      {/* ─── Floating Action Panel ─── */}
-      <FloatingActionPanel
-        isFavorited={isFavorited}
-        onFavorite={() => setIsFavorited((v) => !v)}
-        isInWatchlist={!!userEntry}
-        onWatchlist={() => userEntry ? removeMovieFromList() : updateMovieStatus("plan_to_watch")}
-        onRate={() => reviewRef.current?.scrollIntoView({ behavior: "smooth" })}
-        onDiscuss={() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })}
-        onShare={() => {
-          if (navigator.share) {
-            navigator.share({ title: movie.title, url: window.location.href }).catch(() => {});
-          } else {
-            navigator.clipboard.writeText(window.location.href).catch(() => {});
-          }
-        }}
-      />
 
       {/* ─── Recommend Modal ─── */}
       <Modal

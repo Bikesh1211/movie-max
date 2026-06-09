@@ -31,7 +31,6 @@ import { MediaGallery } from "@/components/movies/MediaGallery";
 import { StreamPlayer } from "@/components/streaming/StreamPlayer";
 import { MovieHero } from "@/components/movies/MovieHero";
 import { MovieTabs, OverviewTab, CastTab, MediaTab, DiscussionsTab } from "@/components/movies/MovieTabs";
-import { FloatingActionPanel } from "@/components/movies/FloatingActionPanel";
 import { RightSidebar } from "@/components/movies/RightSidebar";
 import { SimilarMoviesRow } from "@/components/movies/SimilarMoviesRow";
 import { WatchPartyCreate } from "@/components/movies/WatchPartyCreate";
@@ -390,15 +389,6 @@ export default function TVShowDetailsPage() {
         </Group>
       </Box>
 
-      {/* ─── Floating Action Panel ─── */}
-      <FloatingActionPanel
-        onDiscuss={() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })}
-        onShare={() => {
-          if (navigator.share) {
-            navigator.share({ title: show.name, url: window.location.href });
-          }
-        }}
-      />
     </Box>
   );
 }
