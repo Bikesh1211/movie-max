@@ -35,6 +35,7 @@ export function HeroSearch() {
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const portalRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [mounted, setMounted] = useState(false);
 
@@ -107,7 +108,8 @@ export function HeroSearch() {
       if (
         expanded &&
         containerRef.current &&
-        !containerRef.current.contains(target)
+        !containerRef.current.contains(target) &&
+        !portalRef.current?.contains(target)
       ) {
         close();
       }
@@ -225,7 +227,7 @@ export function HeroSearch() {
       </AnimatePresence>
 
       {mounted && showDropdown && createPortal(
-        <Box style={dropdownStyle}>
+        <Box ref={portalRef} style={dropdownStyle}>
           <motion.div
             initial={{ opacity: 0, y: -4, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
