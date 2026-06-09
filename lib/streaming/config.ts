@@ -1,4 +1,4 @@
-export type ProviderId = "vidsrc" | "embed2" | "multiembed" | "custom";
+export type ProviderId = "embedsu" | "embed2" | "multiembed" | "vidsrc" | "custom";
 
 export interface ProviderDef {
   name: string;
@@ -8,14 +8,14 @@ export interface ProviderDef {
 
 function getCustomBase(): string | null {
   if (typeof process === "undefined") return null;
-  return process.env.NEXT_PUBLIC_STREAMING_CUSTOM_URL || null;
+  return process.env.NEXT_PUBLIC_STREAMING_EMBED_URL || null;
 }
 
 const providers: Record<string, ProviderDef> = {
-  vidsrc: {
-    name: "VidSrc",
-    movieUrl: (id) => `https://vidsrc.to/embed/movie/${id}`,
-    tvUrl: (id, s, e) => `https://vidsrc.to/embed/tv/${id}/${s}-${e}`,
+  embedsu: {
+    name: "Embed.su",
+    movieUrl: (id) => `https://embed.su/embed/movie/${id}`,
+    tvUrl: (id, s, e) => `https://embed.su/embed/tv/${id}/${s}/${e}`,
   },
   embed2: {
     name: "2Embed",
@@ -28,6 +28,11 @@ const providers: Record<string, ProviderDef> = {
       `https://multiembed.mov/directstream.php?video_id=${id}&tmdb=1`,
     tvUrl: (id, s, e) =>
       `https://multiembed.mov/directstream.php?video_id=${id}&tmdb=1&s=${s}&e=${e}`,
+  },
+  vidsrc: {
+    name: "VidSrc",
+    movieUrl: (id) => `https://vidsrc.to/embed/movie/${id}`,
+    tvUrl: (id, s, e) => `https://vidsrc.to/embed/tv/${id}/${s}-${e}`,
   },
 };
 
@@ -50,7 +55,7 @@ export function getStreamingConfig() {
       ? (process.env.NEXT_PUBLIC_STREAMING_FALLBACK_ORDER.split(",").map(
           (s) => s.trim(),
         ) as ProviderId[])
-      : ["vidsrc", "embed2", "multiembed"];
+      : ["embedsu", "embed2", "multiembed", "vidsrc"];
 
   const resolved: ProviderDef[] = [];
   for (const id of fallbackOrder) {

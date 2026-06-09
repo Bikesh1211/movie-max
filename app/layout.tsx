@@ -77,7 +77,7 @@ export default function RootLayout({
           href="https://discrete-monkey-27.clerk.accounts.dev"
           crossOrigin="anonymous"
         />
-        <link rel="dns-prefetch" href="https://discrete-monkey-27.clerk.accounts.dev" />
+        <link rel="dns-prefetch" href="https://image.tmdb.org" />
       </head>
       <body suppressHydrationWarning>
         <ClerkProvider localization={localization}>
