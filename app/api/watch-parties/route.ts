@@ -58,8 +58,6 @@ export async function POST(request: NextRequest) {
       episode: episode ? Number(episode) : null,
     })
     .returning();
-  console.log("[DEBUG-9b2f] created party:", JSON.stringify(party));
-
   await db.insert(watchPartyParticipants).values({
     partyId: party.id,
     userId,

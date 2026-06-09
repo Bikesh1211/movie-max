@@ -78,7 +78,6 @@ export function CreateWatchPartyModal({
       onClose();
       router.push(`/watch-party/${party.id}`);
     } catch (err) {
-      console.error("[DEBUG-e1f3] createWatchParty failed:", err);
       setCreating(false);
     }
   };

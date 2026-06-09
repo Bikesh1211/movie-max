@@ -1,3 +1,4 @@
+import "server-only";
 import { NextResponse } from "next/server";
 
 export function successResponse<T>(data: T, extras?: Record<string, unknown>, cacheSeconds = 0) {

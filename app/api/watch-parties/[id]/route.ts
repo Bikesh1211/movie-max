@@ -30,7 +30,6 @@ export async function GET(
     .then((r) => r[0] ?? null);
 
   if (!party) return notFound("Watch party not found");
-  console.log("[DEBUG-9b2f] GET party:", JSON.stringify(party));
 
   const participants = await db
     .select({
@@ -74,8 +73,6 @@ export async function PATCH(
   if (!status || !["active", "paused", "ended"].includes(status)) {
     return badRequest("status must be 'active', 'paused', or 'ended'");
   }
-  console.log("[DEBUG-9b2f] PATCH party:", id, "to status:", status);
-
   const [updated] = await db
     .update(watchParties)
     .set({ status })

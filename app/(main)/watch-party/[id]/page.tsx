@@ -126,7 +126,6 @@ export default function WatchPartyPage() {
     );
   }
 
-  console.log("[DEBUG-9b2f] party status:", party.status, "isActive:", party.status === "active", "id:", id);
   const isActive = party.status === "active";
 
   return (

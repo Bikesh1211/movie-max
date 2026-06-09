@@ -12,27 +12,37 @@ import { QueryProvider } from "@/components/providers/QueryProvider";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-body",
+  display: "swap",
+  preload: true,
 });
 
 const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
   weight: "400",
   variable: "--font-display",
+  display: "swap",
+  preload: true,
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
+  preload: false,
 });
 
 export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#0a0a0f",
 };
 
 export const metadata: Metadata = {
-  title: "CineLinq — Your Cinema. Your Connection.",
+  title: {
+    default: "CineLinq — Your Cinema. Your Connection.",
+    template: "%s — CineLinq",
+  },
   description:
     "A movie-focused social platform. Discover, review, and discuss movies with fellow cinephiles.",
   icons: {
@@ -46,13 +56,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const localization = {
-  signIn: {
-    start: {
-      title: "Sign in to CineLinq",
-      subtitle: "Welcome back",
+    signIn: {
+      start: {
+        title: "Sign in to CineLinq",
+        subtitle: "Welcome back",
+      },
     },
-  },
-} as const;
+  } as const;
+
   return (
     <html
       lang="en"
@@ -61,18 +72,16 @@ export default function RootLayout({
     >
       <head>
         <ColorSchemeScript defaultColorScheme="dark" />
-        <link rel="preconnect" href="https://discrete-monkey-27.clerk.accounts.dev" crossOrigin="anonymous" />
+        <link
+          rel="preconnect"
+          href="https://discrete-monkey-27.clerk.accounts.dev"
+          crossOrigin="anonymous"
+        />
         <link rel="dns-prefetch" href="https://discrete-monkey-27.clerk.accounts.dev" />
-        <link rel="preconnect" href="https://vidsrc.to" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://www.2embed.cc" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://multiembed.mov" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://vidsrc.to" />
-        <link rel="dns-prefetch" href="https://www.2embed.cc" />
-        <link rel="dns-prefetch" href="https://multiembed.mov" />
       </head>
       <body suppressHydrationWarning>
         <ClerkProvider localization={localization}>
-          <MantineProvider theme={theme} defaultColorScheme="dark" >
+          <MantineProvider theme={theme} defaultColorScheme="dark">
             <QueryProvider>
               {children}
             </QueryProvider>

@@ -24,6 +24,71 @@ interface TrendingRowProps {
   endpoint?: string;
 }
 
+function MovieCard({ item }: { item: TMDBMovieListItem }) {
+  return (
+    <Box
+      component={Link}
+      href={`/movies/${item.id}`}
+      prefetch={true}
+      style={{
+        flexShrink: 0,
+        width: 140,
+        textDecoration: "none",
+        position: "relative",
+      }}
+    >
+      <Paper
+        radius="md"
+        style={{
+          overflow: "hidden",
+          background: "rgba(255,255,255,0.04)",
+          border: "1px solid rgba(255,255,255,0.06)",
+          transition: "transform 0.2s ease, box-shadow 0.2s ease",
+        }}
+        styles={{ root: { "&:hover": { transform: "translateY(-4px)", boxShadow: "0 8px 24px rgba(0,0,0,0.3)" } } }}
+      >
+        <Box style={{ position: "relative", aspectRatio: "2/3" }}>
+          <Image
+            src={tmdbImage.poster(item.poster_path, "w342") ?? ""}
+            alt={item.title}
+            loading="lazy"
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+            }}
+          />
+          <Box
+            style={{
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              right: 0,
+              padding: "6px 8px",
+              background: "linear-gradient(to top, rgba(0,0,0,0.85), transparent)",
+            }}
+          >
+            <Text size="xs" fw={600} lineClamp={1} c="white">
+              {item.title}
+            </Text>
+            <Group gap={4} align="center">
+              <Star size={10} fill="#F59E0B" color="#F59E0B" />
+              <Text size="10px" c="yellow.5">
+                {item.vote_average?.toFixed(1)}
+              </Text>
+              {item.release_date && (
+                <Text size="10px" c="gray.5">
+                  {item.release_date.slice(0, 4)}
+                </Text>
+              )}
+            </Group>
+          </Box>
+        </Box>
+      </Paper>
+    </Box>
+  );
+}
+
 export function TrendingRow({ title, category = "trending", genre, endpoint }: TrendingRowProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -60,6 +125,7 @@ export function TrendingRow({ title, category = "trending", genre, endpoint }: T
           <Box
             component="button"
             onClick={() => scroll("left")}
+            aria-label="Scroll left"
             style={{
               width: 32,
               height: 32,
@@ -77,6 +143,7 @@ export function TrendingRow({ title, category = "trending", genre, endpoint }: T
           <Box
             component="button"
             onClick={() => scroll("right")}
+            aria-label="Scroll right"
             style={{
               width: 32,
               height: 32,
@@ -103,6 +170,7 @@ export function TrendingRow({ title, category = "trending", genre, endpoint }: T
           scrollbarWidth: "none",
           scrollBehavior: "smooth",
           paddingBottom: 8,
+          willChange: "scroll-position",
         }}
       >
         {loading
@@ -127,64 +195,7 @@ export function TrendingRow({ title, category = "trending", genre, endpoint }: T
               </Box>
             ))
           : items.map((item) => (
-              <Box
-                key={item.id}
-                component={Link}
-                href={`/movies/${item.id}`}
-                style={{
-                  flexShrink: 0,
-                  width: 140,
-                  textDecoration: "none",
-                  position: "relative",
-                }}
-              >
-                <Paper
-                  radius="md"
-                  style={{
-                    overflow: "hidden",
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(255,255,255,0.06)",
-                    transition: "all 0.25s ease",
-                  }}
-                >
-                  <Box style={{ position: "relative", aspectRatio: "2/3" }}>
-                    <Image
-                      src={tmdbImage.poster(item.poster_path, "w342") ?? ""}
-                      alt={item.title}
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                      }}
-                    />
-                    <Box
-                      style={{
-                        position: "absolute",
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        padding: "6px 8px",
-                        background: "linear-gradient(to top, rgba(0,0,0,0.85), transparent)",
-                      }}
-                    >
-                      <Text size="xs" fw={600} lineClamp={1} c="white">
-                        {item.title}
-                      </Text>
-                      <Group gap={4} align="center">
-                        <Star size={10} fill="#F59E0B" color="#F59E0B" />
-                        <Text size="10px" c="yellow.5">
-                          {item.vote_average?.toFixed(1)}
-                        </Text>
-                        {item.release_date && (
-                          <Text size="10px" c="gray.5">
-                            {item.release_date.slice(0, 4)}
-                          </Text>
-                        )}
-                      </Group>
-                    </Box>
-                  </Box>
-                </Paper>
-              </Box>
+              <MovieCard key={item.id} item={item} />
             ))}
       </Box>
     </Box>
