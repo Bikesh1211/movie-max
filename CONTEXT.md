@@ -180,7 +180,7 @@
 - **Party Chat**: Free-text group chat persisted in `party_messages` table, broadcast via Supabase Realtime for instant delivery. Separate from the 1:1 conversation system.
 - **Party Participants**: Users invited to or joined in a party. Status lifecycle: `invited` → `joined` → `left`. Tracked in `watch_party_participants` table.
 - **Supabase Realtime**: Used as the ephemeral real-time layer for sync events and presence tracking. Each party gets a dedicated channel (`watch-party:{partyId}`). A transitive dependency via `@supabase/supabase-js`. No additional infrastructure needed.
-- **Provider Chain**: Default: VidSrc → 2Embed → MultiEmbed. Configurable via `NEXT_PUBLIC_STREAMING_FALLBACK_ORDER` env var. Custom provider via `NEXT_PUBLIC_STREAMING_CUSTOM_URL`.
+- **Provider Chain**: Default: VidSrc → Embed.su → 2Embed → MultiEmbed. Configurable via `NEXT_PUBLIC_STREAMING_FALLBACK_ORDER` env var. Custom provider via `NEXT_PUBLIC_STREAMING_CUSTOM_URL`.
 - **Auto-fallback**: If the current provider doesn't load within 8 seconds, automatically tries the next provider in the chain. If all fail, shows "All sources unavailable" with a Retry button.
 - **Manual Provider Switcher**: Dropdown in the player top-left to manually switch between available streaming sources.
 - **Preconnect**: Streaming domains (vidsrc.to, 2embed.cc, multiembed.mov) are preconnected via `<link rel="preconnect">` in the root layout for faster iframe load.

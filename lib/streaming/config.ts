@@ -55,7 +55,7 @@ export function getStreamingConfig() {
       ? (process.env.NEXT_PUBLIC_STREAMING_FALLBACK_ORDER.split(",").map(
           (s) => s.trim(),
         ) as ProviderId[])
-      : ["embedsu", "embed2", "multiembed", "vidsrc"];
+      : ["vidsrc", "embedsu", "embed2", "multiembed"];
 
   const resolved: ProviderDef[] = [];
   for (const id of fallbackOrder) {
