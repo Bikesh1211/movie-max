@@ -9,4 +9,6 @@ export const tmdbImage = {
     path ? `${IMG_BASE}/${size}${path}` : null,
   logo: (path: string | null, size: "w92" | "w154" | "w185" | "w300" | "w500" | "original" = "w92") =>
     path ? `${IMG_BASE}/${size}${path}` : null,
+  still: (path: string | null, size: "w92" | "w185" | "w300" | "original" = "w300") =>
+    path ? `${IMG_BASE}/${size}${path}` : null,
 };

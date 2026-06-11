@@ -1,41 +1,37 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { useParams } from "next/navigation";
+import type { StreamPlayerHandle } from "@/components/streaming/StreamPlayer";
 import {
   Badge,
   Box,
-  Button,
   Group,
   Image,
   Paper,
-  ScrollArea,
   Stack,
   Text,
-  Title,
   Tooltip,
 } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 
 import { tmdbImage } from "@/lib/tmdb/client";
 import { api } from "@/lib/queries/client";
 import { useTVDetail } from "@/lib/queries/tv";
 import type {
   TMDBTVShow,
-  TMDBTVSeason,
-  TMDBCastMember,
   TMDBMovieImage,
 } from "@/lib/tmdb/types";
 import { MovieVideos } from "@/components/movies/MovieVideos";
-import { MediaGallery } from "@/components/movies/MediaGallery";
 import { StreamPlayer } from "@/components/streaming/StreamPlayer";
+import { SeasonEpisodeList } from "@/components/tv/SeasonEpisodeList";
+import { EpisodePicker } from "@/components/tv/EpisodePicker";
 import { MovieHero } from "@/components/movies/MovieHero";
 import { MovieTabs, OverviewTab, CastTab, MediaTab, DiscussionsTab } from "@/components/movies/MovieTabs";
 import { RightSidebar } from "@/components/movies/RightSidebar";
 import { SimilarMoviesRow } from "@/components/movies/SimilarMoviesRow";
 import { WatchPartyCreate } from "@/components/movies/WatchPartyCreate";
 import { getSidebarStats, getCommunityPosts } from "@/lib/mock-data";
-import { ChevronRight, ExternalLink, Sparkles } from "lucide-react";
 
 function formatRuntime(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -58,6 +54,8 @@ function SkeletonBar({ width }: { width: number }) {
 
 export default function TVShowDetailsPage() {
   const { id } = useParams<{ id: string }>();
+  const playerRef = useRef<StreamPlayerHandle | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const { data: showData, isLoading: loading } = useTVDetail(Number(id));
   const { data: imagesData } = useQuery({
     queryKey: ["tv-images", id],
@@ -169,47 +167,6 @@ export default function TVShowDetailsPage() {
     </Group>
   ) : null;
 
-  const seasonsContent = show.seasons && show.seasons.filter((s) => s.season_number > 0).length > 0 ? (
-    <ScrollArea>
-      <Group gap="md" wrap="nowrap">
-        {show.seasons
-          .filter((s) => s.season_number > 0)
-          .map((season: TMDBTVSeason) => (
-            <Paper
-              key={season.id}
-              p="sm"
-              radius="md"
-              style={{
-                minWidth: 160,
-                background: "var(--mantine-color-cineSphereDark-2)",
-                flexShrink: 0,
-              }}
-            >
-              {season.poster_path ? (
-                <Image
-                  src={tmdbImage.poster(season.poster_path, "w154")}
-                  alt={season.name}
-                  h={120}
-                  w="auto"
-                  radius="sm"
-                  style={{ objectFit: "cover", marginBottom: 8 }}
-                />
-              ) : (
-                <Box style={{ height: 120, background: "var(--mantine-color-cineSphereDark-3)", borderRadius: 4, marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <Text size="xs" c="dimmed">{season.name}</Text>
-                </Box>
-              )}
-              <Text size="sm" fw={500} lineClamp={1}>{season.name}</Text>
-              <Text size="xs" c="dimmed">
-                {season.episode_count} {season.episode_count === 1 ? "episode" : "episodes"}
-                {season.air_date ? ` · ${season.air_date.slice(0, 4)}` : ""}
-              </Text>
-            </Paper>
-          ))}
-      </Group>
-    </ScrollArea>
-  ) : null;
-
   return (
     <Box>
       {/* ─── Premium Cinematic Hero ─── */}
@@ -228,6 +185,30 @@ export default function TVShowDetailsPage() {
         seasons={show.seasons}
         trailerKey={trailerKey}
         watchProviders={show.watchProviders as any}
+        onPlayClick={() => setPickerOpen(true)}
+      />
+
+      {/* ─── Episode Picker ─── */}
+      {show.seasons && (
+        <EpisodePicker
+          opened={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          tvId={Number(id)}
+          seasons={show.seasons}
+          showName={show.name}
+          playerRef={playerRef}
+        />
+      )}
+
+      {/* ─── Stream Player (rendered at page level, no duplicate button) ─── */}
+      <StreamPlayer
+        ref={playerRef}
+        tmdbId={Number(id)}
+        kind="tv"
+        title={show.name}
+        posterUrl={backdrop}
+        seasons={show.seasons}
+        showPlayButton={false}
       />
 
       {/* ─── Content: Main + Sidebar ─── */}
@@ -280,7 +261,7 @@ export default function TVShowDetailsPage() {
                 ),
                 seasons: (
                   <Box>
-                    <Text fw={600} size="lg" mb="md">Seasons ({show.number_of_seasons})</Text>
+                    {/* Stats cards */}
                     <Group gap="md" mb="xl">
                       <Paper p="md" radius="md" style={{ flex: 1, background: "var(--mantine-color-cineSphereDark-2)", minWidth: 140 }}>
                         <Text size="xs" c="dimmed" tt="uppercase" fw={600}>Total Seasons</Text>
@@ -295,18 +276,25 @@ export default function TVShowDetailsPage() {
                         <Text fw={700} size="xl" mt={4}>{show.in_production ? "Active" : show.status}</Text>
                       </Paper>
                     </Group>
+
                     {networksContent && (
                       <Box mb="xl">
                         <Text size="xs" c="dimmed" tt="uppercase" fw={600} mb="sm">Networks</Text>
                         {networksContent}
                       </Box>
                     )}
-                    {seasonsContent && (
+
+                    {/* Season accordion */}
+                    {show.seasons && show.seasons.filter((s) => s.season_number > 0).length > 0 && (
                       <Box mb="xl">
-                        <Text size="sm" c="dimmed" tt="uppercase" fw={600} mb="sm">All Seasons</Text>
-                        {seasonsContent}
+                        <SeasonEpisodeList
+                          tvId={Number(id)}
+                          seasons={show.seasons}
+                          playerRef={playerRef}
+                        />
                       </Box>
                     )}
+
                     {/* Details */}
                     <Box mb="xl">
                       <Text fw={600} size="lg" mb="sm">Details</Text>
@@ -337,6 +325,7 @@ export default function TVShowDetailsPage() {
                         )}
                       </Box>
                     </Box>
+
                     {show.keywords?.results && show.keywords.results.length > 0 && (
                       <Box mb="xl">
                         <Text fw={600} size="lg" mb="sm">Keywords</Text>
@@ -349,6 +338,7 @@ export default function TVShowDetailsPage() {
                         </Group>
                       </Box>
                     )}
+
                     {watchProvidersContent && (
                       <Box mb="xl">
                         <Text fw={600} size="lg" mb="sm">Where to Watch</Text>

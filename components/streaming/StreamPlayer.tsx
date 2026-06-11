@@ -1,13 +1,18 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from "react";
 import {
   Box,
   Text,
 } from "@mantine/core";
 import { motion, AnimatePresence } from "framer-motion";
 import { getStreamingConfig } from "@/lib/streaming/config";
+import { useTVSeasonEpisodes } from "@/lib/queries/tv";
 import type { TMDBTVSeason } from "@/lib/tmdb/types";
+
+export interface StreamPlayerHandle {
+  open: (seasonNum?: number, episodeNum?: number) => void;
+}
 
 const FALLBACK_TIMEOUT = 8_000;
 
@@ -17,9 +22,10 @@ interface StreamPlayerProps {
   title?: string;
   posterUrl?: string | null;
   seasons?: TMDBTVSeason[];
+  showPlayButton?: boolean;
 }
 
-export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: StreamPlayerProps) {
+export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons, showPlayButton = true }: StreamPlayerProps, ref) {
   const config = getStreamingConfig();
   const [activeIndex, setActiveIndex] = useState(0);
   const [season, setSeason] = useState(
@@ -31,6 +37,11 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [allFailed, setAllFailed] = useState(false);
+
+  const { data: seasonDetail } = useTVSeasonEpisodes(
+    kind === "tv" ? tmdbId : 0,
+    kind === "tv" ? season : 0,
+  );
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const fallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -134,6 +145,34 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
     return () => clearFallback();
   }, [clearFallback]);
 
+  useImperativeHandle(ref, () => ({
+    open: (seasonNum?: number, episodeNum?: number) => {
+      if (seasonNum != null) setSeason(seasonNum);
+      if (episodeNum != null) setEpisode(episodeNum);
+      setActiveIndex(0);
+      setAllFailed(false);
+      setLoading(true);
+      loadingRef.current = true;
+      const p = config.providers[0];
+      const src =
+        kind === "movie"
+          ? p.movieUrl(tmdbId)
+          : p.tvUrl(tmdbId, seasonNum ?? season, episodeNum ?? episode);
+      setOpen(true);
+      Promise.resolve().then(() => {
+        if (iframeRef.current) {
+          iframeRef.current.src = src;
+        }
+        clearFallback();
+        fallbackRef.current = setTimeout(() => {
+          if (loadingRef.current) {
+            tryProvider(1);
+          }
+        }, FALLBACK_TIMEOUT);
+      });
+    },
+  }), [config.providers, kind, tmdbId, season, episode, clearFallback, tryProvider]);
+
   if (!config.enabled || config.providers.length === 0) return null;
 
   const currentProvider = config.providers[activeIndex] ?? config.providers[0];
@@ -154,10 +193,11 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
       label: `S${s.season_number}`,
     }));
 
-  const episodeOptions = Array.from({ length: maxEpisode }, (_, i) => ({
-    value: String(i + 1),
-    label: `Ep ${i + 1}`,
-  }));
+  const episodeOptions = (seasonDetail?.episodes ?? Array.from({ length: maxEpisode }, (_, i) => ({ episode_number: i + 1, name: `Ep ${i + 1}` })))
+    .map((ep) => ({
+      value: String(ep.episode_number),
+      label: `Ep ${ep.episode_number} — ${ep.name}`,
+    }));
 
   const hasSeasonPicker = kind === "tv" && seasonOptions.length > 0;
   const hasMultipleProviders = config.providers.length > 1;
@@ -170,6 +210,7 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
   return (
     <>
       {/* Play button */}
+      {showPlayButton && (
       <Box
         component="button"
         onClick={handleOpen}
@@ -204,6 +245,7 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
         </svg>
         Play
       </Box>
+      )}
 
       {/* Modal overlay */}
       <AnimatePresence>
@@ -512,4 +554,4 @@ export function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons }: Stream
       </AnimatePresence>
     </>
   );
-}
+});

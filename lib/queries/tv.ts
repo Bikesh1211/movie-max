@@ -1,6 +1,9 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api } from "./client";
-import type { TMDBTVListItem } from "@/lib/tmdb/types";
+import type {
+  TMDBTVListItem,
+  TMDBTVSeasonDetail,
+} from "@/lib/tmdb/types";
 
 const BASE = "/api/tv";
 
@@ -11,6 +14,9 @@ export const tvKeys = {
     [...tvKeys.lists(), params] as const,
   details: () => [...tvKeys.all, "detail"] as const,
   detail: (id: number) => [...tvKeys.details(), id] as const,
+  seasons: () => [...tvKeys.all, "season"] as const,
+  season: (tvId: number, seasonNumber: number) =>
+    [...tvKeys.seasons(), tvId, seasonNumber] as const,
 };
 
 export interface TVListParams {
@@ -47,5 +53,18 @@ export function useTVDetail(id: number) {
     queryFn: () => api<{ data: unknown }>(`${BASE}/${id}`),
     select: (res) => res.data,
     staleTime: Infinity,
+  });
+}
+
+export function useTVSeasonEpisodes(tvId: number, seasonNumber: number) {
+  return useQuery({
+    queryKey: tvKeys.season(tvId, seasonNumber),
+    queryFn: () =>
+      api<{ data: TMDBTVSeasonDetail }>(
+        `${BASE}/${tvId}/season/${seasonNumber}`,
+      ),
+    select: (res) => res.data,
+    staleTime: 300_000,
+    enabled: seasonNumber > 0,
   });
 }

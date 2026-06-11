@@ -63,6 +63,8 @@ interface MovieHeroProps {
     progress: number;
     remaining: string;
   } | null;
+
+  onPlayClick?: () => void;
 }
 
 const QUALITY_MAP: Record<string, QualityBadge[]> = {
@@ -104,6 +106,7 @@ export function MovieHero({
   isFavorited,
   isInWatchlist,
   continueWatching,
+  onPlayClick,
 }: MovieHeroProps) {
   const [showTrailer, setShowTrailer] = useState(false);
   const [backdropError, setBackdropError] = useState(false);
@@ -485,13 +488,50 @@ export function MovieHero({
                   transition={{ duration: 0.5, delay: 0.3 }}
                 >
                   <Group mt="lg" gap="sm">
-                    <StreamPlayer
-                      tmdbId={tmdbId}
-                      kind={kind}
-                      title={title}
-                      posterUrl={backdropUrl}
-                      seasons={seasons}
-                    />
+                    {onPlayClick ? (
+                      <Box
+                        component="button"
+                        onClick={onPlayClick}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 12,
+                          padding: "14px 36px",
+                          border: "none",
+                          borderRadius: 12,
+                          cursor: "pointer",
+                          background: "linear-gradient(135deg, #7c3aed, #a855f7)",
+                          boxShadow: "0 4px 24px rgba(124,58,237,0.4)",
+                          color: "white",
+                          fontFamily: "inherit",
+                          fontSize: 16,
+                          fontWeight: 600,
+                          outline: "none",
+                          transition: "box-shadow 0.2s, transform 0.15s",
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.boxShadow = "0 6px 32px rgba(124,58,237,0.55)";
+                          e.currentTarget.style.transform = "translateY(-2px)";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.boxShadow = "0 4px 24px rgba(124,58,237,0.4)";
+                          e.currentTarget.style.transform = "none";
+                        }}
+                      >
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="white">
+                          <path d="M8 5v14l11-7z" />
+                        </svg>
+                        Play
+                      </Box>
+                    ) : (
+                      <StreamPlayer
+                        tmdbId={tmdbId}
+                        kind={kind}
+                        title={title}
+                        posterUrl={backdropUrl}
+                        seasons={seasons}
+                      />
+                    )}
 
                     {trailerKey && (
                       <Button
