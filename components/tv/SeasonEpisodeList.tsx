@@ -22,6 +22,7 @@ interface SeasonEpisodeListProps {
   tvId: number;
   seasons: TMDBTVSeason[];
   playerRef: React.RefObject<StreamPlayerHandle | null>;
+  onEpisodeWatch?: (seasonNum: number, episodeNum: number) => void;
 }
 
 function formatRuntime(minutes: number | null): string {
@@ -32,7 +33,7 @@ function formatRuntime(minutes: number | null): string {
   return `${h}h ${m}m`;
 }
 
-export function SeasonEpisodeList({ tvId, seasons, playerRef }: SeasonEpisodeListProps) {
+export function SeasonEpisodeList({ tvId, seasons, playerRef, onEpisodeWatch }: SeasonEpisodeListProps) {
   const [expandedSeason, setExpandedSeason] = useState<number | null>(null);
 
   const visibleSeasons = seasons.filter((s) => s.season_number > 0);
@@ -53,6 +54,7 @@ export function SeasonEpisodeList({ tvId, seasons, playerRef }: SeasonEpisodeLis
               setExpandedSeason(isExpanded ? null : season.season_number)
             }
             playerRef={playerRef}
+            onEpisodeWatch={onEpisodeWatch}
           />
         );
       })}
@@ -66,12 +68,14 @@ function SeasonCard({
   isExpanded,
   onToggle,
   playerRef,
+  onEpisodeWatch,
 }: {
   season: TMDBTVSeason;
   tvId: number;
   isExpanded: boolean;
   onToggle: () => void;
   playerRef: React.RefObject<StreamPlayerHandle | null>;
+  onEpisodeWatch?: (seasonNum: number, episodeNum: number) => void;
 }) {
   const { data: seasonDetail, isLoading } = useTVSeasonEpisodes(
     tvId,
@@ -230,6 +234,7 @@ function SeasonCard({
                     <EpisodeRow
                       episode={ep}
                       playerRef={playerRef}
+                      onEpisodeWatch={onEpisodeWatch}
                     />
                   </motion.div>
                 ))}
@@ -245,9 +250,11 @@ function SeasonCard({
 function EpisodeRow({
   episode,
   playerRef,
+  onEpisodeWatch,
 }: {
   episode: { id: number; name: string; overview: string; still_path: string | null; air_date: string | null; episode_number: number; season_number: number; vote_average: number; runtime: number | null };
   playerRef: React.RefObject<StreamPlayerHandle | null>;
+  onEpisodeWatch?: (seasonNum: number, episodeNum: number) => void;
 }) {
   const stillUrl = tmdbImage.still(episode.still_path, "w300");
   const rating = episode.vote_average > 0 ? episode.vote_average : null;
@@ -266,6 +273,7 @@ function EpisodeRow({
       }}
       onClick={() => {
         playerRef.current?.open(episode.season_number, episode.episode_number);
+        onEpisodeWatch?.(episode.season_number, episode.episode_number);
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.background = "var(--mantine-color-cineSphereDark-3)";

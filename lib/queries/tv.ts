@@ -56,6 +56,34 @@ export function useTVDetail(id: number) {
   });
 }
 
+export interface SimilarTVItem {
+  id: number;
+  title: string;
+  poster_path: string | null;
+  release_date: string;
+  vote_average: number;
+}
+
+export function useSimilarTVShows(id: number) {
+  return useQuery({
+    queryKey: [...tvKeys.detail(id), "similar"],
+    queryFn: () => api<{ data: SimilarTVItem[] }>(`${BASE}/${id}/similar`),
+    select: (res) => res.data,
+    enabled: id > 0,
+    staleTime: 300_000,
+  });
+}
+
+export function useTVRecommendations(id: number) {
+  return useQuery({
+    queryKey: [...tvKeys.detail(id), "recommendations"],
+    queryFn: () => api<{ data: SimilarTVItem[] }>(`${BASE}/${id}/recommendations`),
+    select: (res) => res.data,
+    enabled: id > 0,
+    staleTime: 300_000,
+  });
+}
+
 export function useTVSeasonEpisodes(tvId: number, seasonNumber: number) {
   return useQuery({
     queryKey: tvKeys.season(tvId, seasonNumber),

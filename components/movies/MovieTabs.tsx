@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Box, Group, Text, Badge, Paper, Avatar, Stack, ScrollArea, Image, Button } from "@mantine/core";
+import { Box, Group, Text, Badge, Paper, Avatar, Stack, ScrollArea, Image, Button, ActionIcon } from "@mantine/core";
 import { motion, AnimatePresence } from "framer-motion";
-import { Heart, Star, MessageCircle, ChevronRight } from "lucide-react";
+import { Heart, Star, MessageCircle, ChevronRight, Sparkles, ExternalLink, Camera, MessageSquareText, Lightbulb, Film, ListVideo } from "lucide-react";
 import type { TMDBCastMember, TMDBVideo, TMDBKeyword, TMDBProductionCompany, TMDBMovieImage } from "@/lib/tmdb/types";
 import type { MovieFact } from "@/lib/wikipedia/client";
 import { tmdbImage } from "@/lib/tmdb/client";
@@ -17,25 +17,26 @@ export interface TabSection {
 const defaultTabs: TabSection[] = [
   { id: "overview", label: "Overview" },
   { id: "cast", label: "Cast" },
-  { id: "reviews", label: "Reviews" },
-  { id: "discussions", label: "Discussions" },
-  { id: "media", label: "Media" },
-  { id: "trivia", label: "Trivia" },
-  { id: "recommendations", label: "Recommendations" },
+  { id: "more", label: "More" },
 ];
 
 interface MovieTabsProps {
   tabs?: TabSection[];
   children: Record<string, React.ReactNode>;
   defaultTab?: string;
+  morePills?: { id: string; label: string; icon?: React.ReactNode; count?: number }[];
+  moreContent?: Record<string, React.ReactNode>;
 }
 
 export function MovieTabs({
   tabs = defaultTabs,
   children,
   defaultTab,
+  morePills = [],
+  moreContent = {},
 }: MovieTabsProps) {
   const [activeTab, setActiveTab] = useState(defaultTab || tabs[0]?.id || "");
+  const [activeMorePill, setActiveMorePill] = useState(morePills[0]?.id || "");
 
   return (
     <Box>
@@ -117,7 +118,75 @@ export function MovieTabs({
           exit={{ opacity: 0, y: -12 }}
           transition={{ duration: 0.2, ease: "easeInOut" }}
         >
-          {children[activeTab] || <Text c="dimmed">Nothing here yet</Text>}
+          {activeTab === "more" ? (
+            <Box>
+              {/* Sub-pills */}
+              {morePills.length > 0 && (
+                <Group gap={6} mb="lg" wrap="wrap">
+                  {morePills.map((pill) => {
+                    const isActive = activeMorePill === pill.id;
+                    return (
+                      <Box
+                        key={pill.id}
+                        onClick={() => setActiveMorePill(pill.id)}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "8px 16px",
+                          borderRadius: 100,
+                          cursor: "pointer",
+                          transition: "all 0.2s",
+                          background: isActive
+                            ? "linear-gradient(135deg, rgba(124,58,237,0.15), rgba(168,85,247,0.1))"
+                            : "rgba(255,255,255,0.04)",
+                          border: isActive
+                            ? "1px solid rgba(124,58,237,0.3)"
+                            : "1px solid rgba(255,255,255,0.06)",
+                        }}
+                      >
+                        {pill.icon}
+                        <Text
+                          size="sm"
+                          fw={isActive ? 600 : 400}
+                          c={isActive ? "white" : "rgba(255,255,255,0.6)"}
+                        >
+                          {pill.label}
+                        </Text>
+                        {pill.count !== undefined && (
+                          <Badge
+                            size="xs"
+                            variant={isActive ? "filled" : "outline"}
+                            color={isActive ? "violet" : "gray"}
+                            radius="xl"
+                          >
+                            {pill.count}
+                          </Badge>
+                        )}
+                      </Box>
+                    );
+                  })}
+                </Group>
+              )}
+
+              {/* Sub-pill content */}
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeMorePill}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.15 }}
+                >
+                  {moreContent[activeMorePill] || (
+                    <Text c="dimmed">Nothing here yet</Text>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </Box>
+          ) : (
+            children[activeTab] || <Text c="dimmed">Nothing here yet</Text>
+          )}
         </motion.div>
       </AnimatePresence>
     </Box>
@@ -317,9 +386,10 @@ export function OverviewTab({
 interface CastTabProps {
   cast: TMDBCastMember[];
   onPersonClick?: (id: number) => void;
+  crew?: { name: string; job: string; id: number; profile_path?: string | null }[];
 }
 
-export function CastTab({ cast, onPersonClick }: CastTabProps) {
+export function CastTab({ cast, onPersonClick, crew }: CastTabProps) {
   if (cast.length === 0) {
     return <Text c="dimmed">No cast information available.</Text>;
   }
@@ -381,6 +451,26 @@ export function CastTab({ cast, onPersonClick }: CastTabProps) {
           </motion.div>
         ))}
       </Box>
+
+      {crew && crew.length > 0 && (
+        <Box mt="xl">
+          <Text fw={600} size="lg" mb="md">Crew</Text>
+          <Group gap="md">
+            {crew.map((c) => (
+              <Paper
+                key={`${c.id}-${c.job}`}
+                p="sm"
+                radius="md"
+                style={{ background: "var(--mantine-color-cineSphereDark-2)", cursor: onPersonClick ? "pointer" : undefined }}
+                onClick={() => onPersonClick?.(c.id)}
+              >
+                <Text size="sm" fw={500}>{c.name}</Text>
+                <Text size="xs" c="dimmed">{c.job}</Text>
+              </Paper>
+            ))}
+          </Group>
+        </Box>
+      )}
     </Box>
   );
 }
@@ -398,7 +488,6 @@ interface ReviewsTabProps {
 export function ReviewsTab({ reviews, writeReview, stats }: ReviewsTabProps) {
   return (
     <Box>
-      {/* Rating breakdown */}
       {stats && (
         <Paper p="lg" radius="md" mb="xl" style={{ background: "var(--mantine-color-cineSphereDark-2)" }}>
           <Group gap="xl" mb="md">
@@ -550,8 +639,6 @@ export function MediaTab({ backdrops, posters, kind, movieId }: MediaTabProps) {
 
   return (
     <Box>
-      <Text fw={600} size="lg" mb="md">Media</Text>
-
       {backdrops.length > 0 && (
         <Box mb="xl">
           <Text size="sm" c="dimmed" mb="sm" tt="uppercase" fw={600}>

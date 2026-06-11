@@ -60,3 +60,31 @@ export function useUpcomingMovies() {
     select: (res) => res.data,
   });
 }
+
+export interface SimilarMovieItem {
+  id: number;
+  title: string;
+  poster_path: string | null;
+  release_date: string;
+  vote_average: number;
+}
+
+export function useSimilarMovies(id: number) {
+  return useQuery({
+    queryKey: [...movieKeys.detail(id), "similar"],
+    queryFn: () => api<{ data: SimilarMovieItem[] }>(`${BASE}/${id}/similar`),
+    select: (res) => res.data,
+    enabled: id > 0,
+    staleTime: 300_000,
+  });
+}
+
+export function useMovieRecommendations(id: number) {
+  return useQuery({
+    queryKey: [...movieKeys.detail(id), "recommendations"],
+    queryFn: () => api<{ data: SimilarMovieItem[] }>(`${BASE}/${id}/recommendations`),
+    select: (res) => res.data,
+    enabled: id > 0,
+    staleTime: 300_000,
+  });
+}

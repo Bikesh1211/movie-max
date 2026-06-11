@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -11,6 +11,7 @@ import {
   ActionIcon,
   Tooltip,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import {
   Play,
   Bookmark,
@@ -19,8 +20,9 @@ import {
   Star,
   ExternalLink,
   ChevronRight,
+  TrendingUp,
 } from "lucide-react";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform, useMotionValue, useSpring } from "framer-motion";
 import { StreamPlayer } from "@/components/streaming/StreamPlayer";
 import { tmdbImage } from "@/lib/tmdb/client";
 import type { TMDBGenre, TMDBTVSeason } from "@/lib/tmdb/types";
@@ -28,6 +30,12 @@ import type { TMDBGenre, TMDBTVSeason } from "@/lib/tmdb/types";
 interface QualityBadge {
   label: string;
   variant: "gradient" | "outline";
+}
+
+interface SmartBadge {
+  label: string;
+  color: string;
+  icon?: React.ReactNode;
 }
 
 interface MovieHeroProps {
@@ -47,6 +55,9 @@ interface MovieHeroProps {
   imdbId?: string | null;
   trailerKey?: string | null;
   qualityBadges?: QualityBadge[];
+  smartBadges?: SmartBadge[];
+  popularity?: number;
+  tmdbScore?: number;
   watchProviders?: Record<string, {
     flatrate?: { provider_name: string; logo_path: string; provider_id: number }[];
     rent?: { provider_name: string; logo_path: string; provider_id: number }[];
@@ -67,21 +78,6 @@ interface MovieHeroProps {
   onPlayClick?: () => void;
 }
 
-const QUALITY_MAP: Record<string, QualityBadge[]> = {
-  high: [
-    { label: "4K UHD", variant: "gradient" },
-    { label: "Dolby Atmos", variant: "outline" },
-    { label: "HDR10", variant: "outline" },
-  ],
-  medium: [
-    { label: "Full HD", variant: "gradient" },
-    { label: "5.1 Surround", variant: "outline" },
-  ],
-  low: [
-    { label: "HD", variant: "gradient" },
-  ],
-};
-
 export function MovieHero({
   tmdbId,
   kind,
@@ -99,6 +95,9 @@ export function MovieHero({
   imdbId,
   trailerKey,
   qualityBadges,
+  smartBadges,
+  popularity,
+  tmdbScore,
   watchProviders,
   onFavorite,
   onWatchlist,
@@ -110,6 +109,8 @@ export function MovieHero({
 }: MovieHeroProps) {
   const [showTrailer, setShowTrailer] = useState(false);
   const [backdropError, setBackdropError] = useState(false);
+  const isMobile = useMediaQuery("(max-width: 62em)");
+  const posterRef = useRef<HTMLDivElement>(null);
   const { scrollY } = useScroll();
 
   const badges = qualityBadges ?? [{ label: "HD", variant: "gradient" }];
@@ -121,6 +122,26 @@ export function MovieHero({
   const infoOpacity = useTransform(scrollY, [0, 400], [1, 0.85]);
 
   const formattedRating = rating > 0 ? rating.toFixed(1) : "—";
+
+  // Poster 3D tilt
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const rotateX = useSpring(useTransform(y, [-0.5, 0.5], [8, -8]), { damping: 20, stiffness: 200 });
+  const rotateY = useSpring(useTransform(x, [-0.5, 0.5], [-8, 8]), { damping: 20, stiffness: 200 });
+
+  function handlePosterMove(e: React.MouseEvent) {
+    if (!posterRef.current || isMobile) return;
+    const rect = posterRef.current.getBoundingClientRect();
+    const xVal = (e.clientX - rect.left) / rect.width - 0.5;
+    const yVal = (e.clientY - rect.top) / rect.height - 0.5;
+    x.set(xVal);
+    y.set(yVal);
+  }
+
+  function handlePosterLeave() {
+    x.set(0);
+    y.set(0);
+  }
 
   function handleShare() {
     if (navigator.share) {
@@ -137,48 +158,81 @@ export function MovieHero({
         style={{
           position: "relative",
           width: "100%",
-          height: "85vh",
-          minHeight: 560,
-          maxHeight: 960,
+          height: isMobile ? "70vh" : "85vh",
+          minHeight: isMobile ? 480 : 560,
+          maxHeight: isMobile ? 700 : 960,
           overflow: "hidden",
           willChange: "transform",
         }}
       >
-        {/* Animated backdrop with parallax */}
-        <motion.div
-          style={{
-            position: "absolute",
-            inset: 0,
-            scale: backdropScale,
-            opacity: backdropOpacity,
-            filter: useTransform(backdropBlur, (v) => `blur(${v}px)`),
-            willChange: "transform, opacity",
-          }}
-        >
-          {backdropUrl && !backdropError ? (
-            <Box
-              component="img"
-              src={backdropUrl}
-              alt={title}
-              loading="lazy"
-              onError={() => setBackdropError(true)}
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                display: "block",
-              }}
-            />
-          ) : (
-            <Box
-              style={{
-                width: "100%",
-                height: "100%",
-                background: "linear-gradient(135deg, var(--mantine-color-cineSphereDark-0) 0%, var(--mantine-color-cineSphereDark-2) 100%)",
-              }}
-            />
-          )}
-        </motion.div>
+        {/* Animated backdrop with parallax (desktop only) */}
+        {!isMobile ? (
+          <motion.div
+            style={{
+              position: "absolute",
+              inset: 0,
+              scale: backdropScale,
+              opacity: backdropOpacity,
+              filter: useTransform(backdropBlur, (v) => `blur(${v}px)`),
+              willChange: "transform, opacity",
+            }}
+          >
+            {backdropUrl && !backdropError ? (
+              <Box
+                component="img"
+                src={backdropUrl}
+                alt={title}
+                loading="lazy"
+                onError={() => setBackdropError(true)}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                }}
+              />
+            ) : (
+              <Box
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  background: "linear-gradient(135deg, var(--mantine-color-cineSphereDark-0) 0%, var(--mantine-color-cineSphereDark-2) 100%)",
+                }}
+              />
+            )}
+          </motion.div>
+        ) : (
+          <Box
+            style={{
+              position: "absolute",
+              inset: 0,
+            }}
+          >
+            {backdropUrl && !backdropError ? (
+              <Box
+                component="img"
+                src={backdropUrl}
+                alt={title}
+                loading="lazy"
+                onError={() => setBackdropError(true)}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  display: "block",
+                }}
+              />
+            ) : (
+              <Box
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  background: "linear-gradient(135deg, var(--mantine-color-cineSphereDark-0) 0%, var(--mantine-color-cineSphereDark-2) 100%)",
+                }}
+              />
+            )}
+          </Box>
+        )}
 
         {/* Gradient overlays */}
         <Box
@@ -249,6 +303,24 @@ export function MovieHero({
                 </Badge>
               )
             )}
+            {/* Smart badges */}
+            {smartBadges?.slice(0, isMobile ? 2 : 3).map((b) => (
+              <Badge
+                key={b.label}
+                variant="filled"
+                radius="sm"
+                size="sm"
+                style={{
+                  background: b.color,
+                  color: "#fff",
+                  fontWeight: 600,
+                  letterSpacing: "0.03em",
+                }}
+                leftSection={b.icon}
+              >
+                {b.label}
+              </Badge>
+            ))}
           </Group>
         </Box>
 
@@ -299,46 +371,49 @@ export function MovieHero({
             bottom: 0,
             left: 0,
             right: 0,
-            padding: "24px 24px 48px",
-            y: infoY,
-            opacity: infoOpacity,
+            padding: isMobile ? "16px 16px 32px" : "24px 24px 48px",
+            y: isMobile ? 0 : infoY,
+            opacity: isMobile ? 1 : infoOpacity,
           }}
         >
           <Box maw={1280} mx="auto">
             <div
               style={{
                 display: "flex",
-                gap: 28,
+                gap: isMobile ? 16 : 28,
                 alignItems: "flex-end",
               }}
             >
-              {/* Poster */}
+              {/* Poster with 3D tilt */}
               {posterUrl && (
                 <motion.div
                   initial={{ opacity: 0, y: 30 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.6, ease: "easeOut" }}
-                  style={{ flexShrink: 0 }}
+                  style={{
+                    flexShrink: 0,
+                    perspective: 800,
+                    display: isMobile ? "none" : "block",
+                  }}
                 >
-                  <Box
-                    visibleFrom="sm"
+                  <motion.div
+                    ref={posterRef}
+                    onMouseMove={handlePosterMove}
+                    onMouseLeave={handlePosterLeave}
                     style={{
-                      flexShrink: 0,
-                      width: 200,
-                      height: 300,
+                      rotateX,
+                      rotateY,
+                      width: isMobile ? 120 : 200,
+                      height: isMobile ? 180 : 300,
                       borderRadius: 14,
                       overflow: "hidden",
                       boxShadow: "0 16px 48px rgba(0,0,0,0.7)",
                       border: "1px solid rgba(255,255,255,0.06)",
-                      transition: "transform 0.3s ease, box-shadow 0.3s ease",
+                      transition: "box-shadow 0.3s ease",
+                      cursor: "pointer",
                     }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = "translateY(-4px) scale(1.02)";
-                      e.currentTarget.style.boxShadow = "0 20px 60px rgba(0,0,0,0.8)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = "";
-                      e.currentTarget.style.boxShadow = "";
+                    whileHover={{
+                      boxShadow: "0 20px 60px rgba(0,0,0,0.8)",
                     }}
                   >
                     <Box
@@ -349,9 +424,10 @@ export function MovieHero({
                         width: "100%",
                         height: "100%",
                         objectFit: "cover",
+                        pointerEvents: "none",
                       }}
                     />
-                  </Box>
+                  </motion.div>
                 </motion.div>
               )}
 
@@ -365,10 +441,11 @@ export function MovieHero({
                     order={1}
                     style={{
                       fontFamily: "var(--font-display)",
-                      fontSize: "clamp(28px, 4vw, 52px)",
+                      fontSize: isMobile ? "clamp(22px, 6vw, 32px)" : "clamp(28px, 4vw, 52px)",
                       lineHeight: 1.08,
                       textShadow: "0 2px 16px rgba(0,0,0,0.5)",
                       letterSpacing: "-0.01em",
+                      textAlign: isMobile ? "center" : "left",
                     }}
                   >
                     {title}
@@ -380,8 +457,8 @@ export function MovieHero({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: 0.2 }}
                 >
-                  {/* Metadata row */}
-                  <Group gap="xs" mt={10}>
+                  {/* Metadata row — inline chips */}
+                  <Group gap="xs" mt={10} justify={isMobile ? "center" : "flex-start"}>
                     <Text size="sm" fw={600} c="white">
                       {year}
                     </Text>
@@ -419,10 +496,47 @@ export function MovieHero({
                       <Text size="sm" fw={700} c="white">
                         {formattedRating}
                       </Text>
-                      <Text size="xs" c="dimmed">
-                        / 10
-                      </Text>
+                      <Text size="xs" c="dimmed">/ 10</Text>
                     </Group>
+                    {tmdbScore && (
+                      <>
+                        <Text size="sm" c="dimmed">·</Text>
+                        <Badge
+                          variant="light"
+                          size="sm"
+                          radius="sm"
+                          color="violet"
+                          style={{
+                            background: "rgba(124,58,237,0.12)",
+                            color: "rgba(196,181,253,0.95)",
+                            border: "1px solid rgba(124,58,237,0.18)",
+                            fontWeight: 500,
+                          }}
+                        >
+                          TMDb {tmdbScore.toFixed(0)}%
+                        </Badge>
+                      </>
+                    )}
+                    {popularity && popularity > 0 && (
+                      <>
+                        <Text size="sm" c="dimmed">·</Text>
+                        <Badge
+                          variant="light"
+                          size="sm"
+                          radius="sm"
+                          color="orange"
+                          style={{
+                            background: "rgba(234,88,12,0.1)",
+                            color: "rgba(251,146,60,0.95)",
+                            border: "1px solid rgba(234,88,12,0.18)",
+                            fontWeight: 500,
+                          }}
+                          leftSection={<TrendingUp size={10} />}
+                        >
+                          #{Math.round(popularity)}
+                        </Badge>
+                      </>
+                    )}
                     {imdbId && (
                       <>
                         <Text size="sm" c="dimmed">·</Text>
@@ -441,7 +555,7 @@ export function MovieHero({
 
                   {/* Genre badges */}
                   {genres && genres.length > 0 && (
-                    <Group gap={6} mt={10}>
+                    <Group gap={6} mt={10} justify={isMobile ? "center" : "flex-start"}>
                       {genres.map((g) => (
                         <Badge
                           key={g.id}
@@ -469,6 +583,7 @@ export function MovieHero({
                       c="rgba(255,255,255,0.55)"
                       mt={8}
                       fs="italic"
+                      ta={isMobile ? "center" : "left"}
                       style={{
                         textShadow: "0 1px 4px rgba(0,0,0,0.4)",
                         maxWidth: 600,
@@ -487,7 +602,7 @@ export function MovieHero({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: 0.3 }}
                 >
-                  <Group mt="lg" gap="sm">
+                  <Group mt="lg" gap="sm" justify={isMobile ? "center" : "flex-start"}>
                     {onPlayClick ? (
                       <Box
                         component="button"
@@ -504,7 +619,7 @@ export function MovieHero({
                           boxShadow: "0 4px 24px rgba(124,58,237,0.4)",
                           color: "white",
                           fontFamily: "inherit",
-                          fontSize: 16,
+                          fontSize: isMobile ? 14 : 16,
                           fontWeight: 600,
                           outline: "none",
                           transition: "box-shadow 0.2s, transform 0.15s",
@@ -536,16 +651,16 @@ export function MovieHero({
                     {trailerKey && (
                       <Button
                         variant="outline"
-                        size="lg"
+                        size={isMobile ? "md" : "lg"}
                         radius="md"
                         style={{
                           borderColor: "rgba(255,255,255,0.2)",
                           color: "white",
                           fontWeight: 600,
-                          fontSize: 14,
+                          fontSize: isMobile ? 12 : 14,
                           transition: "border-color 0.2s, background 0.2s",
                         }}
-                        leftSection={<Play size={18} />}
+                        leftSection={<Play size={isMobile ? 14 : 18} />}
                         onClick={() => setShowTrailer(true)}
                         onMouseEnter={(e) => {
                           e.currentTarget.style.borderColor = "rgba(255,255,255,0.4)";
@@ -560,77 +675,81 @@ export function MovieHero({
                       </Button>
                     )}
 
-                    <Tooltip label={isInWatchlist ? "Remove from Watchlist" : "Add to Watchlist"}>
-                      <ActionIcon
-                        variant={isInWatchlist ? "filled" : "subtle"}
-                        color={isInWatchlist ? "violet" : "gray"}
-                        size="lg"
-                        radius="xl"
-                        onClick={onWatchlist}
-                        style={{
-                          background: isInWatchlist ? undefined : "rgba(255,255,255,0.08)",
-                          backdropFilter: "blur(8px)",
-                          WebkitBackdropFilter: "blur(8px)",
-                          width: 44,
-                          height: 44,
-                          transition: "transform 0.15s",
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.transform = ""; }}
-                      >
-                        <Bookmark
-                          size={18}
-                          fill={isInWatchlist ? "currentColor" : "none"}
-                        />
-                      </ActionIcon>
-                    </Tooltip>
+                    {!isMobile && (
+                      <>
+                        <Tooltip label={isInWatchlist ? "Remove from Watchlist" : "Add to Watchlist"}>
+                          <ActionIcon
+                            variant={isInWatchlist ? "filled" : "subtle"}
+                            color={isInWatchlist ? "violet" : "gray"}
+                            size="lg"
+                            radius="xl"
+                            onClick={onWatchlist}
+                            style={{
+                              background: isInWatchlist ? undefined : "rgba(255,255,255,0.08)",
+                              backdropFilter: "blur(8px)",
+                              WebkitBackdropFilter: "blur(8px)",
+                              width: 44,
+                              height: 44,
+                              transition: "transform 0.15s",
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.transform = ""; }}
+                          >
+                            <Bookmark
+                              size={18}
+                              fill={isInWatchlist ? "currentColor" : "none"}
+                            />
+                          </ActionIcon>
+                        </Tooltip>
 
-                    <Tooltip label={isFavorited ? "Remove from Favorites" : "Add to Favorites"}>
-                      <ActionIcon
-                        variant={isFavorited ? "filled" : "subtle"}
-                        color={isFavorited ? "red" : "gray"}
-                        size="lg"
-                        radius="xl"
-                        onClick={onFavorite}
-                        style={{
-                          background: isFavorited ? undefined : "rgba(255,255,255,0.08)",
-                          backdropFilter: "blur(8px)",
-                          WebkitBackdropFilter: "blur(8px)",
-                          width: 44,
-                          height: 44,
-                          transition: "transform 0.15s",
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.transform = ""; }}
-                      >
-                        <Heart
-                          size={18}
-                          fill={isFavorited ? "currentColor" : "none"}
-                        />
-                      </ActionIcon>
-                    </Tooltip>
+                        <Tooltip label={isFavorited ? "Remove from Favorites" : "Add to Favorites"}>
+                          <ActionIcon
+                            variant={isFavorited ? "filled" : "subtle"}
+                            color={isFavorited ? "red" : "gray"}
+                            size="lg"
+                            radius="xl"
+                            onClick={onFavorite}
+                            style={{
+                              background: isFavorited ? undefined : "rgba(255,255,255,0.08)",
+                              backdropFilter: "blur(8px)",
+                              WebkitBackdropFilter: "blur(8px)",
+                              width: 44,
+                              height: 44,
+                              transition: "transform 0.15s",
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.transform = ""; }}
+                          >
+                            <Heart
+                              size={18}
+                              fill={isFavorited ? "currentColor" : "none"}
+                            />
+                          </ActionIcon>
+                        </Tooltip>
 
-                    <Tooltip label="Share">
-                      <ActionIcon
-                        variant="subtle"
-                        color="gray"
-                        size="lg"
-                        radius="xl"
-                        onClick={handleShare}
-                        style={{
-                          background: "rgba(255,255,255,0.08)",
-                          backdropFilter: "blur(8px)",
-                          WebkitBackdropFilter: "blur(8px)",
-                          width: 44,
-                          height: 44,
-                          transition: "transform 0.15s",
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.transform = ""; }}
-                      >
-                        <Share2 size={18} />
-                      </ActionIcon>
-                    </Tooltip>
+                        <Tooltip label="Share">
+                          <ActionIcon
+                            variant="subtle"
+                            color="gray"
+                            size="lg"
+                            radius="xl"
+                            onClick={handleShare}
+                            style={{
+                              background: "rgba(255,255,255,0.08)",
+                              backdropFilter: "blur(8px)",
+                              WebkitBackdropFilter: "blur(8px)",
+                              width: 44,
+                              height: 44,
+                              transition: "transform 0.15s",
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.transform = "scale(1.1)"; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.transform = ""; }}
+                          >
+                            <Share2 size={18} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </>
+                    )}
                   </Group>
                 </motion.div>
 
@@ -647,7 +766,7 @@ export function MovieHero({
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.4, delay: 0.35 }}
                     >
-                      <Group gap="sm" mt="md">
+                      <Group gap="sm" mt="md" justify={isMobile ? "center" : "flex-start"}>
                         {topTwo.map((p) => (
                           <Box
                             key={p.provider_id}
@@ -739,6 +858,7 @@ export function MovieHero({
                   >
                     <Box
                       mt="sm"
+                      mx={isMobile ? "auto" : undefined}
                       style={{
                         maxWidth: 400,
                         background: "rgba(255,255,255,0.05)",

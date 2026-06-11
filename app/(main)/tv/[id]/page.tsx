@@ -1,23 +1,27 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import type { StreamPlayerHandle } from "@/components/streaming/StreamPlayer";
 import {
   Badge,
   Box,
+  Button,
   Group,
   Image,
+  ActionIcon,
   Paper,
   Stack,
   Text,
   Tooltip,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useQuery } from "@tanstack/react-query";
+import { Play, Star, Share2, Heart, MessageCircle, Camera } from "lucide-react";
 
 import { tmdbImage } from "@/lib/tmdb/client";
 import { api } from "@/lib/queries/client";
-import { useTVDetail } from "@/lib/queries/tv";
+import { useTVDetail, useSimilarTVShows, useTVRecommendations } from "@/lib/queries/tv";
 import type {
   TMDBTVShow,
   TMDBMovieImage,
@@ -27,11 +31,39 @@ import { StreamPlayer } from "@/components/streaming/StreamPlayer";
 import { SeasonEpisodeList } from "@/components/tv/SeasonEpisodeList";
 import { EpisodePicker } from "@/components/tv/EpisodePicker";
 import { MovieHero } from "@/components/movies/MovieHero";
-import { MovieTabs, OverviewTab, CastTab, MediaTab, DiscussionsTab } from "@/components/movies/MovieTabs";
+import { MovieTabs, OverviewTab, CastTab, DiscussionsTab, MediaTab } from "@/components/movies/MovieTabs";
 import { RightSidebar } from "@/components/movies/RightSidebar";
 import { SimilarMoviesRow } from "@/components/movies/SimilarMoviesRow";
 import { WatchPartyCreate } from "@/components/movies/WatchPartyCreate";
 import { getSidebarStats, getCommunityPosts } from "@/lib/mock-data";
+
+interface ContinueWatchingData {
+  season: number;
+  episode: number;
+  progress: number;
+  remaining: string;
+  timestamp: number;
+}
+
+const CW_KEY_PREFIX = "cw_tv_";
+
+function getContinueWatching(tvId: number): ContinueWatchingData | null {
+  try {
+    const raw = localStorage.getItem(`${CW_KEY_PREFIX}${tvId}`);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function setContinueWatching(tvId: number, data: ContinueWatchingData) {
+  try {
+    localStorage.setItem(`${CW_KEY_PREFIX}${tvId}`, JSON.stringify(data));
+  } catch {
+    // silent
+  }
+}
 
 function formatRuntime(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -54,9 +86,15 @@ function SkeletonBar({ width }: { width: number }) {
 
 export default function TVShowDetailsPage() {
   const { id } = useParams<{ id: string }>();
+  const tvId = Number(id);
   const playerRef = useRef<StreamPlayerHandle | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const { data: showData, isLoading: loading } = useTVDetail(Number(id));
+  const [isFavorited, setIsFavorited] = useState(false);
+  const isMobile = useMediaQuery("(max-width: 62em)");
+
+  const { data: showData, isLoading: loading } = useTVDetail(tvId);
+  const { data: similarTV } = useSimilarTVShows(tvId);
+  const { data: tvRecommendations } = useTVRecommendations(tvId);
   const { data: imagesData } = useQuery({
     queryKey: ["tv-images", id],
     queryFn: () =>
@@ -69,6 +107,32 @@ export default function TVShowDetailsPage() {
   const show = showData as TMDBTVShow | null;
   const backdrops = imagesData?.backdrops ?? [];
   const posters = imagesData?.posters ?? [];
+
+  const continueWatching = getContinueWatching(tvId);
+
+  const handlePlayClick = useCallback(() => {
+    setPickerOpen(true);
+  }, []);
+
+  const handleEpisodeWatch = useCallback((seasonNum: number, episodeNum: number) => {
+    const totalEp = show?.seasons?.find((s) => s.season_number === seasonNum)?.episode_count ?? 1;
+    const progress = Math.round((episodeNum / totalEp) * 100);
+    setContinueWatching(tvId, {
+      season: seasonNum,
+      episode: episodeNum,
+      progress,
+      remaining: `${totalEp - episodeNum} ep left`,
+      timestamp: Date.now(),
+    });
+  }, [tvId, show]);
+
+  const handleShare = useCallback(() => {
+    if (navigator.share) {
+      navigator.share({ title: show?.name, url: window.location.href }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(window.location.href).catch(() => {});
+    }
+  }, [show?.name]);
 
   if (loading) {
     return (
@@ -167,11 +231,16 @@ export default function TVShowDetailsPage() {
     </Group>
   ) : null;
 
+  const smartBadges = [
+    ...(show.vote_average >= 7 ? [{ label: "Top Rated", color: "linear-gradient(135deg, #f59e0b, #ef4444)", icon: <Star size={10} fill="white" /> }] : []),
+    ...(show.status === "Returning Series" ? [{ label: "Ongoing", color: "rgba(34,197,94,0.8)" }] : []),
+  ];
+
   return (
     <Box>
       {/* ─── Premium Cinematic Hero ─── */}
       <MovieHero
-        tmdbId={Number(id)}
+        tmdbId={tvId}
         kind="tv"
         title={show.name}
         backdropUrl={backdrop}
@@ -185,7 +254,16 @@ export default function TVShowDetailsPage() {
         seasons={show.seasons}
         trailerKey={trailerKey}
         watchProviders={show.watchProviders as any}
-        onPlayClick={() => setPickerOpen(true)}
+        onPlayClick={handlePlayClick}
+        smartBadges={smartBadges}
+        tmdbScore={show.vote_average ? Math.round(show.vote_average * 10) : undefined}
+        continueWatching={continueWatching ? {
+          progress: continueWatching.progress,
+          remaining: continueWatching.remaining,
+        } : null}
+        isFavorited={isFavorited}
+        onFavorite={() => setIsFavorited((v) => !v)}
+        onShare={handleShare}
       />
 
       {/* ─── Episode Picker ─── */}
@@ -193,17 +271,17 @@ export default function TVShowDetailsPage() {
         <EpisodePicker
           opened={pickerOpen}
           onClose={() => setPickerOpen(false)}
-          tvId={Number(id)}
+          tvId={tvId}
           seasons={show.seasons}
           showName={show.name}
           playerRef={playerRef}
         />
       )}
 
-      {/* ─── Stream Player (rendered at page level, no duplicate button) ─── */}
+      {/* ─── Stream Player (page-level, no duplicate button) ─── */}
       <StreamPlayer
         ref={playerRef}
-        tmdbId={Number(id)}
+        tmdbId={tvId}
         kind="tv"
         title={show.name}
         posterUrl={backdrop}
@@ -218,7 +296,7 @@ export default function TVShowDetailsPage() {
           <Box style={{ flex: 1, minWidth: 0 }}>
             {/* Watch Party */}
             <WatchPartyCreate
-              movieTvId={Number(id)}
+              movieTvId={tvId}
               kind="tv"
               title={show.name}
             />
@@ -226,7 +304,7 @@ export default function TVShowDetailsPage() {
             {/* Trailers */}
             {!loading && show?.videos && show.videos.length > 0 && (
               <Box mb="xl">
-                <MovieVideos movieId={Number(id)} videos={show.videos} compact />
+                <MovieVideos movieId={tvId} videos={show.videos} compact />
               </Box>
             )}
 
@@ -236,9 +314,25 @@ export default function TVShowDetailsPage() {
                 { id: "overview", label: "Overview" },
                 { id: "cast", label: "Cast", count: allCast.length },
                 { id: "seasons", label: "Seasons", count: show.seasons?.filter((s) => s.season_number > 0).length },
-                { id: "discussions", label: "Discussions", count: communityPosts.length },
-                { id: "media", label: "Media", count: backdrops.length + posters.length },
+                { id: "more", label: "More" },
               ]}
+              morePills={[
+                { id: "discussions", label: "Discussions", icon: <MessageCircle size={14} />, count: communityPosts.length },
+                { id: "media", label: "Media", icon: <Camera size={14} />, count: backdrops.length + posters.length },
+              ]}
+              moreContent={{
+                discussions: (
+                  <DiscussionsTab discussions={communityPosts} />
+                ),
+                media: (
+                  <MediaTab
+                    backdrops={backdrops}
+                    posters={posters}
+                    kind="tv"
+                    movieId={tvId}
+                  />
+                ),
+              }}
             >
               {{
                 overview: (
@@ -257,6 +351,7 @@ export default function TVShowDetailsPage() {
                 cast: (
                   <CastTab
                     cast={allCast}
+                    crew={show.created_by?.map((c) => ({ name: c.name, job: "Creator", id: c.id, profile_path: c.profile_path })) ?? []}
                   />
                 ),
                 seasons: (
@@ -288,9 +383,10 @@ export default function TVShowDetailsPage() {
                     {show.seasons && show.seasons.filter((s) => s.season_number > 0).length > 0 && (
                       <Box mb="xl">
                         <SeasonEpisodeList
-                          tvId={Number(id)}
+                          tvId={tvId}
                           seasons={show.seasons}
                           playerRef={playerRef}
+                          onEpisodeWatch={handleEpisodeWatch}
                         />
                       </Box>
                     )}
@@ -347,27 +443,36 @@ export default function TVShowDetailsPage() {
                     )}
                   </Box>
                 ),
-                discussions: (
-                  <DiscussionsTab discussions={communityPosts} />
-                ),
-                media: (
-                  <MediaTab
-                    backdrops={backdrops}
-                    posters={posters}
-                    kind="tv"
-                    movieId={Number(id)}
-                  />
-                ),
               }}
             </MovieTabs>
 
             {/* Similar */}
             <Box mt="xl">
-              <SimilarMoviesRow
-                title="Because You Watched"
-                subtitle={show.name}
-                movies={[]}
-              />
+              {similarTV && similarTV.length > 0 && (
+                <SimilarMoviesRow
+                  title="More Like This"
+                  movies={similarTV.map((s) => ({
+                    id: s.id,
+                    title: s.title,
+                    poster: s.poster_path ? (tmdbImage.poster(s.poster_path, "w342") ?? undefined) : undefined,
+                    rating: s.vote_average,
+                    year: s.release_date?.slice(0, 4) || "—",
+                  }))}
+                />
+              )}
+              {tvRecommendations && tvRecommendations.length > 0 && (
+                <SimilarMoviesRow
+                  title="Because You Watched"
+                  subtitle={show.name}
+                  movies={tvRecommendations.map((s) => ({
+                    id: s.id,
+                    title: s.title,
+                    poster: s.poster_path ? (tmdbImage.poster(s.poster_path, "w342") ?? undefined) : undefined,
+                    rating: s.vote_average,
+                    year: s.release_date?.slice(0, 4) || "—",
+                  }))}
+                />
+              )}
             </Box>
           </Box>
 
@@ -375,10 +480,63 @@ export default function TVShowDetailsPage() {
           <RightSidebar
             stats={sidebarStats}
             genres={show.genres}
+            posts={communityPosts}
+            onShare={handleShare}
           />
         </Group>
       </Box>
 
+      {/* ─── Mobile Sticky Bottom Bar ─── */}
+      {isMobile && (
+        <Box
+          style={{
+            position: "fixed",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            zIndex: 1000,
+            background: "rgba(11,11,15,0.95)",
+            backdropFilter: "blur(16px)",
+            borderTop: "1px solid rgba(255,255,255,0.06)",
+            padding: "10px 16px",
+            paddingBottom: "calc(env(safe-area-inset-bottom, 8px) + 10px)",
+          }}
+        >
+          <Group justify="space-between">
+            <Button
+              variant="gradient"
+              gradient={{ from: "violet", to: "pink" }}
+              radius="md"
+              size="md"
+              style={{ flex: 1, fontWeight: 600 }}
+              leftSection={<Play size={18} fill="white" />}
+              onClick={handlePlayClick}
+            >
+              {continueWatching ? `Resume S${continueWatching.season} E${continueWatching.episode}` : "Play"}
+            </Button>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="xl"
+              radius="xl"
+              onClick={handleShare}
+              style={{ background: "rgba(255,255,255,0.06)", width: 44, height: 44 }}
+            >
+              <Share2 size={18} />
+            </ActionIcon>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="xl"
+              radius="xl"
+              onClick={() => setIsFavorited((v) => !v)}
+              style={{ background: "rgba(255,255,255,0.06)", width: 44, height: 44 }}
+            >
+              <Heart size={18} fill={isFavorited ? "currentColor" : "none"} color={isFavorited ? "var(--mantine-color-red-5)" : undefined} />
+            </ActionIcon>
+          </Group>
+        </Box>
+      )}
     </Box>
   );
 }

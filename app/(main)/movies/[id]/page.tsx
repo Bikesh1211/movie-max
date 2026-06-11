@@ -19,6 +19,7 @@ import {
   Title,
   Tooltip,
 } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import {
   Star,
   Bookmark,
@@ -26,6 +27,13 @@ import {
   ChevronRight,
   ExternalLink,
   Sparkles,
+  Play,
+  Share2,
+  MessageCircle,
+  Camera,
+  Lightbulb,
+  Film,
+  ListVideo,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -47,7 +55,7 @@ import { StreamPlayer } from "@/components/streaming/StreamPlayer";
 import type { TMDBMovieImage } from "@/lib/tmdb/types";
 import { useXp } from "@/components/xp/XpProvider";
 import { NextWatchCard } from "@/components/next-watch/NextWatchCard";
-import { useMovieDetail } from "@/lib/queries/movies";
+import { useMovieDetail, useSimilarMovies, useMovieRecommendations } from "@/lib/queries/movies";
 import { useUserMovieEntry } from "@/lib/queries/diary";
 import { useFriends } from "@/lib/queries/friends";
 import { useAddUserMovie, useDeleteUserMovie, useSubmitReview, useSendRecommendation } from "@/lib/queries/mutations";
@@ -137,6 +145,7 @@ export default function MovieDetailsPage() {
   const router = useRouter();
   const movieId = Number(id);
   const { triggerXpGain } = useXp();
+  const isMobile = useMediaQuery("(max-width: 62em)");
 
   const { data: movie, isLoading: loading } = useMovieDetail(movieId) as {
     data: MovieResponse | undefined;
@@ -149,6 +158,8 @@ export default function MovieDetailsPage() {
       rating: number | null;
     } | undefined;
   };
+  const { data: similarMovies } = useSimilarMovies(movieId);
+  const { data: recommendations } = useMovieRecommendations(movieId);
 
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(true);
@@ -275,6 +286,22 @@ export default function MovieDetailsPage() {
 
   const isPending = addMovieMutation.isPending || deleteMovieMutation.isPending;
   const isRecommending = sendRecommendationMutation.isPending;
+
+  const handleAddToWatchlist = useCallback(() => {
+    if (userEntry) {
+      removeMovieFromList();
+    } else {
+      updateMovieStatus("plan_to_watch");
+    }
+  }, [userEntry, removeMovieFromList, updateMovieStatus]);
+
+  const handleShare = useCallback(() => {
+    if (navigator.share) {
+      navigator.share({ title: movie?.title, url: window.location.href }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(window.location.href).catch(() => {});
+    }
+  }, [movie?.title]);
 
   if (loading) {
     return (
@@ -465,6 +492,12 @@ export default function MovieDetailsPage() {
     <Text size="sm" c="dimmed" mb="xl">No reviews yet. Be the first to share your thoughts!</Text>
   );
 
+  const smartBadges = [
+    ...(certification ? [{ label: certification, color: "rgba(255,255,255,0.15)" }] : []),
+    ...(movie.vote_average >= 7 ? [{ label: "Top Rated", color: "linear-gradient(135deg, #f59e0b, #ef4444)", icon: <Star size={10} fill="white" /> }] : []),
+    ...(movie.popularity > 50 ? [{ label: `Trending #${Math.round(movie.popularity)}`, color: "linear-gradient(135deg, #f97316, #ec4899)", icon: <Sparkles size={10} /> }] : []),
+  ];
+
   return (
     <Box>
       {/* ─── Premium Cinematic Hero ─── */}
@@ -488,13 +521,10 @@ export default function MovieDetailsPage() {
         isFavorited={isFavorited}
         onFavorite={() => setIsFavorited((v) => !v)}
         onWatchlist={() => userEntry ? removeMovieFromList() : updateMovieStatus("plan_to_watch")}
-        onShare={() => {
-          if (navigator.share) {
-            navigator.share({ title: movie.title, url: window.location.href }).catch(() => {});
-          } else {
-            navigator.clipboard.writeText(window.location.href).catch(() => {});
-          }
-        }}
+        onShare={handleShare}
+        smartBadges={smartBadges}
+        popularity={movie.popularity}
+        tmdbScore={movie.vote_average ? Math.round(movie.vote_average * 10) : undefined}
       />
 
       {/* ─── Content: Main + Sidebar ─── */}
@@ -571,39 +601,16 @@ export default function MovieDetailsPage() {
               tabs={[
                 { id: "overview", label: "Overview" },
                 { id: "cast", label: "Cast", count: allCast.length },
-                { id: "reviews", label: "Reviews", count: reviews.length },
-                { id: "discussions", label: "Discussions", count: communityPosts.length },
-                { id: "media", label: "Media", count: backdrops.length + posters.length },
-                { id: "trivia", label: "Trivia", count: facts.length },
-                { id: "recommendations", label: "Recommendations" },
+                { id: "more", label: "More" },
               ]}
-            >
-              {{
-                overview: (
-                  <OverviewTab
-                    overview={movie.overview}
-                    director={director ? { name: director.name, id: director.id } : null}
-                    writerNames={writerNames.slice(0, 3)}
-                    cast={topCast}
-                    budget={hasBudget ? formatCurrency(movie.budget) : undefined}
-                    revenue={hasRevenue ? formatCurrency(movie.revenue) : undefined}
-                    productionCompanies={movie.production_companies}
-                    originalLanguage={movie.original_language?.toUpperCase()}
-                    status={movie.status}
-                    releaseDate={movie.release_date ? new Date(movie.release_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : undefined}
-                    spokenLanguages={movie.spoken_languages?.map((l) => l.english_name).join(", ")}
-                    countries={movie.production_countries?.map((c) => c.name).join(", ")}
-                    popularity={movie.popularity}
-                    keywords={movie.keywords}
-                    watchProviders={watchProvidersContent}
-                  />
-                ),
-                cast: (
-                  <CastTab
-                    cast={allCast}
-                    onPersonClick={(personId) => router.push(`/person/${personId}`)}
-                  />
-                ),
+              morePills={[
+                { id: "reviews", label: "Reviews", icon: <Star size={14} />, count: reviews.length },
+                { id: "discussions", label: "Discussions", icon: <MessageCircle size={14} />, count: communityPosts.length },
+                { id: "media", label: "Media", icon: <Camera size={14} />, count: backdrops.length + posters.length },
+                { id: "trivia", label: "Trivia", icon: <Lightbulb size={14} />, count: facts.length },
+                { id: "recommendations", label: "Recommendations", icon: <Film size={14} /> },
+              ]}
+              moreContent={{
                 reviews: (
                   <ReviewsTab
                     reviews={reviewsContent}
@@ -632,27 +639,40 @@ export default function MovieDetailsPage() {
                 recommendations: (
                   <RecommendationsTab
                     similar={
-                      <Box>
-                        <Text fw={600} size="lg" mb="md">Similar Movies</Text>
-                        <Text c="dimmed" size="sm">
-                          Discover movies similar to {movie.title}. Similarity is based on genre overlap, keywords, and audience preferences.
-                        </Text>
-                        {movie.externalIds?.imdb_id && (
-                          <Button
-                            component="a"
-                            href={`https://www.imdb.com/title/${movie.externalIds.imdb_id}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            variant="outline"
-                            radius="xl"
-                            size="sm"
-                            mt="md"
-                            leftSection={<ExternalLink size={14} />}
-                          >
-                            View on IMDb
-                          </Button>
-                        )}
-                      </Box>
+                      recommendations && recommendations.length > 0 ? (
+                        <SimilarMoviesRow
+                          title="Recommendations"
+                          movies={recommendations.map((m) => ({
+                            id: m.id,
+                            title: m.title,
+                            poster: m.poster_path ? (tmdbImage.poster(m.poster_path, "w342") ?? undefined) : undefined,
+                            rating: m.vote_average,
+                            year: m.release_date?.slice(0, 4) || "—",
+                          }))}
+                        />
+                      ) : (
+                        <Box>
+                          <Text fw={600} size="lg" mb="md">Similar Movies</Text>
+                          <Text c="dimmed" size="sm">
+                            Discover movies similar to {movie.title}. Similarity is based on genre overlap, keywords, and audience preferences.
+                          </Text>
+                          {movie.externalIds?.imdb_id && (
+                            <Button
+                              component="a"
+                              href={`https://www.imdb.com/title/${movie.externalIds.imdb_id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              variant="outline"
+                              radius="xl"
+                              size="sm"
+                              mt="md"
+                              leftSection={<ExternalLink size={14} />}
+                            >
+                              View on IMDb
+                            </Button>
+                          )}
+                        </Box>
+                      )
                     }
                     aiRecs={
                       <Box>
@@ -711,17 +731,54 @@ export default function MovieDetailsPage() {
                   />
                 ),
               }}
+            >
+              {{
+                overview: (
+                  <OverviewTab
+                    overview={movie.overview}
+                    director={director ? { name: director.name, id: director.id } : null}
+                    writerNames={writerNames.slice(0, 3)}
+                    cast={topCast}
+                    budget={hasBudget ? formatCurrency(movie.budget) : undefined}
+                    revenue={hasRevenue ? formatCurrency(movie.revenue) : undefined}
+                    productionCompanies={movie.production_companies}
+                    originalLanguage={movie.original_language?.toUpperCase()}
+                    status={movie.status}
+                    releaseDate={movie.release_date ? new Date(movie.release_date).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : undefined}
+                    spokenLanguages={movie.spoken_languages?.map((l) => l.english_name).join(", ")}
+                    countries={movie.production_countries?.map((c) => c.name).join(", ")}
+                    popularity={movie.popularity}
+                    keywords={movie.keywords}
+                    watchProviders={watchProvidersContent}
+                  />
+                ),
+                cast: (
+                  <CastTab
+                    cast={allCast}
+                    onPersonClick={(personId) => router.push(`/person/${personId}`)}
+                    crew={movie.credits?.crew?.filter((c) => c.job === "Director" || c.job === "Writer" || c.job === "Screenplay")?.slice(0, 5).map((c) => ({ name: c.name, job: c.job, id: c.id, profile_path: c.profile_path }))}
+                  />
+                ),
+              }}
             </MovieTabs>
 
             {/* ─── Similar Movies Rows ─── */}
             <Box mt="xl">
+              {similarMovies && similarMovies.length > 0 && (
+                <SimilarMoviesRow
+                  title="More Like This"
+                  movies={similarMovies.map((m) => ({
+                    id: m.id,
+                    title: m.title,
+                    poster: m.poster_path ? (tmdbImage.poster(m.poster_path, "w342") ?? undefined) : undefined,
+                    rating: m.vote_average,
+                    year: m.release_date?.slice(0, 4) || "—",
+                  }))}
+                />
+              )}
               <SimilarMoviesRow
                 title="Because You Watched"
                 subtitle={movie.title}
-                movies={[]}
-              />
-              <SimilarMoviesRow
-                title="Trending Now"
                 movies={[]}
               />
             </Box>
@@ -731,9 +788,87 @@ export default function MovieDetailsPage() {
           <RightSidebar
             stats={sidebarStats}
             genres={movie.genres}
+            posts={communityPosts}
+            onAddToWatchlist={handleAddToWatchlist}
+            isInWatchlist={!!userEntry}
+            onShare={handleShare}
           />
         </Group>
       </Box>
+
+      {/* ─── Mobile Sticky Bottom Bar ─── */}
+      {isMobile && (
+        <Box
+          style={{
+            position: "fixed",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            zIndex: 1000,
+            background: "rgba(11,11,15,0.95)",
+            backdropFilter: "blur(16px)",
+            borderTop: "1px solid rgba(255,255,255,0.06)",
+            padding: "10px 16px",
+            paddingBottom: "calc(env(safe-area-inset-bottom, 8px) + 10px)",
+          }}
+        >
+          <Group justify="space-between">
+            <Button
+              variant="gradient"
+              gradient={{ from: "violet", to: "pink" }}
+              radius="md"
+              size="md"
+              style={{ flex: 1, fontWeight: 600 }}
+              leftSection={<Play size={18} fill="white" />}
+              onClick={handleAddToWatchlist}
+            >
+              {userEntry ? "In Watchlist" : "Watchlist"}
+            </Button>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="xl"
+              radius="xl"
+              onClick={handleShare}
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                width: 44,
+                height: 44,
+              }}
+            >
+              <Share2 size={18} />
+            </ActionIcon>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="xl"
+              radius="xl"
+              onClick={() => setIsFavorited((v) => !v)}
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                width: 44,
+                height: 44,
+              }}
+            >
+              <Heart size={18} fill={isFavorited ? "currentColor" : "none"} color={isFavorited ? "var(--mantine-color-red-5)" : undefined} />
+            </ActionIcon>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="xl"
+              radius="xl"
+              onClick={openRecommend}
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                width: 44,
+                height: 44,
+              }}
+            >
+              <MessageCircle size={18} />
+            </ActionIcon>
+          </Group>
+        </Box>
+      )}
 
       {/* ─── Recommend Modal ─── */}
       <Modal
