@@ -290,7 +290,7 @@ export default function TVShowDetailsPage() {
       />
 
       {/* ─── Content: Main + Sidebar ─── */}
-      <Box maw={1280} mx="auto" px="md" py="xl">
+      <Box maw={1280} mx="auto" px="md" py="xl" style={{ paddingBottom: isMobile ? "calc(56px + env(safe-area-inset-bottom, 8px) + 80px)" : 0 }}>
         <Group align="flex-start" gap="xl">
           {/* ─── Main Content ─── */}
           <Box style={{ flex: 1, minWidth: 0 }}>
@@ -486,20 +486,20 @@ export default function TVShowDetailsPage() {
         </Group>
       </Box>
 
-      {/* ─── Mobile Sticky Bottom Bar ─── */}
+      {/* ─── Mobile Sticky Bottom Bar (above global MobileNav) ─── */}
       {isMobile && (
         <Box
           style={{
             position: "fixed",
-            bottom: 0,
+            bottom: "calc(56px + env(safe-area-inset-bottom, 8px))",
             left: 0,
             right: 0,
-            zIndex: 1000,
+            zIndex: 900,
             background: "rgba(11,11,15,0.95)",
             backdropFilter: "blur(16px)",
             borderTop: "1px solid rgba(255,255,255,0.06)",
             padding: "10px 16px",
-            paddingBottom: "calc(env(safe-area-inset-bottom, 8px) + 10px)",
+            paddingBottom: "10px",
           }}
         >
           <Group justify="space-between">

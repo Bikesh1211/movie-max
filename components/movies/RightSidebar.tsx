@@ -189,7 +189,7 @@ export function RightSidebar({
   if (isMobile) {
     return (
       <>
-        <Box style={{ position: "fixed", bottom: 80, right: 16, zIndex: 100 }}>
+        <Box style={{ position: "fixed", bottom: "calc(56px + env(safe-area-inset-bottom, 8px) + 80px + 16px)", right: 16, zIndex: 950 }}>
           <ActionIcon
             variant="filled"
             size="xl"

@@ -118,6 +118,7 @@ export function MovieHero({
   const backdropScale = useTransform(scrollY, [0, 600], [1, 1.25]);
   const backdropOpacity = useTransform(scrollY, [0, 500], [1, 0.1]);
   const backdropBlur = useTransform(scrollY, [0, 500], [0, 8]);
+  const backdropFilterValue = useTransform(backdropBlur, (v) => `blur(${v}px)`);
   const infoY = useTransform(scrollY, [0, 400], [0, 100]);
   const infoOpacity = useTransform(scrollY, [0, 400], [1, 0.85]);
 
@@ -158,9 +159,9 @@ export function MovieHero({
         style={{
           position: "relative",
           width: "100%",
-          height: isMobile ? "70vh" : "85vh",
-          minHeight: isMobile ? 480 : 560,
-          maxHeight: isMobile ? 700 : 960,
+          height: isMobile ? "55vh" : "85vh",
+          minHeight: isMobile ? 380 : 560,
+          maxHeight: isMobile ? 600 : 960,
           overflow: "hidden",
           willChange: "transform",
         }}
@@ -173,7 +174,7 @@ export function MovieHero({
               inset: 0,
               scale: backdropScale,
               opacity: backdropOpacity,
-              filter: useTransform(backdropBlur, (v) => `blur(${v}px)`),
+              filter: backdropFilterValue,
               willChange: "transform, opacity",
             }}
           >
