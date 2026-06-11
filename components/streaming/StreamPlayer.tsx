@@ -4,8 +4,10 @@ import { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHand
 import {
   Box,
   Text,
+  Group,
 } from "@mantine/core";
 import { motion, AnimatePresence } from "framer-motion";
+import { ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
 import { getStreamingConfig } from "@/lib/streaming/config";
 import { useTVSeasonEpisodes } from "@/lib/queries/tv";
 import type { TMDBTVSeason } from "@/lib/tmdb/types";
@@ -25,6 +27,82 @@ interface StreamPlayerProps {
   showPlayButton?: boolean;
 }
 
+const pillBase: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+  padding: "6px 12px",
+  borderRadius: 8,
+  border: "1px solid rgba(255,255,255,0.1)",
+  background: "rgba(0,0,0,0.5)",
+  backdropFilter: "blur(8px)",
+  WebkitBackdropFilter: "blur(8px)",
+  color: "white",
+  fontSize: 13,
+  fontWeight: 500,
+  cursor: "pointer",
+  userSelect: "none",
+  transition: "background 0.15s, border-color 0.15s",
+  fontFamily: "inherit",
+  outline: "none",
+  whiteSpace: "nowrap",
+};
+
+const dropdownOverlay: React.CSSProperties = {
+  position: "absolute",
+  bottom: "100%",
+  left: 0,
+  marginBottom: 8,
+  minWidth: 200,
+  maxHeight: 240,
+  overflowY: "auto",
+  background: "rgba(15,15,20,0.95)",
+  backdropFilter: "blur(16px)",
+  WebkitBackdropFilter: "blur(16px)",
+  border: "1px solid rgba(255,255,255,0.08)",
+  borderRadius: 10,
+  boxShadow: "0 12px 40px rgba(0,0,0,0.5)",
+  zIndex: 60,
+  padding: 4,
+};
+
+function DropdownItem({
+  label,
+  sublabel,
+  isActive,
+  onClick,
+}: {
+  label: string;
+  sublabel?: string;
+  isActive: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Box
+      onClick={onClick}
+      style={{
+        padding: "8px 12px",
+        borderRadius: 6,
+        cursor: "pointer",
+        transition: "background 0.1s",
+        background: isActive ? "rgba(124,58,237,0.2)" : "transparent",
+        border: isActive ? "1px solid rgba(124,58,237,0.3)" : "1px solid transparent",
+      }}
+      onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = "rgba(255,255,255,0.05)"; }}
+      onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = "transparent"; }}
+    >
+      <Text size="sm" fw={isActive ? 600 : 400} c={isActive ? "white" : "rgba(255,255,255,0.8)"}>
+        {label}
+      </Text>
+      {sublabel && (
+        <Text size="xs" c="dimmed" lineClamp={1}>
+          {sublabel}
+        </Text>
+      )}
+    </Box>
+  );
+}
+
 export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(function StreamPlayer({ tmdbId, kind, title, posterUrl, seasons, showPlayButton = true }: StreamPlayerProps, ref) {
   const config = getStreamingConfig();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -37,6 +115,11 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(fu
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [allFailed, setAllFailed] = useState(false);
+  const [showSeasonDropdown, setShowSeasonDropdown] = useState(false);
+  const [showEpisodeDropdown, setShowEpisodeDropdown] = useState(false);
+  const [showProviderDropdown, setShowProviderDropdown] = useState(false);
+  const [showControls, setShowControls] = useState(true);
+  const controlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { data: seasonDetail } = useTVSeasonEpisodes(
     kind === "tv" ? tmdbId : 0,
@@ -109,6 +192,9 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(fu
     setLoading(true);
     setAllFailed(false);
     setActiveIndex(0);
+    setShowSeasonDropdown(false);
+    setShowEpisodeDropdown(false);
+    setShowProviderDropdown(false);
     clearFallback();
     if (iframeRef.current) {
       iframeRef.current.src = "";
@@ -122,12 +208,57 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(fu
     clearFallback();
   }, [clearFallback]);
 
-  const handleProviderChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
-    const idx = Number(e.target.value);
+  const handleSeasonChange = useCallback((newSeason: number) => {
+    setSeason(newSeason);
+    setEpisode(1);
+    setShowSeasonDropdown(false);
     clearFallback();
     setAllFailed(false);
-    tryProvider(idx);
+    tryProvider(activeIndex);
+  }, [clearFallback, tryProvider, activeIndex]);
+
+  const handleEpisodeChange = useCallback((newEpisode: number) => {
+    setEpisode(newEpisode);
+    setShowEpisodeDropdown(false);
+    clearFallback();
+    setAllFailed(false);
+    tryProvider(activeIndex);
+  }, [clearFallback, tryProvider, activeIndex]);
+
+  const handleProviderChange = useCallback((index: number) => {
+    setShowProviderDropdown(false);
+    clearFallback();
+    setAllFailed(false);
+    tryProvider(index);
   }, [clearFallback, tryProvider]);
+
+  const goToPrevEpisode = useCallback(() => {
+    if (episode > 1) {
+      handleEpisodeChange(episode - 1);
+    }
+  }, [episode, handleEpisodeChange]);
+
+  const goToNextEpisode = useCallback(() => {
+    const cs = seasons?.find((s) => s.season_number === season);
+    const maxEp = cs?.episode_count ?? 12;
+    if (episode < maxEp) {
+      handleEpisodeChange(episode + 1);
+    }
+  }, [episode, season, seasons, handleEpisodeChange]);
+
+  const resetControlsTimer = useCallback(() => {
+    setShowControls(true);
+    if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
+    controlsTimerRef.current = setTimeout(() => setShowControls(false), 3000);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    resetControlsTimer();
+    return () => {
+      if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
+    };
+  }, [open, episode, season, resetControlsTimer]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -136,10 +267,13 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(fu
         e.preventDefault();
         handleClose();
       }
+      if (kind !== "tv") return;
+      if (e.key === "ArrowLeft") { e.preventDefault(); goToPrevEpisode(); }
+      if (e.key === "ArrowRight") { e.preventDefault(); goToNextEpisode(); }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [open, handleClose]);
+  }, [open, handleClose, kind, goToPrevEpisode, goToNextEpisode]);
 
   useEffect(() => {
     return () => clearFallback();
@@ -189,65 +323,70 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(fu
   const seasonOptions = (seasons ?? [])
     .filter((s) => s.season_number > 0)
     .map((s) => ({
-      value: String(s.season_number),
-      label: `S${s.season_number}`,
+      value: s.season_number,
+      label: s.name,
     }));
 
-  const episodeOptions = (seasonDetail?.episodes ?? Array.from({ length: maxEpisode }, (_, i) => ({ episode_number: i + 1, name: `Ep ${i + 1}` })))
-    .map((ep) => ({
-      value: String(ep.episode_number),
-      label: `Ep ${ep.episode_number} — ${ep.name}`,
-    }));
+  const episodeItems = (seasonDetail?.episodes ?? Array.from({ length: maxEpisode }, (_, i) => ({
+    episode_number: i + 1,
+    name: `Episode ${i + 1}`,
+    overview: "",
+    still_path: null as string | null,
+    runtime: null as number | null,
+    vote_average: 0,
+    air_date: null as string | null,
+  })));
+
+  const currentEpisodeInfo = episodeItems.find((ep) => ep.episode_number === episode);
+  const currentEpisodeName = currentEpisodeInfo?.name ?? `Episode ${episode}`;
 
   const hasSeasonPicker = kind === "tv" && seasonOptions.length > 0;
   const hasMultipleProviders = config.providers.length > 1;
 
   const providerOptions = config.providers.map((p, i) => ({
-    value: String(i),
+    value: i,
     label: p.name,
   }));
 
   return (
     <>
-      {/* Play button */}
       {showPlayButton && (
-      <Box
-        component="button"
-        onClick={handleOpen}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          padding: "14px 36px",
-          border: "none",
-          borderRadius: 12,
-          cursor: "pointer",
-          background: "linear-gradient(135deg, #7c3aed, #a855f7)",
-          boxShadow: "0 4px 24px rgba(124,58,237,0.4)",
-          color: "white",
-          fontFamily: "inherit",
-          fontSize: 16,
-          fontWeight: 600,
-          outline: "none",
-          transition: "box-shadow 0.2s, transform 0.15s",
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.boxShadow = "0 6px 32px rgba(124,58,237,0.55)";
-          e.currentTarget.style.transform = "translateY(-2px)";
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.boxShadow = "0 4px 24px rgba(124,58,237,0.4)";
-          e.currentTarget.style.transform = "none";
-        }}
-      >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="white">
-          <path d="M8 5v14l11-7z" />
-        </svg>
-        Play
-      </Box>
+        <Box
+          component="button"
+          onClick={handleOpen}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            padding: "14px 36px",
+            border: "none",
+            borderRadius: 12,
+            cursor: "pointer",
+            background: "linear-gradient(135deg, #7c3aed, #a855f7)",
+            boxShadow: "0 4px 24px rgba(124,58,237,0.4)",
+            color: "white",
+            fontFamily: "inherit",
+            fontSize: 16,
+            fontWeight: 600,
+            outline: "none",
+            transition: "box-shadow 0.2s, transform 0.15s",
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.boxShadow = "0 6px 32px rgba(124,58,237,0.55)";
+            e.currentTarget.style.transform = "translateY(-2px)";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.boxShadow = "0 4px 24px rgba(124,58,237,0.4)";
+            e.currentTarget.style.transform = "none";
+          }}
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="white">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          Play
+        </Box>
       )}
 
-      {/* Modal overlay */}
       <AnimatePresence>
         {open && (
           <motion.div
@@ -276,6 +415,8 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(fu
               exit={{ scale: 0.95, y: 10, opacity: 0 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               onClick={(e) => e.stopPropagation()}
+              onMouseMove={resetControlsTimer}
+              onMouseEnter={() => setShowControls(true)}
               style={{
                 width: "min(92vw, 1200px)",
                 borderRadius: 14,
@@ -414,139 +555,233 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(fu
                 />
 
                 {/* Top-right close button */}
-                <Box
-                  onClick={handleClose}
-                  style={{
-                    position: "absolute",
-                    top: 10,
-                    right: 10,
-                    zIndex: 50,
-                    width: 32,
-                    height: 32,
-                    borderRadius: "50%",
-                    background: "rgba(0,0,0,0.5)",
-                    backdropFilter: "blur(8px)",
-                    WebkitBackdropFilter: "blur(8px)",
-                    border: "1px solid rgba(255,255,255,0.08)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                    color: "rgba(255,255,255,0.8)",
-                    transition: "background 0.15s",
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(0,0,0,0.7)"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(0,0,0,0.5)"; }}
+                <motion.div
+                  animate={{ opacity: showControls ? 1 : 0 }}
+                  transition={{ duration: 0.3 }}
+                  style={{ position: "absolute", top: 10, right: 10, zIndex: 50 }}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M18 6L6 18M6 6l12 12" />
-                  </svg>
-                </Box>
+                  <Box
+                    onClick={handleClose}
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: "50%",
+                      background: "rgba(0,0,0,0.5)",
+                      backdropFilter: "blur(8px)",
+                      WebkitBackdropFilter: "blur(8px)",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                      color: "rgba(255,255,255,0.9)",
+                      transition: "background 0.15s",
+                    }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(0,0,0,0.7)"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(0,0,0,0.5)"; }}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M18 6L6 18M6 6l12 12" />
+                    </svg>
+                  </Box>
+                </motion.div>
 
-                {/* Provider + Season/Episode pickers — top-left */}
-                <Box
+                {/* ─── Bottom Controls Bar ─── */}
+                <motion.div
+                  animate={{ opacity: showControls ? 1 : 0, y: showControls ? 0 : 20 }}
+                  transition={{ duration: 0.3 }}
                   style={{
                     position: "absolute",
-                    top: 10,
-                    left: 10,
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
                     zIndex: 50,
-                    display: "flex",
-                    gap: 6,
-                    flexWrap: "wrap",
+                    background: "linear-gradient(transparent, rgba(0,0,0,0.85))",
+                    padding: "32px 16px 14px",
+                    pointerEvents: showControls ? "auto" : "none",
                   }}
                 >
-                  {hasMultipleProviders && (
-                    <Box
-                      component="select"
-                      value={String(activeIndex)}
-                      onChange={handleProviderChange}
-                      onClick={(e) => e.stopPropagation()}
-                      style={{
-                        background: "rgba(0,0,0,0.5)",
-                        border: "1px solid rgba(255,255,255,0.1)",
-                        borderRadius: 6,
-                        color: "white",
-                        fontSize: 11,
-                        padding: "3px 8px",
-                        cursor: "pointer",
-                        outline: "none",
-                        backdropFilter: "blur(8px)",
-                        WebkitBackdropFilter: "blur(8px)",
-                      }}
-                    >
-                      {providerOptions.map((o) => (
-                        <option key={o.value} value={o.value} style={{ background: "#111" }}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </Box>
-                  )}
-                  {hasSeasonPicker && (
-                    <>
-                      <Box
-                        component="select"
-                        value={String(season)}
-                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-                          const v = Number(e.target.value);
-                          setSeason(v);
-                          setEpisode(1);
-                          clearFallback();
-                          setAllFailed(false);
-                          tryProvider(activeIndex);
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                        style={{
-                          background: "rgba(0,0,0,0.5)",
-                          border: "1px solid rgba(255,255,255,0.1)",
-                          borderRadius: 6,
-                          color: "white",
-                          fontSize: 11,
-                          padding: "3px 8px",
-                          cursor: "pointer",
-                          outline: "none",
-                          backdropFilter: "blur(8px)",
-                          WebkitBackdropFilter: "blur(8px)",
-                        }}
+                  <Box maw={1200} mx="auto">
+                    {/* Episode title */}
+                    {kind === "tv" && hasSeasonPicker && (
+                      <Text
+                        size="sm"
+                        fw={600}
+                        c="white"
+                        mb={8}
+                        style={{ textShadow: "0 1px 4px rgba(0,0,0,0.6)" }}
                       >
-                        {seasonOptions.map((o) => (
-                          <option key={o.value} value={o.value} style={{ background: "#111" }}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </Box>
-                      <Box
-                        component="select"
-                        value={String(episode)}
-                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-                          const v = Number(e.target.value);
-                          setEpisode(v);
-                          clearFallback();
-                          setAllFailed(false);
-                          tryProvider(activeIndex);
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                        style={{
-                          background: "rgba(0,0,0,0.5)",
-                          border: "1px solid rgba(255,255,255,0.1)",
-                          borderRadius: 6,
-                          color: "white",
-                          fontSize: 11,
-                          padding: "3px 8px",
-                          cursor: "pointer",
-                          outline: "none",
-                          backdropFilter: "blur(8px)",
-                          WebkitBackdropFilter: "blur(8px)",
-                        }}
-                      >
-                        {episodeOptions.map((o) => (
-                          <option key={o.value} value={o.value} style={{ background: "#111" }}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </Box>
-                    </>
-                  )}
-                </Box>
+                        S{season} · E{episode} — {currentEpisodeName}
+                      </Text>
+                    )}
+
+                    {/* Controls row */}
+                    <Group gap="xs" wrap="wrap">
+                      {/* Season picker pill */}
+                      {hasSeasonPicker && (
+                        <Box style={{ position: "relative" }}>
+                          <Box
+                            component="button"
+                            onClick={(e) => { e.stopPropagation(); setShowSeasonDropdown((v) => !v); setShowEpisodeDropdown(false); setShowProviderDropdown(false); }}
+                            style={{
+                              ...pillBase,
+                              borderColor: showSeasonDropdown ? "rgba(124,58,237,0.4)" : "rgba(255,255,255,0.1)",
+                              background: showSeasonDropdown ? "rgba(124,58,237,0.15)" : "rgba(0,0,0,0.5)",
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(124,58,237,0.4)"; e.currentTarget.style.background = "rgba(124,58,237,0.1)"; }}
+                            onMouseLeave={(e) => { if (!showSeasonDropdown) { e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)"; e.currentTarget.style.background = "rgba(0,0,0,0.5)"; } }}
+                          >
+                            S{season}
+                            <ChevronDown size={12} />
+                          </Box>
+                          <AnimatePresence>
+                            {showSeasonDropdown && (
+                              <motion.div
+                                initial={{ opacity: 0, y: -8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -4 }}
+                                transition={{ duration: 0.15 }}
+                                style={dropdownOverlay}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {seasonOptions.map((opt) => (
+                                  <DropdownItem
+                                    key={opt.value}
+                                    label={`Season ${opt.value}`}
+                                    isActive={season === opt.value}
+                                    onClick={() => handleSeasonChange(opt.value)}
+                                  />
+                                ))}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </Box>
+                      )}
+
+                      {/* Episode picker pill */}
+                      {hasSeasonPicker && (
+                        <Box style={{ position: "relative" }}>
+                          <Box
+                            component="button"
+                            onClick={(e) => { e.stopPropagation(); setShowEpisodeDropdown((v) => !v); setShowSeasonDropdown(false); setShowProviderDropdown(false); }}
+                            style={{
+                              ...pillBase,
+                              borderColor: showEpisodeDropdown ? "rgba(124,58,237,0.4)" : "rgba(255,255,255,0.1)",
+                              background: showEpisodeDropdown ? "rgba(124,58,237,0.15)" : "rgba(0,0,0,0.5)",
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(124,58,237,0.4)"; e.currentTarget.style.background = "rgba(124,58,237,0.1)"; }}
+                            onMouseLeave={(e) => { if (!showEpisodeDropdown) { e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)"; e.currentTarget.style.background = "rgba(0,0,0,0.5)"; } }}
+                          >
+                            E{episode}
+                            <ChevronDown size={12} />
+                          </Box>
+                          <AnimatePresence>
+                            {showEpisodeDropdown && (
+                              <motion.div
+                                initial={{ opacity: 0, y: -8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -4 }}
+                                transition={{ duration: 0.15 }}
+                                style={{
+                                  ...dropdownOverlay,
+                                  minWidth: 280,
+                                  maxHeight: 300,
+                                }}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {episodeItems.map((ep) => (
+                                  <DropdownItem
+                                    key={ep.episode_number}
+                                    label={`E${ep.episode_number} — ${ep.name}`}
+                                    sublabel={ep.overview ? `${ep.overview.slice(0, 80)}${ep.overview.length > 80 ? "..." : ""}` : undefined}
+                                    isActive={episode === ep.episode_number}
+                                    onClick={() => handleEpisodeChange(ep.episode_number)}
+                                  />
+                                ))}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </Box>
+                      )}
+
+                      {/* Prev / Next episode arrows */}
+                      {hasSeasonPicker && (
+                        <Group gap={2}>
+                          <Box
+                            component="button"
+                            onClick={(e) => { e.stopPropagation(); goToPrevEpisode(); }}
+                            style={{
+                              ...pillBase,
+                              padding: "6px 8px",
+                              opacity: episode <= 1 ? 0.35 : 1,
+                              cursor: episode <= 1 ? "not-allowed" : "pointer",
+                            }}
+                            disabled={episode <= 1}
+                          >
+                            <ChevronLeft size={16} />
+                          </Box>
+                          <Box
+                            component="button"
+                            onClick={(e) => { e.stopPropagation(); goToNextEpisode(); }}
+                            style={{
+                              ...pillBase,
+                              padding: "6px 8px",
+                              opacity: episode >= maxEpisode ? 0.35 : 1,
+                              cursor: episode >= maxEpisode ? "not-allowed" : "pointer",
+                            }}
+                            disabled={episode >= maxEpisode}
+                          >
+                            <ChevronRight size={16} />
+                          </Box>
+                        </Group>
+                      )}
+
+                      {/* Provider picker */}
+                      {hasMultipleProviders && (
+                        <Box style={{ position: "relative", marginLeft: "auto" }}>
+                          <Box
+                            component="button"
+                            onClick={(e) => { e.stopPropagation(); setShowProviderDropdown((v) => !v); setShowSeasonDropdown(false); setShowEpisodeDropdown(false); }}
+                            style={{
+                              ...pillBase,
+                              borderColor: showProviderDropdown ? "rgba(124,58,237,0.4)" : "rgba(255,255,255,0.1)",
+                              background: showProviderDropdown ? "rgba(124,58,237,0.15)" : "rgba(0,0,0,0.5)",
+                              fontSize: 12,
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(124,58,237,0.4)"; e.currentTarget.style.background = "rgba(124,58,237,0.1)"; }}
+                            onMouseLeave={(e) => { if (!showProviderDropdown) { e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)"; e.currentTarget.style.background = "rgba(0,0,0,0.5)"; } }}
+                          >
+                            {currentProvider.name}
+                            <ChevronDown size={12} />
+                          </Box>
+                          <AnimatePresence>
+                            {showProviderDropdown && (
+                              <motion.div
+                                initial={{ opacity: 0, y: -8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -4 }}
+                                transition={{ duration: 0.15 }}
+                                style={dropdownOverlay}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {providerOptions.map((opt) => (
+                                  <DropdownItem
+                                    key={opt.value}
+                                    label={opt.label}
+                                    isActive={activeIndex === opt.value}
+                                    onClick={() => handleProviderChange(opt.value)}
+                                  />
+                                ))}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </Box>
+                      )}
+                    </Group>
+                  </Box>
+                </motion.div>
+
+                {/* Centered play/pause overlay on click */}
               </Box>
             </motion.div>
           </motion.div>
