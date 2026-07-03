@@ -36,6 +36,7 @@ import {
   ListVideo,
 } from "lucide-react";
 import Link from "next/link";
+import { useAuth } from "@clerk/nextjs";
 
 import { tmdbImage } from "@/lib/tmdb/client";
 import type {
@@ -65,6 +66,7 @@ import { RightSidebar } from "@/components/movies/RightSidebar";
 import { SimilarMoviesRow } from "@/components/movies/SimilarMoviesRow";
 import { WatchPartyCreate } from "@/components/movies/WatchPartyCreate";
 import { getSidebarStats, getCommunityPosts, getAiRecommendations } from "@/lib/mock-data";
+import { useSignInModal } from "@/lib/hooks/useSignInModal";
 
 interface NextWatchMovie {
   id: number;
@@ -145,6 +147,8 @@ export default function MovieDetailsPage() {
   const router = useRouter();
   const movieId = Number(id);
   const { triggerXpGain } = useXp();
+  const { isSignedIn } = useAuth();
+  const { openSignIn, signInModal } = useSignInModal();
   const isMobile = useMediaQuery("(max-width: 62em)");
 
   const { data: movie, isLoading: loading } = useMovieDetail(movieId) as {
@@ -209,8 +213,17 @@ export default function MovieDetailsPage() {
     setNextWatchLoading(false);
   }, [movieId, nextWatchLoading, showNextWatch]);
 
+  const requireAuth = useCallback(() => {
+    if (!isSignedIn) {
+      openSignIn();
+      return false;
+    }
+    return true;
+  }, [isSignedIn, openSignIn]);
+
   const updateMovieStatus = useCallback(
     (newStatus: "plan_to_watch" | "watching" | "watched") => {
+      if (!requireAuth()) return;
       addMovieMutation.mutate(
         { movieId, status: newStatus, rating: null },
         {
@@ -221,14 +234,18 @@ export default function MovieDetailsPage() {
         },
       );
     },
-    [movieId, addMovieMutation, triggerXpGain, fetchNextWatch],
+    [movieId, addMovieMutation, triggerXpGain, fetchNextWatch, requireAuth],
   );
 
   const removeMovieFromList = useCallback(() => {
+    if (!requireAuth()) return;
     deleteMovieMutation.mutate(movieId);
-  }, [movieId, deleteMovieMutation]);
+  }, [movieId, deleteMovieMutation, requireAuth]);
 
-  const openRecommend = () => setRecommendOpen(true);
+  const openRecommend = () => {
+    if (!requireAuth()) return;
+    setRecommendOpen(true);
+  };
 
   const loadReviews = useCallback(() => {
     setReviewsLoading(true);
@@ -267,6 +284,7 @@ export default function MovieDetailsPage() {
   );
 
   const handleSubmitReview = useCallback(async () => {
+    if (!requireAuth()) return;
     if (!reviewText.trim() || !rating) return;
     submitReviewMutation.mutate(
       { movieId, content: reviewText.trim(), rating },
@@ -282,7 +300,7 @@ export default function MovieDetailsPage() {
         },
       },
     );
-  }, [reviewText, rating, movieId, id, submitReviewMutation, triggerXpGain, fetchNextWatch, loadReviews]);
+  }, [reviewText, rating, movieId, id, submitReviewMutation, triggerXpGain, fetchNextWatch, loadReviews, requireAuth]);
 
   const isPending = addMovieMutation.isPending || deleteMovieMutation.isPending;
   const isRecommending = sendRecommendationMutation.isPending;
@@ -900,6 +918,8 @@ export default function MovieDetailsPage() {
           </Stack>
         )}
       </Modal>
+
+      {signInModal}
     </Box>
   );
 }

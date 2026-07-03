@@ -12,35 +12,43 @@ import {
   Menu,
   LogIn,
   MessageSquareText,
+  MessageSquare,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useSidebar } from "@/components/layout/SidebarContext";
+import { useSignInModal } from "@/lib/hooks/useSignInModal";
 
 interface Tab {
   id: string;
   label: string;
   href: string;
   icon: typeof Home;
-  requiresAuth?: boolean;
 }
 
-const tabs: Tab[] = [
+const authTabs: Tab[] = [
   { id: "home", label: "Home", href: "/", icon: Home },
   { id: "clips", label: "Clips", href: "/clips", icon: Clapperboard },
   { id: "create", label: "Create", href: "/create", icon: Plus },
   { id: "messages", label: "Messages", href: "/messages", icon: MessageSquareText },
   { id: "search", label: "Search", href: "/search", icon: Search },
-  { id: "profile", label: "Profile", href: "/profile", icon: User, requiresAuth: true },
+  { id: "profile", label: "Profile", href: "/profile", icon: User },
 ];
 
-function useActiveTab(pathname: string) {
+const guestTabs: Tab[] = [
+  { id: "home", label: "Home", href: "/", icon: Home },
+  { id: "search", label: "Search", href: "/search", icon: Search },
+  { id: "reels", label: "Reels", href: "/reels", icon: Clapperboard },
+  { id: "reviews", label: "Reviews", href: "/reviews", icon: MessageSquare },
+];
+
+function useActiveTab(pathname: string, tabs: Tab[]) {
   return useMemo(() => {
     for (const t of tabs) {
       if (t.href === "/" && pathname === "/") return t.id;
       if (t.href !== "/" && pathname.startsWith(t.href)) return t.id;
     }
     return tabs[0].id;
-  }, [pathname]);
+  }, [pathname, tabs]);
 }
 
 function TabButton({
@@ -66,7 +74,6 @@ function TabButton({
       aria-current={isActive ? "page" : undefined}
       role="tab"
     >
-      {/* Icon */}
       <Icon
         size={22}
         strokeWidth={isActive ? 2.5 : 1.75}
@@ -78,7 +85,6 @@ function TabButton({
           transition: "color 0.2s ease",
         }}
       />
-
     </motion.button>
   );
 }
@@ -88,8 +94,10 @@ export function MobileNav() {
   const router = useRouter();
   const { isSignedIn, isLoaded } = useAuth();
   const { toggleMobile } = useSidebar();
+  const { openSignIn, signInModal } = useSignInModal();
 
-  const activeTab = useActiveTab(pathname);
+  const tabs = isSignedIn ? authTabs : guestTabs;
+  const activeTab = useActiveTab(pathname, tabs);
 
   const onNavigate = useCallback(
     (href: string) => {
@@ -136,36 +144,35 @@ export function MobileNav() {
             <Menu size={20} strokeWidth={1.75} />
           </motion.button>
 
-          {/* Tabs — grid columns 2–7 */}
+          {/* Guest Sign In button — always shows for guests */}
+          {!isSignedIn && (
+            <motion.button
+              onClick={() => {
+                if (isLoaded) openSignIn();
+              }}
+              className="flex cursor-pointer touch-manipulation select-none items-center justify-center border-none bg-transparent outline-none"
+              style={{
+                WebkitTapHighlightColor: "transparent",
+              }}
+              whileTap={{ scale: 0.96 }}
+              aria-label="Sign in"
+              role="tab"
+            >
+              <LogIn
+                size={20}
+                strokeWidth={1.75}
+                style={{
+                  display: "block",
+                  color: "var(--mantine-color-dimmed)",
+                  transition: "color 0.2s ease",
+                }}
+              />
+            </motion.button>
+          )}
+
+          {/* Tabs — starts from column 2 or 3 depending on sign-in state */}
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
-            const needsLogin = tab.requiresAuth && isLoaded && !isSignedIn;
-
-            if (needsLogin) {
-              return (
-                <motion.button
-                  key={tab.id}
-                  onClick={() => onNavigate("/auth/login")}
-                  className="relative flex cursor-pointer touch-manipulation flex-col items-center justify-center border-none bg-transparent outline-none"
-                  style={{
-                    WebkitTapHighlightColor: "transparent",
-                  }}
-                  whileTap={{ scale: 0.96 }}
-                  aria-label={`Sign in to view ${tab.label}`}
-                  role="tab"
-                >
-                  <LogIn
-                    size={20}
-                    strokeWidth={1.75}
-                    style={{
-                      display: "block",
-                      color: "var(--mantine-color-dimmed)",
-                    }}
-                  />
-                </motion.button>
-              );
-            }
-
             return (
               <TabButton
                 key={tab.id}
@@ -177,6 +184,8 @@ export function MobileNav() {
           })}
         </div>
       </div>
+
+      {signInModal}
     </nav>
   );
 }
