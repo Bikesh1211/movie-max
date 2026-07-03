@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, lazy, Suspense } from "react";
 import { AppShell, useMantineTheme } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import type { ReactNode } from "react";
 
 import { MobileNav } from "@/app/(main)/MobileNav";
-import { MobileDrawer } from "@/components/layout/MobileDrawer";
 import { AppSidebar } from "@/components/layout/Sidebar";
 import { SidebarContext } from "@/components/layout/SidebarContext";
 import { XpProvider } from "@/components/xp/XpProvider";
-import { OnboardingGate } from "@/components/auth/OnboardingGate";
+
+const MobileDrawer = lazy(() =>
+  import("@/components/layout/MobileDrawer").then((m) => ({ default: m.MobileDrawer })),
+);
 
 interface AppShellLayoutProps {
   children: ReactNode;
@@ -27,7 +29,15 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
   }, [toggleDesktop]);
 
   return (
-    <SidebarContext.Provider value={{ desktopOpened, toggleDesktop: handleToggleDesktop, toggleMobile, closeMobile, mobileOpened }}>
+    <SidebarContext.Provider
+      value={{
+        desktopOpened,
+        toggleDesktop: handleToggleDesktop,
+        toggleMobile,
+        closeMobile,
+        mobileOpened,
+      }}
+    >
       <AppShell
         layout="alt"
         header={{ height: 0 }}
@@ -50,19 +60,19 @@ export function AppShellLayout({ children }: AppShellLayoutProps) {
           />
         </AppShell.Navbar>
 
-        <MobileDrawer opened={mobileOpened} onClose={closeMobile}>
-          <AppSidebar
-            desktopOpened={desktopOpened}
-            onToggleDesktop={handleToggleDesktop}
-            onCloseMobile={closeMobile}
-          />
-        </MobileDrawer>
+        <Suspense fallback={null}>
+          <MobileDrawer opened={mobileOpened} onClose={closeMobile}>
+            <AppSidebar
+              desktopOpened={desktopOpened}
+              onToggleDesktop={handleToggleDesktop}
+              onCloseMobile={closeMobile}
+            />
+          </MobileDrawer>
+        </Suspense>
 
         <AppShell.Main>
           <XpProvider>
-            <OnboardingGate>
-              {children}
-            </OnboardingGate>
+            {children}
           </XpProvider>
         </AppShell.Main>
 

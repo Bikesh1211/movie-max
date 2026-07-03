@@ -12,6 +12,7 @@ import {
   Anchor,
   Avatar,
   Badge,
+  Button,
   Loader,
 } from "@mantine/core";
 import {
@@ -29,11 +30,14 @@ import {
   Tv,
   MessageSquare,
   Swords,
+  LogIn,
 } from "lucide-react";
 import Link from "next/link";
 import { useRef, useEffect, type CSSProperties } from "react";
 import { formatDistanceToNow } from "date-fns";
+import { useAuth } from "@clerk/nextjs";
 import { useSections, useHomeFeed } from "@/lib/queries/feed";
+import { useSignInModal } from "@/lib/hooks/useSignInModal";
 
 const IMG_BASE = "https://image.tmdb.org/t/p";
 
@@ -520,9 +524,48 @@ function FeedCardSkeleton() {
   );
 }
 
+/* ─── Guest banner ─── */
+
+function GuestBanner({ onSignIn }: { onSignIn: () => void }) {
+  return (
+    <Box px="md" py="sm">
+      <Paper
+        p="lg"
+        radius="lg"
+        style={{
+          background: "linear-gradient(135deg, rgba(124,58,237,0.12), rgba(236,72,153,0.08))",
+          border: "1px solid rgba(124,58,237,0.2)",
+          textAlign: "center",
+        }}
+      >
+        <Group justify="center" mb="sm">
+          <LogIn size={24} color="var(--mantine-color-violet-5)" />
+        </Group>
+        <Text size="md" fw={600} c="white" mb={4}>
+          Sign in to personalize your feed
+        </Text>
+        <Text size="sm" c="dimmed" mb="md">
+          Follow people, track your watchlist, and get tailored recommendations.
+        </Text>
+        <Button
+          variant="gradient"
+          gradient={{ from: "violet", to: "pink" }}
+          radius="xl"
+          onClick={onSignIn}
+          size="sm"
+        >
+          Sign In
+        </Button>
+      </Paper>
+    </Box>
+  );
+}
+
 /* ─── Main component ─── */
 
 export function HomeFeed() {
+  const { isSignedIn } = useAuth();
+  const { openSignIn, signInModal } = useSignInModal();
   const { data: sections } = useSections();
   const {
     data: feedData,
@@ -592,15 +635,31 @@ export function HomeFeed() {
         >
           <TrendingUp size={48} color="var(--mantine-color-gray-6)" />
           <Text size="lg" fw={600} mt="md" c="gray.3">
-            Your feed is empty
+            {isSignedIn ? "Your feed is empty" : "Welcome to CineLinq"}
           </Text>
           <Text size="sm" c="dimmed" mt={4} maw={400}>
-            Follow people to see their movie activity here.
+            {isSignedIn
+              ? "Follow people to see their movie activity here."
+              : "Sign in to follow people, track movies, and get personalized recommendations."}
           </Text>
-          <Anchor component={Link} href="/explore" c="violet.5" fw={500} size="sm" mt="md">
-            Explore movies &rarr;
-          </Anchor>
+          {isSignedIn ? (
+            <Anchor component={Link} href="/explore" c="violet.5" fw={500} size="sm" mt="md">
+              Explore movies &rarr;
+            </Anchor>
+          ) : (
+            <Button
+              variant="gradient"
+              gradient={{ from: "violet", to: "pink" }}
+              radius="xl"
+              onClick={openSignIn}
+              size="sm"
+              mt="md"
+            >
+              Sign In
+            </Button>
+          )}
         </Box>
+        {signInModal}
       </Box>
     );
   }
@@ -613,6 +672,9 @@ export function HomeFeed() {
   return (
     <Box>
       <QuickActions />
+
+      {/* ─── Guest sign-in banner ─── */}
+      {!isSignedIn && <GuestBanner onSignIn={openSignIn} />}
 
       {/* ─── Sections ─── */}
       {hasSections && (
@@ -641,7 +703,7 @@ export function HomeFeed() {
             </Box>
           )}
 
-          {sectionsData?.continueWatching?.length > 0 && (
+          {isSignedIn && sectionsData?.continueWatching?.length > 0 && (
             <Box>
               <SectionHeader icon={<Clock size={18} />} title="Continue Watching" href="/library" count={sectionsData.continueWatching.length} />
               <Box pb="sm">
@@ -654,7 +716,7 @@ export function HomeFeed() {
             </Box>
           )}
 
-          {sectionsData?.becauseYouWatched?.length > 0 && (
+          {isSignedIn && sectionsData?.becauseYouWatched?.length > 0 && (
             <Box>
               <SectionHeader icon={<Film size={18} />} title="Because You Watched" count={sectionsData.becauseYouWatched.length} />
               <Box pb="sm">
@@ -667,7 +729,7 @@ export function HomeFeed() {
             </Box>
           )}
 
-          {sectionsData?.trendingAmongFriends?.length > 0 && (
+          {isSignedIn && sectionsData?.trendingAmongFriends?.length > 0 && (
             <Box>
               <SectionHeader icon={<Users size={18} />} title="Trending Among Friends" count={sectionsData.trendingAmongFriends.length} />
               <Box pb="sm">
@@ -708,10 +770,12 @@ export function HomeFeed() {
         {isFetchingNextPage && <Loader color="violet" size="sm" />}
         {!hasNextPage && items.length > 0 && (
           <Text size="xs" c="dimmed">
-            You&apos;re all caught up
+            {isSignedIn ? "You&apos;re all caught up" : "That&apos;s all for now"}
           </Text>
         )}
       </Box>
+
+      {signInModal}
     </Box>
   );
 }

@@ -9,8 +9,12 @@
 ## Navigation
 
 - **Primary Navigation (mobile)**: Grounded bottom bar — ☰ | Home | Clips | Create | Messages | Search | Profile. Menu button slides open the full sidebar drawer with all navigation links (Discover, Social, Library groups) — same as desktop. Labels hidden, icons-only with active color state.
-- **Create (+)**: Center tab in the bottom nav bar for posting reviews, reels, and content.
-- **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Items grouped: Discover (Home, Search, Movies, TV Shows, Trailers, Clips, Reviews, Upcoming, Recommend Movie), Social (Friends, Messages, Notifications), Library, Profile. Hybrid — bottom tabs on mobile, sidebar on desktop.
+- **Guest mobile nav**: Bottom bar shows ☰ | Home | Search | Reels | Reviews | Sign In. Clips, Create, Messages, and Profile tabs are hidden. The drawer shows only public navigation items + Sign In / Sign Up CTAs.
+- **Authenticated mobile nav**: Full bottom bar as above. Profile tab replaces Sign In.
+- **Create (+)**: Center tab in the bottom nav bar for posting reviews, reels, and content. Hidden for guests.
+- **Desktop Navigation**: Left sidebar (collapsible — icon-only collapsed, expanded with labels). Items grouped: Discover (Home, Search, Movies, TV Shows, Trailers, Clips, Reviews, Upcoming, Recommend Movie), Social (Friends, Messages, Notifications), Library, Profile.
+- **Guest desktop sidebar**: Shows only Discover group + Sign In / Sign Up CTAs at bottom. Social, Library, and Profile groups are hidden.
+- **Authenticated desktop sidebar**: Full sidebar as currently designed.
 
 ## Notifications
 
@@ -21,11 +25,18 @@
 
 ## Onboarding & Auth
 
-- **Auth-required**: All routes require authentication. Unauthenticated users are redirected to `/auth/login`.
-- **Public routes**: Only `/auth/login`, `/auth/register`, `/auth/forgot-password`, and Clerk webhook/TMDB image proxy are publicly accessible.
-- **Post-auth redirect**: After login, users are returned to the page they originally requested via `?redirect_url` parameter.
+- **Guest-first**: The app loads as guest by default. All browse/discover/read-only content is public.
+- **Public routes** (guest-accessible): Home (`/`), Movies (`/movies`), TV (`/tv`), Movie/TV detail pages (`/movies/[id]`, `/tv/[id]`), Person pages (`/person/[id]`), Search (`/search`), Reels (`/reels`), Reviews feed (`/reviews`), Quotes (`/quotes`), Predictions (`/predictions`), Media galleries, Videos pages.
+- **Auth-required routes** (middleware redirects to login): Library (watchlist/diary/collections), Profile, Friends, Messages, Notifications, Create (review/reel/post), Battles, Watch Party, Clips, Surfer.
+- **API auth strategy**: Middleware protects page routes. API routes use per-handler `requireAuth()` — GET/read operations pass through for guests, POST/PUT/DELETE mutations return 401 if unauthenticated.
+- **Login prompt**: Interactive actions (like, comment, review, add to watchlist, follow) prompt guest users to sign in via an inline modal overlay (<SignIn> component) with `redirect_url` set to the current page. No full-page redirect.
+- **Guest identity**: No anonymous/guest user record is created. Guests have no `userId` at the data layer. All read operations work without a userId. Mutations require authentication.
+- **Sign-in modal**: A shared `SignInModal` component wraps Clerk's `<SignIn>` in an overlay. Used everywhere an interactive action is triggered by a guest — navigation tabs, like/review/watchlist buttons, etc. Sets `redirect_url` to the current page so the user returns after signing in.
+- **Guest home feed**: Instead of the personalized For You feed, guests see a global Trending / Popular feed — recent reviews from all users, trending movies, popular reels, and community activity. A prominent "Sign in to personalize your feed" banner is shown at the top of the feed section. Personalized sections (Continue Watching, Because You Watched, Trending Among Friends) are omitted for guests.
+- **Guest feed API**: `/api/feed` remains public (no auth). When `userId` is absent, the handler returns global community data. When `userId` is present, it returns personalized sections.
+- **Post-auth redirect**: After login, users are returned to the page they originally requested.
 - **Registration**: Available at `/auth/register`. After signup, new users are redirected to `/onboarding`.
-- **Onboarding guard**: The main layout (`(main)/layout.tsx`) checks `onboarding_completed_at` on every page load. If null, the user is redirected to `/onboarding`. This applies to both new and existing users who haven't completed onboarding.
+- **Onboarding guard**: The main layout (`(main)/layout.tsx`) checks `onboarding_completed_at` on every page load. If null, the user is redirected to `/onboarding`. Only applies to authenticated users — guests skip the guard.
 - **Onboarding flow**: 3-step wizard at `/onboarding` — (1) pick favorite TMDB genres, (2) follow suggested users (ordered by follower count), (3) search a movie → add to watchlist or write a quick review (skippable). On completion, genres are saved to `user_preferences` and `onboarding_completed_at` is set.
 
 ## Motion & Animation
@@ -93,7 +104,9 @@
 ## Movie Details Page
 
 - **Layout**: Staggered immersive. Full-bleed backdrop hero with parallax → floating poster + gradient overlay + title/metadata → horizontal carousel sections (Cast, Reviews, Similar Movies, Reels About This Movie) → collapsible to vertical sections on mobile.
-- **Watch Now**: A button in the hero action row that opens the movie on movie4nerd (external streaming aggregator) in a new tab.
+- **Watch Now**: TMDB flatrate (subscription streaming) providers shown as action chips in the hero area — max 2 inline + "View all on TMDB" overflow link. Links to `https://www.themoviedb.org/movie/{id}/watch`. Also shown in the Overview tab "Where to Watch" section.
+- **HD Badge**: Generic "HD" pill badge displayed in the hero top-badge row for all movies/shows.
+- **Stream Player**: Modal-based video player with auto-fallback (8s timeout across configured providers), manual provider switcher dropdown, and season/episode picker for TV.
 - **Movie Video Universe**: A dedicated "Videos" section on the movie detail page (between Facts and Reviews) showing a compact grid of the top 4–6 videos by type, with a "View all N videos" link to a dedicated page or modal showing the full categorized grid.
 
 ## Home Feed
@@ -165,6 +178,24 @@
 - **Video Source**: All videos are sourced from TMDB's `/movie/{id}/videos` endpoint (YouTube only, filtered by `site === "YouTube"`). No second data source is used. TMDB covers: Trailers, Teasers, Behind the Scenes, Interviews, Featurettes, Clips, Bloopers, Opening Credits.
 - **Video Player**: Clicking a video card opens a full-width modal with a YouTube embed iframe (`autoplay=1`, full controls, fullscreen enabled).
 - **Video Categorization**: TMDB's raw `type` field is mapped to display-friendly category groups via `lib/video/helpers.ts`. Unknown types fall into "Other".
+
+## Streaming
+
+- **Stream Player**: Modal-based video player (`components/streaming/StreamPlayer.tsx`). Supports both movie and TV (season/episode picker). Configurable provider chain via `lib/streaming/config.ts`.
+
+## Watch Party
+
+- **Watch Party**: A synchronized group viewing session where users watch a movie or TV show together. Host creates the party from a movie/TV detail page, invites friends, and participants watch via the shared StreamPlayer on a dedicated `/watch-party/[id]` page.
+- **Party States**: `active` (streaming), `paused` (stopped but not ended), `ended` (finished, read-only).
+- **Party Sync**: Host-led synchronization. The host can broadcast sync events (play/pause/seek) via Supabase Realtime broadcast channels. Participants see the host's position reference and can manually sync. Frame-perfect sync is not guaranteed due to iframe embed constraints.
+- **Party Chat**: Free-text group chat persisted in `party_messages` table, broadcast via Supabase Realtime for instant delivery. Separate from the 1:1 conversation system.
+- **Party Participants**: Users invited to or joined in a party. Status lifecycle: `invited` → `joined` → `left`. Tracked in `watch_party_participants` table.
+- **Supabase Realtime**: Used as the ephemeral real-time layer for sync events and presence tracking. Each party gets a dedicated channel (`watch-party:{partyId}`). A transitive dependency via `@supabase/supabase-js`. No additional infrastructure needed.
+- **Provider Chain**: Default: VidSrc → Embed.su → 2Embed → MultiEmbed. Configurable via `NEXT_PUBLIC_STREAMING_FALLBACK_ORDER` env var. Custom provider via `NEXT_PUBLIC_STREAMING_CUSTOM_URL`.
+- **Auto-fallback**: If the current provider doesn't load within 8 seconds, automatically tries the next provider in the chain. If all fail, shows "All sources unavailable" with a Retry button.
+- **Manual Provider Switcher**: Dropdown in the player top-left to manually switch between available streaming sources.
+- **Preconnect**: Streaming domains (vidsrc.to, 2embed.cc, multiembed.mov) are preconnected via `<link rel="preconnect">` in the root layout for faster iframe load.
+- **TMDB Watch Providers**: Flatrate providers from TMDB's `/watch/providers` endpoint are surfaced as actionable "Watch on [Name]" chips in the hero area and as logos in the Overview tab.
 
 ## Media Universe
 

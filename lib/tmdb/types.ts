@@ -268,6 +268,16 @@ export interface TMDBTVEpisode {
   runtime: number | null;
 }
 
+export interface TMDBTVSeasonDetail {
+  id: number;
+  name: string;
+  overview: string;
+  poster_path: string | null;
+  air_date: string | null;
+  season_number: number;
+  episodes: TMDBTVEpisode[];
+}
+
 export interface TMDBTVShow {
   id: number;
   name: string;

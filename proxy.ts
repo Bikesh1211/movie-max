@@ -1,22 +1,23 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-const isPublicRoute = createRouteMatcher([
-  "/auth/login(.*)",
-  "/auth/register(.*)",
-  "/auth/forgot-password(.*)",
-  "/api/auth/webhooks/clerk(.*)",
-  "/api/tmdb/image(.*)",
-  "/api/movies(.*)",
-  "/api/reels(.*)",
-  "/api/person(.*)",
-  "/api/quotes(.*)",
-  "/api/predictions(.*)",
-  "/api/search(.*)",
+const isAuthRequired = createRouteMatcher([
+  "/library(.*)",
+  "/profile(.*)",
+  "/friends(.*)",
+  "/messages(.*)",
+  "/notifications(.*)",
+  "/create(.*)",
+  "/battles(.*)",
+  "/watch-party(.*)",
+  "/clips(.*)",
+  "/surfer(.*)",
+  "/collections(.*)",
+  "/diary(.*)",
 ]);
 
 export default clerkMiddleware(async (auth, req) => {
-  if (isPublicRoute(req)) return;
+  if (!isAuthRequired(req)) return;
 
   const session = await auth();
   if (!session.userId) {

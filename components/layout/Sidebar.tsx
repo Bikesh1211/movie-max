@@ -4,6 +4,7 @@ import { useAuth, useClerk } from "@clerk/nextjs";
 import {
   ActionIcon,
   Box,
+  Button,
   Divider,
   NavLink,
   Stack,
@@ -14,7 +15,6 @@ import {
 import {
   Bell,
   Bookmark,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   Clapperboard,
@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSignInModal } from "@/lib/hooks/useSignInModal";
 
 interface SidebarProps {
   desktopOpened: boolean;
@@ -78,6 +79,7 @@ export function AppSidebar({
   const clerk = useClerk();
   const { colorScheme, toggleColorScheme } = useMantineColorScheme();
   const isDark = colorScheme === "dark";
+  const { openSignIn, signInModal } = useSignInModal();
 
   const closeMobile = () => {
     onCloseMobile?.();
@@ -150,68 +152,69 @@ export function AppSidebar({
                 ))}
               </NavLink>
 
-              <Divider my="sm" />
+              {isSignedIn && (
+                <>
+                  <Divider my="sm" />
 
-              <NavLink
-                label="Social"
-                leftSection={<Users size={20} />}
-                defaultOpened
-                variant="filled"
-                style={{ borderRadius: "var(--mantine-radius-md)" }}
-                p="sm"
-                childrenOffset={8}
-              >
-                {socialItems.map((item) => (
                   <NavLink
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    onClick={closeMobile}
-                    label={item.label}
-                    leftSection={<item.icon size={18} />}
-                    active={pathname === item.href}
+                    label="Social"
+                    leftSection={<Users size={20} />}
+                    defaultOpened
                     variant="filled"
-                    color={pathname === item.href ? "cineSphereViolet" : undefined}
                     style={{ borderRadius: "var(--mantine-radius-md)" }}
                     p="sm"
-                  />
-                ))}
-              </NavLink>
+                    childrenOffset={8}
+                  >
+                    {socialItems.map((item) => (
+                      <NavLink
+                        key={item.href}
+                        component={Link}
+                        href={item.href}
+                        onClick={closeMobile}
+                        label={item.label}
+                        leftSection={<item.icon size={18} />}
+                        active={pathname === item.href}
+                        variant="filled"
+                        color={pathname === item.href ? "cineSphereViolet" : undefined}
+                        style={{ borderRadius: "var(--mantine-radius-md)" }}
+                        p="sm"
+                      />
+                    ))}
+                  </NavLink>
 
-              <Divider my="sm" />
+                  <Divider my="sm" />
 
-              <NavLink
-                label="Library"
-                leftSection={<Bookmark size={20} />}
-                defaultOpened
-                variant="filled"
-                style={{ borderRadius: "var(--mantine-radius-md)" }}
-                p="sm"
-                childrenOffset={8}
-              >
-                {libraryItems.map((item) => (
                   <NavLink
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    onClick={closeMobile}
-                    label={item.label}
-                    leftSection={<item.icon size={18} />}
-                    active={pathname === item.href.split("?")[0]}
+                    label="Library"
+                    leftSection={<Bookmark size={20} />}
+                    defaultOpened
                     variant="filled"
-                    color={pathname === item.href.split("?")[0] ? "cineSphereViolet" : undefined}
                     style={{ borderRadius: "var(--mantine-radius-md)" }}
                     p="sm"
-                  />
-                ))}
-              </NavLink>
-
-              {/* <Divider my="sm" />
-              <DiscoveryHubGroup desktopOpened={desktopOpened} closeMobile={closeMobile} pathname={pathname} /> */}
+                    childrenOffset={8}
+                  >
+                    {libraryItems.map((item) => (
+                      <NavLink
+                        key={item.href}
+                        component={Link}
+                        href={item.href}
+                        onClick={closeMobile}
+                        label={item.label}
+                        leftSection={<item.icon size={18} />}
+                        active={pathname === item.href.split("?")[0]}
+                        variant="filled"
+                        color={pathname === item.href.split("?")[0] ? "cineSphereViolet" : undefined}
+                        style={{ borderRadius: "var(--mantine-radius-md)" }}
+                        p="sm"
+                      />
+                    ))}
+                  </NavLink>
+                </>
+              )}
             </>
           ) : (
             <>
-              {[...discoverItems, ...socialItems, ...libraryItems].map((item) => {
+              {[...discoverItems, ...(isSignedIn ? [...socialItems, ...libraryItems] : [])].map((item) => {
                 const isActive = pathname === item.href;
                 return (
                   <Tooltip key={item.href} label={item.label} position="right" offset={8}>
@@ -229,10 +232,39 @@ export function AppSidebar({
                   </Tooltip>
                 );
               })}
-              {/* <DiscoveryHubGroup desktopOpened={desktopOpened} closeMobile={closeMobile} pathname={pathname} /> */}
             </>
           )}
         </Stack>
+
+        {desktopOpened && !isSignedIn && (
+          <Box px="sm" pb="xs">
+            <Stack gap="xs">
+              <Button
+                fullWidth
+                variant="filled"
+                color="violet"
+                radius="xl"
+                onClick={() => {
+                  closeMobile();
+                  openSignIn();
+                }}
+              >
+                Sign In
+              </Button>
+              <Button
+                fullWidth
+                variant="outline"
+                color="gray"
+                radius="xl"
+                component={Link}
+                href="/auth/register"
+                onClick={closeMobile}
+              >
+                Create Account
+              </Button>
+            </Stack>
+          </Box>
+        )}
       </Box>
 
       <Box px={desktopOpened ? "sm" : "xs"} pb="md">
@@ -260,14 +292,17 @@ export function AppSidebar({
           <NavLink
             label={desktopOpened ? "Sign In" : undefined}
             leftSection={<LogIn size={20} />}
-            component={Link}
-            href="/auth/login"
-            onClick={closeMobile}
+            onClick={() => {
+              closeMobile();
+              openSignIn();
+            }}
             style={{ borderRadius: "var(--mantine-radius-md)" }}
             p="sm"
           />
         )}
       </Box>
+
+      {signInModal}
     </Stack>
   );
 }
