@@ -2,14 +2,14 @@
 
 /* CineLinq custom theme tokens */
 @theme {
-  --color-surface-primary: #0a0a0f;
-  --color-surface-secondary: #12121a;
-  --color-surface-tertiary: #1a1a26;
-  --color-surface-border: #2a2a3a;
+  --color-surface-primary: #08080c;
+  --color-surface-secondary: #101017;
+  --color-surface-tertiary: #181822;
+  --color-surface-border: #24242f;
   --color-text-primary: #f0f0f5;
   --color-text-secondary: #9090a5;
   --color-text-tertiary: #606075;
-  --color-accent-violet: #7c3aed;
+  --color-accent-violet: #8b5cf6;
   --color-accent-pink: #ec4899;
   --color-accent-orange: #f97316;
 
@@ -21,10 +21,74 @@
   --radius-lg: 12px;
   --radius-xl: 16px;
 
-  --shadow-glow: 0 0 20px rgba(124, 58, 237, 0.3);
+  --shadow-glow: 0 0 20px rgba(139, 92, 246, 0.3);
 
   --ease-cine: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   CineLinq design tokens
+
+   One accent (red), one gold (ratings only), one surface ramp.
+   Every OTT surface reads from these — never hardcode a hex in a
+   component.
+   ───────────────────────────────────────────────────────────── */
+
+:root {
+  /* Accent — interactive, active states, focus */
+  --cine-accent: #d91f2d;
+  --cine-accent-strong: #b3111e;
+  --cine-accent-soft: #f2555f;
+  --cine-accent-wash: rgba(217, 31, 45, 0.16);
+
+  /* Chrome */
+  --cine-header-height: 68px;
+  --cine-header-solid: #08080c;
+
+  /* Gold — reserved exclusively for ratings */
+  --cine-gold: #f5b544;
+
+  /* Elevation ramp over the page background */
+  --cine-layer-1: rgba(255, 255, 255, 0.04);
+  --cine-layer-2: rgba(255, 255, 255, 0.07);
+  --cine-layer-3: rgba(255, 255, 255, 0.11);
+  --cine-hairline: rgba(255, 255, 255, 0.08);
+
+  /* Content rhythm — one gutter, one max width, everywhere */
+  --cine-gutter: clamp(16px, 4vw, 56px);
+  --cine-max-width: 1680px;
+  --cine-row-gap: clamp(28px, 4vw, 52px);
+
+  /* Poster sizing — carousels and grids share one scale */
+  --cine-poster-width: clamp(124px, 14vw, 188px);
+  --cine-still-width: clamp(220px, 24vw, 320px);
+
+  /* Motion */
+  --cine-duration-fast: 140ms;
+  --cine-duration: 240ms;
+  --cine-duration-slow: 480ms;
+  --cine-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --cine-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Depth */
+  --cine-shadow-card: 0 6px 24px rgba(0, 0, 0, 0.4);
+  --cine-shadow-lift: 0 18px 48px rgba(0, 0, 0, 0.6);
+}
+
+[data-mantine-color-scheme="light"] {
+  --cine-layer-1: rgba(10, 10, 20, 0.04);
+  --cine-layer-2: rgba(10, 10, 20, 0.07);
+  --cine-layer-3: rgba(10, 10, 20, 0.11);
+  --cine-hairline: rgba(10, 10, 20, 0.1);
+  --cine-shadow-card: 0 6px 24px rgba(15, 15, 30, 0.12);
+  --cine-shadow-lift: 0 18px 48px rgba(15, 15, 30, 0.18);
+}
+
+@media (max-width: 48em) {
+  :root {
+    --cine-header-height: 56px;
+  }
 }
 
 @layer base {
@@ -35,6 +99,188 @@
   body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Visible only for keyboard users — mouse clicks stay clean */
+  :focus-visible {
+    outline: 2px solid var(--cine-accent-soft);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+}
+
+/* ─── Shared OTT utilities ─── */
+
+/* Pulls a hero back under the floating header. */
+.cine-full-bleed {
+  margin-top: calc(var(--cine-header-height) * -1);
+}
+
+/* Horizontal rail: snap-scrolled, no visible scrollbar, momentum on iOS */
+.cine-rail {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--cine-gutter);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  padding-block: 4px 12px;
+}
+
+.cine-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.cine-rail > * {
+  scroll-snap-align: start;
+  flex: 0 0 auto;
+}
+
+/* Poster lift — transform/opacity only, so it stays on the compositor */
+.cine-lift {
+  transition:
+    transform var(--cine-duration) var(--cine-ease-out),
+    box-shadow var(--cine-duration) var(--cine-ease-out);
+  will-change: transform;
+}
+
+@media (hover: hover) {
+  .cine-lift:hover {
+    transform: translateY(-6px) scale(1.03);
+    box-shadow: var(--cine-shadow-lift);
+  }
+}
+
+.cine-lift:focus-visible {
+  transform: translateY(-6px) scale(1.03);
+  box-shadow: var(--cine-shadow-lift);
+}
+
+@media (hover: hover) {
+  .cine-lift:hover [data-play-affordance] {
+    opacity: 1;
+  }
+}
+
+.cine-lift:focus-visible [data-play-affordance] {
+  opacity: 1;
+}
+
+/*
+ * Title rails reserve vertical room for the hover expansion, then claw
+ * it back with matching negative margins — a scroll container clips its
+ * own overflow, so the grown card has to fit inside the padding box.
+ */
+.cine-rail--titles {
+  padding-block: 40px 128px;
+  margin-block: -40px -128px;
+}
+
+/* A hovered row dims its neighbours so the expansion reads clearly */
+@media (hover: hover) {
+  .cine-rail--titles:hover .cine-title-card:not([data-expanded]) {
+    opacity: 0.55;
+  }
+}
+
+.cine-title-card {
+  transition: opacity 300ms var(--cine-ease-out);
+}
+
+/* Rail arrows stay out of the way until the rail is hovered or focused */
+.cine-rail-shell [data-rail-arrow] {
+  opacity: 0;
+  transition: opacity var(--cine-duration) var(--cine-ease-out);
+}
+
+.cine-rail-shell:hover [data-rail-arrow],
+.cine-rail-shell:focus-within [data-rail-arrow] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .cine-rail-shell [data-rail-arrow] {
+    display: none;
+  }
+}
+
+/* ─── Detail page ─── */
+
+.cine-detail-facts {
+  margin-block: clamp(28px, 5vh, 56px);
+}
+
+/* One column once the sidebar of credits would be too narrow to scan */
+@media (max-width: 62em) {
+  .cine-detail-facts {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+.cine-episode-row + .cine-episode-row {
+  border-top: 1px solid var(--cine-hairline);
+}
+
+@media (hover: hover) {
+  .cine-episode-row:hover:not(:disabled) {
+    background: var(--cine-layer-1) !important;
+  }
+
+  .cine-episode-row:hover [data-play-affordance] {
+    opacity: 1;
+  }
+}
+
+.cine-episode-row:focus-visible [data-play-affordance] {
+  opacity: 1;
+}
+
+/* Images fade in once decoded instead of popping */
+.cine-media {
+  opacity: 0;
+  transition: opacity var(--cine-duration-slow) var(--cine-ease-out);
+}
+
+.cine-media[data-loaded="true"] {
+  opacity: 1;
+}
+
+.cine-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--cine-layer-1) 25%,
+    var(--cine-layer-2) 50%,
+    var(--cine-layer-1) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+/* Honour the OS setting — every animation collapses to a static frame */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .cine-lift:hover,
+  .cine-lift:focus-visible {
+    transform: none;
+  }
+
+  .cine-media {
+    opacity: 1;
   }
 }
 

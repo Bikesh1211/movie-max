@@ -48,7 +48,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/diary",
-        destination: "/library?tab=diary",
+        destination: "/library?tab=history",
         permanent: true,
       },
     ];

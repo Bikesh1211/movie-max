@@ -12,59 +12,85 @@ interface TMDBListResponse {
   total_results: number;
 }
 
-function cacheKey(category: string, page: string, maxRating: string | undefined, genre?: string, query?: string, year?: string, sortBy?: string): string {
-  const parts = [category, page, maxRating || "none"];
-  if (query) parts.push(`q:${query}`);
-  if (genre) parts.push(`g:${genre}`);
-  if (year) parts.push(`y:${year}`);
-  if (sortBy) parts.push(`s:${sortBy}`);
-  return `tmdb:${parts.join(":")}`;
-}
+/**
+ * Query params forwarded to TMDB's `discover/movie`. Whitelisted rather
+ * than passed through so a caller can't shape arbitrary upstream calls,
+ * and so curated home rows (anime, documentaries, studio collections)
+ * have a supported way to express themselves.
+ */
+const DISCOVER_PARAMS = {
+  genre: "with_genres",
+  year: "primary_release_year",
+  sort_by: "sort_by",
+  keywords: "with_keywords",
+  companies: "with_companies",
+  language: "with_original_language",
+  min_votes: "vote_count.gte",
+  min_rating: "vote_average.gte",
+  released_after: "primary_release_date.gte",
+  released_before: "primary_release_date.lte",
+} as const;
+
+const CURATED_CATEGORIES = {
+  trending: "trending/movie/week",
+  popular: "movie/popular",
+  top_rated: "movie/top_rated",
+  upcoming: "movie/upcoming",
+  now_playing: "movie/now_playing",
+} as const;
 
 function ttlForCategory(category: string, query?: string): number {
   if (query) return 60_000;
-  if (category === "trending") return 180_000;
+  if (category === "trending" || category === "now_playing") return 180_000;
   return 300_000;
 }
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("query");
-  const genre = searchParams.get("genre");
   const category = searchParams.get("category") || "trending";
   const page = String(Number(searchParams.get("page")) || 1);
   const maxRating = searchParams.get("maxRating");
-  const year = searchParams.get("year");
-  const sortBy = searchParams.get("sort_by");
 
-  const hasDiscoverParams = genre || year || sortBy;
-
-  const endpoint =
-    query ? "search/movie"
-    : hasDiscoverParams ? "discover/movie"
-    : category === "trending" ? "trending/movie/week"
-    : category === "popular" ? "movie/popular"
-    : category === "top_rated" ? "movie/top_rated"
-    : category === "upcoming" ? "movie/upcoming"
-    : "discover/movie";
-
-  const cKey = cacheKey(category, page, maxRating || undefined, genre || undefined, query || undefined, year || undefined, sortBy || undefined);
-  const cached = cacheGet<TMDBListResponse>(cKey);
-  if (cached) {
-    return successResponse(cached.results, { page: cached.page, totalPages: cached.total_pages, total: cached.total_results }, ttlForCategory(category, query || undefined) / 1000);
+  const discoverOverrides: Record<string, string> = {};
+  for (const [param, tmdbKey] of Object.entries(DISCOVER_PARAMS)) {
+    const value = searchParams.get(param);
+    if (value) discoverOverrides[tmdbKey] = value;
   }
+
+  const hasDiscoverParams = Object.keys(discoverOverrides).length > 0;
+  const endpoint = query
+    ? "search/movie"
+    : hasDiscoverParams
+      ? "discover/movie"
+      : (CURATED_CATEGORIES[category as keyof typeof CURATED_CATEGORIES] ??
+        "discover/movie");
 
   const params: Record<string, string> = { language: "en-US", page };
   if (query) params.query = query;
-  if (genre && endpoint === "discover/movie") params.with_genres = genre;
-  if (year && endpoint === "discover/movie") params.primary_release_year = year;
-  if (sortBy && endpoint === "discover/movie") params.sort_by = sortBy;
   params.include_adult = maxRating === "NC-17" ? "true" : "false";
 
   if (endpoint === "discover/movie") {
-    if (!sortBy) params.sort_by = "popularity.desc";
+    // Defaults keep discover rows watchable; explicit overrides win.
+    params.sort_by = "popularity.desc";
     params["vote_count.gte"] = "200";
     params["vote_average.gte"] = "5.0";
+    Object.assign(params, discoverOverrides);
+  }
+
+  const cKey = `tmdb:movies:${endpoint}:${new URLSearchParams({
+    ...params,
+    ...(maxRating ? { maxRating } : {}),
+  }).toString()}`;
+  const ttl = ttlForCategory(category, query || undefined);
+
+  const cached = cacheGet<TMDBListResponse>(cKey);
+  if (cached) {
+    return successResponse(
+      cached.results,
+      { page: cached.page, totalPages: cached.total_pages, total: cached.total_results },
+      ttl / 1000,
+    );
   }
 
   try {
@@ -78,8 +104,12 @@ export async function GET(request: NextRequest) {
     const results = maxRating
       ? await filterTMDBResults(data.results, maxRating)
       : data.results;
-    cacheSet(cKey, { ...data, results }, ttlForCategory(category, query || undefined));
-    return successResponse(results, { page: data.page, totalPages: data.total_pages, total: data.total_results }, ttlForCategory(category, query || undefined) / 1000);
+    cacheSet(cKey, { ...data, results }, ttl);
+    return successResponse(
+      results,
+      { page: data.page, totalPages: data.total_pages, total: data.total_results },
+      ttl / 1000,
+    );
   } catch (error) {
     console.error(`[TMDB] ${endpoint} failed:`, error);
     return errorResponse("Failed to fetch movies");

@@ -823,3 +823,48 @@ export const partyMessages = moviemax.table("party_messages", {
   content: text("content").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+// ─── Watch Progress (Continue Watching) ───
+//
+// One row per title per user, holding the furthest point reached. TV
+// rows also carry the season/episode last opened so "resume" lands on
+// the right episode rather than the series root.
+//
+// Artwork and title are denormalised from TMDB so the Continue Watching
+// rail renders from a single query instead of one TMDB round-trip per
+// card.
+export const watchProgress = moviemax.table(
+  "watch_progress",
+  {
+    id: text("id")
+      .primaryKey()
+      .$default(() => createId()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    mediaType: text("media_type", { enum: ["movie", "tv"] }).notNull(),
+    mediaId: integer("media_id").notNull(),
+    title: text("title").notNull(),
+    posterPath: text("poster_path"),
+    backdropPath: text("backdrop_path"),
+    season: integer("season"),
+    episode: integer("episode"),
+    episodeTitle: text("episode_title"),
+    stillPath: text("still_path"),
+    positionSeconds: integer("position_seconds").notNull().default(0),
+    durationSeconds: integer("duration_seconds"),
+    completed: boolean("completed").notNull().default(false),
+    ...timestamps,
+  },
+  (table) => ({
+    userMediaIdx: uniqueIndex("watch_progress_user_media_idx").on(
+      table.userId,
+      table.mediaType,
+      table.mediaId,
+    ),
+    recentIdx: index("watch_progress_recent_idx").on(
+      table.userId,
+      table.updatedAt,
+    ),
+  }),
+);

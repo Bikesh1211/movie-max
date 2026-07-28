@@ -1,19 +1,37 @@
-import { HomeHero } from "@/components/home/HomeHero";
-import { QuickActionBar } from "@/components/home/QuickActionBar";
-import { TrendingRow } from "@/components/home/TrendingRow";
-import { HomeFeed } from "@/components/feed/HomeFeed";
+import { Box } from "@mantine/core";
+import { HeroBanner } from "@/components/home/HeroBanner";
+import { ContinueWatchingRail } from "@/components/home/ContinueWatchingRail";
+import { CatalogRail } from "@/components/ui/CatalogRail";
+import { Top10Rail } from "@/components/ui/Top10Rail";
+import { HOME_ROWS, TOP_10_QUERY } from "@/lib/home/rows";
+
+/** The ranked row slots in after the opening rows, not at the very top. */
+const TOP_10_AFTER = 2;
 
 export default function HomePage() {
   return (
-    <>
-      <HomeHero />
-      <QuickActionBar />
-      <TrendingRow title="Trending Now" category="trending" />
-      <TrendingRow title="Popular Right Now" category="popular" />
-      <TrendingRow title="Top Rated" category="top_rated" />
-      <TrendingRow title="Action Movies" genre={28} />
-      <TrendingRow title="Comedy Movies" genre={35} />
-      <HomeFeed />
-    </>
+    <Box component="main" className="cine-full-bleed" pb={40}>
+      <HeroBanner />
+
+      {/* Above the editorial rows on purpose — resuming beats browsing. */}
+      <ContinueWatchingRail />
+
+      {HOME_ROWS.map((row, index) => (
+        <Box key={row.id}>
+          <CatalogRail
+            title={row.title}
+            description={row.description}
+            query={row.query}
+            href={row.href}
+            shape={row.shape}
+            variant={row.variant}
+            eager={index === 0}
+          />
+          {index === TOP_10_AFTER && (
+            <Top10Rail title="Top 10 Movies Today" query={TOP_10_QUERY} />
+          )}
+        </Box>
+      ))}
+    </Box>
   );
 }

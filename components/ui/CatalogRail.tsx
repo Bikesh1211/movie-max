@@ -1,0 +1,63 @@
+"use client";
+
+import { Box } from "@mantine/core";
+import { useInViewport } from "@/hooks/useInViewport";
+import { MediaRail } from "@/components/ui/MediaRail";
+import { useCatalog, type CatalogQuery } from "@/lib/queries/catalog";
+import type { PosterCardShape } from "@/components/ui/PosterCard";
+
+interface CatalogRailProps {
+  title: string;
+  query: CatalogQuery;
+  href?: string;
+  description?: string;
+  shape?: PosterCardShape;
+  variant?: "title" | "poster";
+  limit?: number;
+  /** The first rail on a page fetches immediately and eager-loads artwork. */
+  eager?: boolean;
+}
+
+/**
+ * A content rail bound to a catalog query.
+ *
+ * Rails below the fold don't fetch until they're within a screen of the
+ * viewport, so a home page with twenty rows costs one request on load
+ * instead of twenty.
+ */
+export function CatalogRail({
+  title,
+  query,
+  href,
+  description,
+  shape = "poster",
+  variant = "title",
+  limit = 20,
+  eager = false,
+}: CatalogRailProps) {
+  const { ref, isInView } = useInViewport<HTMLDivElement>({
+    once: true,
+    threshold: 0,
+    rootMargin: "800px 0px",
+  });
+
+  const { items, isLoading } = useCatalog(query, {
+    enabled: eager || isInView,
+    limit,
+  });
+
+  return (
+    <Box ref={ref} style={{ minHeight: 1 }}>
+      <MediaRail
+        title={title}
+        description={description}
+        items={items}
+        loading={isLoading}
+        shape={shape}
+        variant={variant}
+        href={href}
+        eager={eager}
+      />
+    </Box>
+  );
+}

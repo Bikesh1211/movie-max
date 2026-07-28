@@ -1,85 +1,45 @@
 "use client";
 
-import { useCallback, lazy, Suspense } from "react";
-import { AppShell, useMantineTheme } from "@mantine/core";
-import { useDisclosure, useMediaQuery } from "@mantine/hooks";
-import type { ReactNode } from "react";
+import { Box } from "@mantine/core";
+import { lazy, Suspense, type ReactNode } from "react";
 
-import { MobileNav } from "@/app/(main)/MobileNav";
-import { AppSidebar } from "@/components/layout/Sidebar";
-import { SidebarContext } from "@/components/layout/SidebarContext";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { TopNav } from "@/components/layout/TopNav";
 import { XpProvider } from "@/components/xp/XpProvider";
 
-const MobileDrawer = lazy(() =>
-  import("@/components/layout/MobileDrawer").then((m) => ({ default: m.MobileDrawer })),
+// Loaded lazily — the palette only matters once ⌘K is pressed.
+const QuickSearch = lazy(() =>
+  import("@/components/search/QuickSearch").then((m) => ({ default: m.QuickSearch })),
 );
 
 interface AppShellLayoutProps {
   children: ReactNode;
 }
 
+/**
+ * Full-bleed shell: a floating header over edge-to-edge content, with no
+ * side rail. Pages own their own top spacing — the billboard deliberately
+ * runs under the header, everything else clears it.
+ */
 export function AppShellLayout({ children }: AppShellLayoutProps) {
-  const [mobileOpened, { toggle: toggleMobile, close: closeMobile }] = useDisclosure();
-  const [desktopOpened, { toggle: toggleDesktop }] = useDisclosure(true);
-  const theme = useMantineTheme();
-  const isDesktop = useMediaQuery(`(min-width: ${theme.breakpoints?.lg ?? "62em"})`);
-
-  const handleToggleDesktop = useCallback(() => {
-    toggleDesktop();
-  }, [toggleDesktop]);
-
   return (
-    <SidebarContext.Provider
-      value={{
-        desktopOpened,
-        toggleDesktop: handleToggleDesktop,
-        toggleMobile,
-        closeMobile,
-        mobileOpened,
-      }}
-    >
-      <AppShell
-        layout="alt"
-        header={{ height: 0 }}
-        navbar={{
-          width: desktopOpened ? 240 : 64,
-          breakpoint: "lg",
-          collapsed: { mobile: true, desktop: false },
-        }}
-        footer={{
-          height: isDesktop ? 0 : 68,
-        }}
-        padding={0}
-        transitionDuration={250}
-        transitionTimingFunction="ease"
-      >
-        <AppShell.Navbar visibleFrom="lg">
-          <AppSidebar
-            desktopOpened={desktopOpened}
-            onToggleDesktop={handleToggleDesktop}
-          />
-        </AppShell.Navbar>
+    <Box style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
+      <TopNav />
 
-        <Suspense fallback={null}>
-          <MobileDrawer opened={mobileOpened} onClose={closeMobile}>
-            <AppSidebar
-              desktopOpened={desktopOpened}
-              onToggleDesktop={handleToggleDesktop}
-              onCloseMobile={closeMobile}
-            />
-          </MobileDrawer>
-        </Suspense>
+      {/*
+        * Every route clears the fixed header by default. Pages with a
+        * full-bleed hero opt out with `cine-full-bleed`, which pulls the
+        * artwork back up under the header.
+        */}
+      <Box style={{ flex: 1, paddingTop: "var(--cine-header-height)" }}>
+        <XpProvider>{children}</XpProvider>
+      </Box>
 
-        <AppShell.Main>
-          <XpProvider>
-            {children}
-          </XpProvider>
-        </AppShell.Main>
+      <SiteFooter />
 
-        <AppShell.Footer hiddenFrom="lg">
-          <MobileNav />
-        </AppShell.Footer>
-      </AppShell>
-    </SidebarContext.Provider>
+      <Suspense fallback={null}>
+        <QuickSearch />
+      </Suspense>
+    </Box>
   );
 }

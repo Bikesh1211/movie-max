@@ -19,3 +19,39 @@ export const GENRES: { id: number; name: string }[] = [
   { id: 10752, name: "War" },
   { id: 37, name: "Western" },
 ];
+
+/** TMDB keeps a separate genre list for television. */
+export const TV_GENRES: { id: number; name: string }[] = [
+  { id: 10759, name: "Action & Adventure" },
+  { id: 16, name: "Animation" },
+  { id: 35, name: "Comedy" },
+  { id: 80, name: "Crime" },
+  { id: 99, name: "Documentary" },
+  { id: 18, name: "Drama" },
+  { id: 10751, name: "Family" },
+  { id: 10762, name: "Kids" },
+  { id: 9648, name: "Mystery" },
+  { id: 10763, name: "News" },
+  { id: 10764, name: "Reality" },
+  { id: 10765, name: "Sci-Fi & Fantasy" },
+  { id: 10766, name: "Soap" },
+  { id: 10767, name: "Talk" },
+  { id: 10768, name: "War & Politics" },
+  { id: 37, name: "Western" },
+];
+
+const NAME_BY_ID = new Map(
+  [...GENRES, ...TV_GENRES].map((genre) => [genre.id, genre.name]),
+);
+
+/** Resolves TMDB genre ids to display names, dropping unknown ids. */
+export function genreNames(ids: number[] | undefined, limit = 3): string[] {
+  if (!ids?.length) return [];
+  const names: string[] = [];
+  for (const id of ids) {
+    const name = NAME_BY_ID.get(id);
+    if (name && !names.includes(name)) names.push(name);
+    if (names.length === limit) break;
+  }
+  return names;
+}

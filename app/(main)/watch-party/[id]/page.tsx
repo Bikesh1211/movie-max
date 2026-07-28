@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import { useWatchParty } from "@/hooks/useWatchParty";
 import { StreamPlayer } from "@/components/streaming/StreamPlayer";
-import type { TMDBTVSeason } from "@/lib/tmdb/types";
 
 interface ParticipantDisplay {
   id: string;
@@ -86,22 +85,6 @@ export default function WatchPartyPage() {
       timestamp: Date.now(),
     });
   };
-
-  const seasonsForPlayer: TMDBTVSeason[] | undefined =
-    party?.kind === "tv" && party.season
-      ? [
-          {
-            id: 0,
-            season_number: party.season,
-            episode_count: 24,
-            name: "",
-            overview: "",
-            poster_path: null,
-            air_date: null,
-            vote_average: 0,
-          },
-        ]
-      : undefined;
 
   if (partyLoading) {
     return (
@@ -257,7 +240,8 @@ export default function WatchPartyPage() {
                   tmdbId={party.movieTvId}
                   kind={party.kind}
                   title="Watch Party"
-                  seasons={seasonsForPlayer}
+                  season={party.season ?? 1}
+                  episode={party.episode ?? 1}
                 />
               </Box>
             ) : (
