@@ -18,8 +18,6 @@ import {
   ListVideo,
   Maximize,
   Minimize,
-  SkipBack,
-  SkipForward,
   X,
 } from "lucide-react";
 import { getStreamingConfig } from "@/lib/streaming/config";
@@ -31,8 +29,6 @@ export interface StreamPlayerHandle {
 }
 
 const FALLBACK_TIMEOUT = 8_000;
-/** Controls fade out after this long without pointer movement. */
-const IDLE_TIMEOUT = 3_000;
 
 interface StreamPlayerProps {
   tmdbId: number;
@@ -63,8 +59,18 @@ interface StreamPlayerProps {
  * never depended on — the overlay already fills the viewport, and the
  * fullscreen button lets the viewer retry whenever they want.
  *
- * The stream itself is a third-party iframe with no playback API, so
- * this owns the chrome around the video, not the video's own controls.
+ * The chrome does not auto-hide. The stream is a cross-origin iframe
+ * filling the viewport, so while the pointer is over it every mouse
+ * event goes to the iframe's document and the parent page sees nothing —
+ * there is no reliable way to know the viewer moved the mouse, and a
+ * hidden bar could not be woken again. Keeping it visible is the only
+ * behaviour that makes the controls dependably reachable.
+ *
+ * All chrome lives in a single top bar. The embed brings its own
+ * transport controls along the bottom of the frame, so anything we drew
+ * down there would both duplicate them and sit on top of the progress
+ * bar. Playback controls belong to the embed; this owns only what the
+ * embed can't know about — the title, the source, and the episode list.
  */
 export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
   function StreamPlayer(
@@ -90,7 +96,6 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
     const [loading, setLoading] = useState(true);
     const [allFailed, setAllFailed] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
-    const [chromeVisible, setChromeVisible] = useState(true);
     const [episodesOpen, setEpisodesOpen] = useState(false);
     const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
 
@@ -98,7 +103,6 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
     const shellRef = useRef<HTMLDivElement | null>(null);
     const [surface, setSurface] = useState<HTMLDivElement | null>(null);
     const fallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const idleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const loadingRef = useRef(false);
 
     const clearFallback = useCallback(() => {
@@ -179,7 +183,6 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
       setActiveIndex(0);
       setAllFailed(false);
       setLoading(true);
-      setChromeVisible(true);
       setEpisodesOpen(false);
       setSourceMenuOpen(false);
       loadingRef.current = true;
@@ -225,8 +228,8 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
 
     /**
      * Swap the stream when the episode changes mid-playback — picking a
-     * new episode from the drawer or the skip buttons only moves page
-     * state, so the iframe has to be pointed at the new source here.
+     * new episode from the drawer, or the arrow-key shortcuts, only moves
+     * page state, so the iframe has to be pointed at the new source here.
      */
     // Read inside the episode effect below without making it a dependency.
     const activeIndexRef = useRef(activeIndex);
@@ -272,27 +275,6 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
       };
     }, [open]);
 
-    // Chrome hides while the pointer is still, and returns on any input.
-    useEffect(() => {
-      if (!open) return;
-
-      const wake = () => {
-        setChromeVisible(true);
-        if (idleRef.current) clearTimeout(idleRef.current);
-        idleRef.current = setTimeout(() => setChromeVisible(false), IDLE_TIMEOUT);
-      };
-
-      wake();
-      window.addEventListener("mousemove", wake);
-      window.addEventListener("keydown", wake);
-      window.addEventListener("touchstart", wake);
-      return () => {
-        window.removeEventListener("mousemove", wake);
-        window.removeEventListener("keydown", wake);
-        window.removeEventListener("touchstart", wake);
-        if (idleRef.current) clearTimeout(idleRef.current);
-      };
-    }, [open]);
 
     useEffect(() => {
       if (!open) return;
@@ -332,11 +314,6 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
       episodesOpen,
     ]);
 
-    // An open menu or drawer pins the chrome — fading it out from under
-    // the viewer mid-interaction is how the source switcher became
-    // unreachable in the first place.
-    const chromeShown = chromeVisible || sourceMenuOpen || episodesOpen;
-
     if (!config.enabled || config.providers.length === 0) return null;
 
     const currentProvider = config.providers[activeIndex] ?? config.providers[0];
@@ -375,7 +352,6 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
                 inset: 0,
                 zIndex: 10_000,
                 background: "#000",
-                cursor: chromeShown ? "default" : "none",
               }}
             >
               {posterUrl && loading && (
@@ -477,12 +453,16 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
                   insetInline: 0,
                   top: 0,
                   zIndex: 20,
-                  padding: "clamp(14px, 2.5vw, 28px)",
+                  padding: "clamp(12px, 2vw, 22px)",
+                  // Always on screen, so the scrim stays light — just
+                  // enough to keep white controls legible over bright
+                  // footage without dulling the top of the picture.
                   background:
-                    "linear-gradient(to bottom, rgba(0,0,0,0.8), transparent)",
-                  opacity: chromeShown ? 1 : 0,
-                  pointerEvents: chromeShown ? "auto" : "none",
-                  transition: "opacity 300ms ease",
+                    "linear-gradient(to bottom, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.28) 55%, transparent 100%)",
+                  // The strip itself never captures clicks; only the
+                  // controls inside it do. Everything else falls through
+                  // to the embed's own player.
+                  pointerEvents: "none",
                 }}
               >
                 {/*
@@ -496,6 +476,7 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
                     gridTemplateColumns: "1fr auto 1fr",
                     alignItems: "center",
                     gap: 12,
+                    pointerEvents: "auto",
                   }}
                 >
                   <Group gap="md" wrap="nowrap" style={{ minWidth: 0 }}>
@@ -576,7 +557,35 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
                     <span />
                   )}
 
-                  <Box style={{ justifySelf: "end" }}>
+                  <Group gap="xs" wrap="nowrap" style={{ justifySelf: "end" }}>
+                    {kind === "tv" && episodePicker && (
+                      <Button
+                        onClick={() => setEpisodesOpen((value) => !value)}
+                        variant="default"
+                        radius="xl"
+                        size="sm"
+                        leftSection={<ListVideo size={17} />}
+                        aria-expanded={episodesOpen}
+                        styles={{
+                          root: {
+                            background: "rgba(20,20,26,0.82)",
+                            border: "1px solid rgba(255,255,255,0.18)",
+                            color: "white",
+                            backdropFilter: "blur(12px)",
+                          },
+                        }}
+                      >
+                        Episodes
+                      </Button>
+                    )}
+
+                    <ControlButton
+                      label={isFullscreen ? "Exit fullscreen (f)" : "Fullscreen (f)"}
+                      onClick={toggleFullscreen}
+                    >
+                      {isFullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
+                    </ControlButton>
+
                     <ActionIcon
                       onClick={handleClose}
                       variant="subtle"
@@ -588,59 +597,8 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
                     >
                       <X size={24} />
                     </ActionIcon>
-                  </Box>
+                  </Group>
                 </Box>
-              </Box>
-
-              {/* ── Bottom chrome ── */}
-              <Box
-                style={{
-                  position: "absolute",
-                  insetInline: 0,
-                  bottom: 0,
-                  zIndex: 20,
-                  padding: "clamp(14px, 2.5vw, 28px)",
-                  background: "linear-gradient(to top, rgba(0,0,0,0.8), transparent)",
-                  opacity: chromeShown ? 1 : 0,
-                  pointerEvents: chromeShown ? "auto" : "none",
-                  transition: "opacity 300ms ease",
-                }}
-              >
-                <Group justify="space-between" wrap="nowrap" gap="sm">
-                  <Group gap="xs" wrap="nowrap">
-                    {kind === "tv" && onPrevEpisode && (
-                      <ControlButton label="Previous episode" onClick={onPrevEpisode}>
-                        <SkipBack size={20} />
-                      </ControlButton>
-                    )}
-                    {kind === "tv" && onNextEpisode && (
-                      <ControlButton label="Next episode" onClick={onNextEpisode}>
-                        <SkipForward size={20} />
-                      </ControlButton>
-                    )}
-                    {kind === "tv" && episodePicker && (
-                      <Button
-                        onClick={() => setEpisodesOpen((value) => !value)}
-                        variant="subtle"
-                        color="gray.0"
-                        radius="xl"
-                        leftSection={<ListVideo size={18} />}
-                        aria-expanded={episodesOpen}
-                      >
-                        Episodes
-                      </Button>
-                    )}
-                  </Group>
-
-                  <Group gap="xs" wrap="nowrap">
-                    <ControlButton
-                      label={isFullscreen ? "Exit fullscreen (f)" : "Fullscreen (f)"}
-                      onClick={toggleFullscreen}
-                    >
-                      {isFullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
-                    </ControlButton>
-                  </Group>
-                </Group>
               </Box>
 
               {/* ── Episode drawer ── */}
