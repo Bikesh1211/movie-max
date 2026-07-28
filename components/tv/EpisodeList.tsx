@@ -7,6 +7,7 @@ import { useCallback, useMemo, useState } from "react";
 import { MediaImage } from "@/components/ui/MediaImage";
 import { useTVSeasonEpisodes } from "@/lib/queries/tv";
 import { tmdbImage } from "@/lib/tmdb/client";
+import { usePortalTargetProps } from "@/components/streaming/PlayerSurface";
 import type { TMDBTVEpisode, TMDBTVSeason } from "@/lib/tmdb/types";
 
 export interface EpisodeProgress {
@@ -78,6 +79,8 @@ export function EpisodeList({
 }: EpisodeListProps) {
   const [filter, setFilter] = useState("");
   const [debouncedFilter] = useDebouncedValue(filter.trim().toLowerCase(), 200);
+  // Inside the player these must portal into the fullscreen element.
+  const portalTarget = usePortalTargetProps();
 
   const realSeasons = useMemo(
     () => seasons.filter((season) => season.season_number > 0),
@@ -145,6 +148,7 @@ export function EpisodeList({
             checkIconPosition="right"
             size="sm"
             w={220}
+            comboboxProps={portalTarget}
             styles={{
               input: {
                 background: "var(--cine-layer-2)",
@@ -289,6 +293,7 @@ function EpisodeRow({
 }) {
   const aired = hasAired(episode.air_date);
   const runtime = formatEpisodeRuntime(episode.runtime);
+  const portalTarget = usePortalTargetProps();
 
   return (
     <Box
@@ -407,7 +412,7 @@ function EpisodeRow({
               {episode.name}
             </Text>
             {isCurrent && (
-              <Tooltip label="Now playing">
+              <Tooltip label="Now playing" {...portalTarget}>
                 <Check size={14} color="var(--cine-accent-soft)" aria-label="Now playing" />
               </Tooltip>
             )}

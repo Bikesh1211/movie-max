@@ -13,6 +13,7 @@ import { ActionIcon, Box, Button, Group, Menu, Text } from "@mantine/core";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
+  Check,
   ChevronDown,
   ListVideo,
   Maximize,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import { getStreamingConfig } from "@/lib/streaming/config";
 import { useWatchSession, type WatchSessionMedia } from "@/hooks/useWatchSession";
+import { PlayerSurfaceProvider } from "@/components/streaming/PlayerSurface";
 
 export interface StreamPlayerHandle {
   open: () => void;
@@ -90,9 +92,11 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [chromeVisible, setChromeVisible] = useState(true);
     const [episodesOpen, setEpisodesOpen] = useState(false);
+    const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
 
     const iframeRef = useRef<HTMLIFrameElement>(null);
-    const shellRef = useRef<HTMLDivElement>(null);
+    const shellRef = useRef<HTMLDivElement | null>(null);
+    const [surface, setSurface] = useState<HTMLDivElement | null>(null);
     const fallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const idleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const loadingRef = useRef(false);
@@ -177,6 +181,7 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
       setLoading(true);
       setChromeVisible(true);
       setEpisodesOpen(false);
+      setSourceMenuOpen(false);
       loadingRef.current = true;
       const src = buildSrc(0);
       setOpen(true);
@@ -197,6 +202,7 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
       setAllFailed(false);
       setActiveIndex(0);
       setEpisodesOpen(false);
+      setSourceMenuOpen(false);
       clearFallback();
       if (iframeRef.current) iframeRef.current.src = "";
     }, [clearFallback, exitFullscreen]);
@@ -222,30 +228,32 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
      * new episode from the drawer or the skip buttons only moves page
      * state, so the iframe has to be pointed at the new source here.
      */
-    const loadedKey = useRef<string | null>(null);
+    // Read inside the episode effect below without making it a dependency.
+    const activeIndexRef = useRef(activeIndex);
     useEffect(() => {
-      const key = `${activeIndex}:${season}:${episode}`;
-      if (!open) {
-        loadedKey.current = null;
-        return;
-      }
-      if (loadedKey.current === null) {
-        // The open path already set the initial source.
-        loadedKey.current = key;
-        return;
-      }
-      if (loadedKey.current === key) return;
-      loadedKey.current = key;
+      activeIndexRef.current = activeIndex;
+    });
 
-      setLoading(true);
-      setAllFailed(false);
-      loadingRef.current = true;
-      if (iframeRef.current) iframeRef.current.src = buildSrc(activeIndex, season, episode);
-      clearFallback();
-      fallbackRef.current = setTimeout(() => {
-        if (loadingRef.current) tryProvider(activeIndex + 1, season, episode);
-      }, FALLBACK_TIMEOUT);
-    }, [open, season, episode, activeIndex, buildSrc, clearFallback, tryProvider]);
+    const loadedEpisode = useRef<string | null>(null);
+    useEffect(() => {
+      const key = `${season}:${episode}`;
+      if (!open) {
+        loadedEpisode.current = null;
+        return;
+      }
+      if (loadedEpisode.current === null) {
+        // The open path already set the initial source.
+        loadedEpisode.current = key;
+        return;
+      }
+      if (loadedEpisode.current === key) return;
+      loadedEpisode.current = key;
+
+      // Deliberately keyed on the episode alone. Including the provider
+      // index would make a manual source switch reload twice — once from
+      // `tryProvider`, then again from this effect.
+      tryProviderRef.current(activeIndexRef.current, season, episode);
+    }, [open, season, episode]);
 
     // Track fullscreen changes from anywhere, including the browser's own UI.
     useEffect(() => {
@@ -324,6 +332,11 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
       episodesOpen,
     ]);
 
+    // An open menu or drawer pins the chrome — fading it out from under
+    // the viewer mid-interaction is how the source switcher became
+    // unreachable in the first place.
+    const chromeShown = chromeVisible || sourceMenuOpen || episodesOpen;
+
     if (!config.enabled || config.providers.length === 0) return null;
 
     const currentProvider = config.providers[activeIndex] ?? config.providers[0];
@@ -345,7 +358,10 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
         <AnimatePresence>
           {open && (
             <motion.div
-              ref={shellRef}
+              ref={(node: HTMLDivElement | null) => {
+                shellRef.current = node;
+                setSurface(node);
+              }}
               key="player"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -359,7 +375,7 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
                 inset: 0,
                 zIndex: 10_000,
                 background: "#000",
-                cursor: chromeVisible ? "default" : "none",
+                cursor: chromeShown ? "default" : "none",
               }}
             >
               {posterUrl && loading && (
@@ -464,12 +480,24 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
                   padding: "clamp(14px, 2.5vw, 28px)",
                   background:
                     "linear-gradient(to bottom, rgba(0,0,0,0.8), transparent)",
-                  opacity: chromeVisible ? 1 : 0,
-                  pointerEvents: chromeVisible ? "auto" : "none",
+                  opacity: chromeShown ? 1 : 0,
+                  pointerEvents: chromeShown ? "auto" : "none",
                   transition: "opacity 300ms ease",
                 }}
               >
-                <Group justify="space-between" wrap="nowrap" gap="md">
+                {/*
+                  * Three tracks with equal outer columns, so the source
+                  * switcher sits at true centre regardless of how long
+                  * the title runs.
+                  */}
+                <Box
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr auto 1fr",
+                    alignItems: "center",
+                    gap: 12,
+                  }}
+                >
                   <Group gap="md" wrap="nowrap" style={{ minWidth: 0 }}>
                     <ActionIcon
                       onClick={handleClose}
@@ -493,18 +521,75 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
                     </Box>
                   </Group>
 
-                  <ActionIcon
-                    onClick={handleClose}
-                    variant="subtle"
-                    color="gray.0"
-                    size={42}
-                    radius="xl"
-                    aria-label="Close player"
-                    visibleFrom="sm"
-                  >
-                    <X size={24} />
-                  </ActionIcon>
-                </Group>
+                  {config.providers.length > 1 ? (
+                    <Menu
+                      position="bottom"
+                      width={200}
+                      shadow="lg"
+                      opened={sourceMenuOpen}
+                      onChange={setSourceMenuOpen}
+                      /*
+                       * Rendered inline rather than portalled to
+                       * document.body: a fullscreen element only paints
+                       * its own subtree, so a portalled dropdown is
+                       * invisible while the player is fullscreen.
+                       */
+                      withinPortal={false}
+                      zIndex={40}
+                    >
+                      <Menu.Target>
+                        <Button
+                          variant="default"
+                          radius="xl"
+                          size="sm"
+                          rightSection={<ChevronDown size={14} />}
+                          aria-label={`Streaming source: ${currentProvider.name}`}
+                          styles={{
+                            root: {
+                              background: "rgba(20,20,26,0.82)",
+                              border: "1px solid rgba(255,255,255,0.18)",
+                              color: "white",
+                              backdropFilter: "blur(12px)",
+                            },
+                          }}
+                        >
+                          {currentProvider.name}
+                        </Button>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        <Menu.Label>Streaming source</Menu.Label>
+                        {config.providers.map((provider, index) => (
+                          <Menu.Item
+                            key={provider.name}
+                            onClick={() => tryProvider(index)}
+                            fw={index === activeIndex ? 700 : 400}
+                            rightSection={
+                              index === activeIndex ? <Check size={14} /> : undefined
+                            }
+                          >
+                            {provider.name}
+                          </Menu.Item>
+                        ))}
+                      </Menu.Dropdown>
+                    </Menu>
+                  ) : (
+                    <span />
+                  )}
+
+                  <Box style={{ justifySelf: "end" }}>
+                    <ActionIcon
+                      onClick={handleClose}
+                      variant="subtle"
+                      color="gray.0"
+                      size={42}
+                      radius="xl"
+                      aria-label="Close player"
+                      visibleFrom="sm"
+                    >
+                      <X size={24} />
+                    </ActionIcon>
+                  </Box>
+                </Box>
               </Box>
 
               {/* ── Bottom chrome ── */}
@@ -516,8 +601,8 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
                   zIndex: 20,
                   padding: "clamp(14px, 2.5vw, 28px)",
                   background: "linear-gradient(to top, rgba(0,0,0,0.8), transparent)",
-                  opacity: chromeVisible ? 1 : 0,
-                  pointerEvents: chromeVisible ? "auto" : "none",
+                  opacity: chromeShown ? 1 : 0,
+                  pointerEvents: chromeShown ? "auto" : "none",
                   transition: "opacity 300ms ease",
                 }}
               >
@@ -548,34 +633,6 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
                   </Group>
 
                   <Group gap="xs" wrap="nowrap">
-                    {config.providers.length > 1 && (
-                      <Menu position="top-end" width={190} shadow="lg">
-                        <Menu.Target>
-                          <Button
-                            variant="subtle"
-                            color="gray.0"
-                            radius="xl"
-                            rightSection={<ChevronDown size={14} />}
-                            aria-label={`Streaming source: ${currentProvider.name}`}
-                          >
-                            {currentProvider.name}
-                          </Button>
-                        </Menu.Target>
-                        <Menu.Dropdown>
-                          <Menu.Label>Streaming source</Menu.Label>
-                          {config.providers.map((provider, index) => (
-                            <Menu.Item
-                              key={provider.name}
-                              onClick={() => tryProvider(index)}
-                              fw={index === activeIndex ? 700 : 400}
-                            >
-                              {provider.name}
-                            </Menu.Item>
-                          ))}
-                        </Menu.Dropdown>
-                      </Menu>
-                    )}
-
                     <ControlButton
                       label={isFullscreen ? "Exit fullscreen (f)" : "Fullscreen (f)"}
                       onClick={toggleFullscreen}
@@ -628,7 +685,9 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
                       </ActionIcon>
                     </Group>
                     <Box style={{ flex: 1, overflowY: "auto", padding: "16px" }}>
-                      {episodePicker}
+                      <PlayerSurfaceProvider value={surface}>
+                        {episodePicker}
+                      </PlayerSurfaceProvider>
                     </Box>
                   </motion.div>
                 )}
