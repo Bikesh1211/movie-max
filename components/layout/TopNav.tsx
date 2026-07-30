@@ -31,6 +31,7 @@ const NAV_LINKS: NavLink[] = [
   { label: "TV Shows", href: "/tv" },
   { label: "Movies", href: "/movies" },
   { label: "New & Popular", href: "/upcoming" },
+  { label: "Box Office", href: "/box-office" },
   { label: "My List", href: "/library", requiresAuth: true },
 ];
 

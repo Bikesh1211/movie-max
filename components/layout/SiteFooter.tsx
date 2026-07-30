@@ -5,6 +5,7 @@ const FOOTER_LINKS = [
   { label: "Home", href: "/" },
   { label: "Movies", href: "/movies" },
   { label: "TV Shows", href: "/tv" },
+  { label: "Box Office", href: "/box-office" },
   { label: "Coming Soon", href: "/upcoming" },
   { label: "My List", href: "/library" },
   { label: "Search", href: "/search" },
