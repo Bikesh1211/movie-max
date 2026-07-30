@@ -16,6 +16,8 @@ interface CatalogRailProps {
   limit?: number;
   /** The first rail on a page fetches immediately and eager-loads artwork. */
   eager?: boolean;
+  /** When true, lets a parent container handle horizontal padding. */
+  noGutter?: boolean;
 }
 
 /**
@@ -34,6 +36,7 @@ export function CatalogRail({
   variant = "title",
   limit = 20,
   eager = false,
+  noGutter = false,
 }: CatalogRailProps) {
   const { ref, isInView } = useInViewport<HTMLDivElement>({
     once: true,
@@ -57,6 +60,7 @@ export function CatalogRail({
         variant={variant}
         href={href}
         eager={eager}
+        noGutter={noGutter}
       />
     </Box>
   );

@@ -12,6 +12,7 @@ import { tmdbImage } from "@/lib/tmdb/client";
 interface Top10RailProps {
   title: string;
   query: CatalogQuery;
+  noGutter?: boolean;
 }
 
 /**
@@ -21,7 +22,7 @@ interface Top10RailProps {
  * The rank is decoration — the accessible name carries the position, so
  * screen readers hear "1. Dune" rather than a stray digit.
  */
-export function Top10Rail({ title, query }: Top10RailProps) {
+export function Top10Rail({ title, query, noGutter = false }: Top10RailProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const { ref, isInView } = useInViewport<HTMLDivElement>({
     once: true,
@@ -59,7 +60,7 @@ export function Top10Rail({ title, query }: Top10RailProps) {
       aria-label={title}
       style={{ position: "relative", marginBlock: "var(--cine-row-gap)" }}
     >
-      <Group px="var(--cine-gutter)" mb={14}>
+      <Group px={noGutter ? 0 : "var(--cine-gutter)"} mb={14}>
         <Title order={3} style={{ fontFamily: "var(--font-display)" }}>
           {title}
         </Title>
@@ -72,7 +73,7 @@ export function Top10Rail({ title, query }: Top10RailProps) {
         tabIndex={0}
         aria-label={`${title} — use left and right arrow keys to scroll`}
         onKeyDown={handleKeyDown}
-        style={{ paddingInline: "var(--cine-gutter)", gap: 8 }}
+        style={{ paddingInline: noGutter ? 0 : "var(--cine-gutter)", gap: 8 }}
       >
         {isLoading
           ? Array.from({ length: 6 }, (_, index) => (

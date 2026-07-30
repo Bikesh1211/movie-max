@@ -37,7 +37,11 @@ function toCardItem(entry: WatchProgressEntry): MediaCardItem {
  * you left off" rather than another poster row, and hides entirely when
  * there's nothing to resume — an empty state here is just noise.
  */
-export function ContinueWatchingRail() {
+interface ContinueWatchingRailProps {
+  noGutter?: boolean;
+}
+
+export function ContinueWatchingRail({ noGutter = false }: ContinueWatchingRailProps) {
   const { entries, isLoading } = useContinueWatching();
   const remove = useRemoveWatchProgress();
 
@@ -51,6 +55,7 @@ export function ContinueWatchingRail() {
       items={items}
       loading={isLoading}
       shape="still"
+      noGutter={noGutter}
       renderCard={(item, index) => {
         const entry = entries[index];
         if (!entry) return null;

@@ -27,6 +27,8 @@ interface MediaRailProps {
   /** Per-item overrides, used by Continue Watching. */
   renderCard?: (item: MediaCardItem, index: number) => ReactNode;
   emptyState?: ReactNode;
+  /** When true, lets a parent container handle horizontal padding. */
+  noGutter?: boolean;
 }
 
 const SKELETON_COUNT = 8;
@@ -50,6 +52,7 @@ export function MediaRail({
   eager = false,
   renderCard,
   emptyState,
+  noGutter = false,
 }: MediaRailProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const [atStart, setAtStart] = useState(true);
@@ -109,7 +112,7 @@ export function MediaRail({
         justify="space-between"
         align="flex-end"
         wrap="nowrap"
-        px="var(--cine-gutter)"
+        px={noGutter ? 0 : "var(--cine-gutter)"}
         mb={14}
       >
         <Box style={{ minWidth: 0 }}>
@@ -158,7 +161,7 @@ export function MediaRail({
           tabIndex={0}
           aria-label={`${title} — use left and right arrow keys to scroll`}
           onKeyDown={handleKeyDown}
-          style={{ paddingInline: "var(--cine-gutter)" }}
+          style={{ paddingInline: noGutter ? 0 : "var(--cine-gutter)" }}
         >
           {loading && !hasItems
             ? Array.from({ length: SKELETON_COUNT }, (_, index) => (
@@ -206,7 +209,7 @@ export function MediaRail({
         </Box>
 
         {!loading && !hasItems && emptyState && (
-          <Box px="var(--cine-gutter)">{emptyState}</Box>
+          <Box px={noGutter ? 0 : "var(--cine-gutter)"}>{emptyState}</Box>
         )}
       </Box>
     </Box>

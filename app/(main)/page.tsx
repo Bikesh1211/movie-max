@@ -10,11 +10,13 @@ const TOP_10_AFTER = 2;
 
 export default function HomePage() {
   return (
-    <Box component="main" className="cine-full-bleed" pb={40}>
-      <HeroBanner />
+    <Box component="main" className="cine-full-bleed" pb={40} px="var(--cine-gutter)">
+      <Box mx="calc(var(--cine-gutter) * -1)">
+        <HeroBanner />
+      </Box>
 
       {/* Above the editorial rows on purpose — resuming beats browsing. */}
-      <ContinueWatchingRail />
+      <ContinueWatchingRail noGutter />
 
       {HOME_ROWS.map((row, index) => (
         <Box key={row.id}>
@@ -26,9 +28,10 @@ export default function HomePage() {
             shape={row.shape}
             variant={row.variant}
             eager={index === 0}
+            noGutter
           />
           {index === TOP_10_AFTER && (
-            <Top10Rail title="Top 10 Movies Today" query={TOP_10_QUERY} />
+            <Top10Rail title="Top 10 Movies Today" query={TOP_10_QUERY} noGutter />
           )}
         </Box>
       ))}
