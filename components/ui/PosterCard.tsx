@@ -114,7 +114,6 @@ export function PosterCard({
                 background:
                   "linear-gradient(to top, rgba(0,0,0,0.55), rgba(0,0,0,0.05) 55%)",
                 opacity: 0,
-                transition: "opacity var(--cine-duration) var(--cine-ease-out)",
               }}
             >
               <Box

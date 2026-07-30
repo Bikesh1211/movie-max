@@ -89,7 +89,7 @@ export function TitleCard({
         style={{
           transformOrigin: origin,
           transform: expanded ? "scale(1.38)" : "scale(1)",
-          transition: "transform 300ms var(--cine-ease-out)",
+          transition: "transform 300ms var(--cine-ease-spring)",
           borderRadius: 6,
           background: "#141418",
           boxShadow: expanded ? "0 24px 60px rgba(0,0,0,0.8)" : "none",

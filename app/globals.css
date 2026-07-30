@@ -70,6 +70,8 @@
   --cine-duration-slow: 480ms;
   --cine-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --cine-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --cine-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --cine-hover-scale: 1.04;
 
   /* Depth */
   --cine-shadow-card: 0 6px 24px rgba(0, 0, 0, 0.4);
@@ -142,31 +144,41 @@
 /* Poster lift — transform/opacity only, so it stays on the compositor */
 .cine-lift {
   transition:
-    transform var(--cine-duration) var(--cine-ease-out),
-    box-shadow var(--cine-duration) var(--cine-ease-out);
+    transform var(--cine-duration) var(--cine-ease-spring),
+    box-shadow var(--cine-duration) var(--cine-ease-spring);
   will-change: transform;
+  border-radius: 6px;
 }
 
 @media (hover: hover) {
   .cine-lift:hover {
-    transform: translateY(-6px) scale(1.03);
-    box-shadow: var(--cine-shadow-lift);
+    transform: translateY(-8px) scale(var(--cine-hover-scale));
+    box-shadow: var(--cine-shadow-lift), 0 0 24px var(--cine-accent-wash);
   }
 }
 
 .cine-lift:focus-visible {
-  transform: translateY(-6px) scale(1.03);
-  box-shadow: var(--cine-shadow-lift);
+  transform: translateY(-8px) scale(var(--cine-hover-scale));
+  box-shadow: var(--cine-shadow-lift), 0 0 24px var(--cine-accent-wash);
 }
 
 @media (hover: hover) {
   .cine-lift:hover [data-play-affordance] {
     opacity: 1;
+    transform: scale(1);
   }
+}
+
+.cine-lift [data-play-affordance] {
+  transform: scale(0.92);
+  transition:
+    opacity var(--cine-duration) var(--cine-ease-out),
+    transform var(--cine-duration) var(--cine-ease-spring);
 }
 
 .cine-lift:focus-visible [data-play-affordance] {
   opacity: 1;
+  transform: scale(1);
 }
 
 /*
@@ -193,12 +205,22 @@
 /* Rail arrows stay out of the way until the rail is hovered or focused */
 .cine-rail-shell [data-rail-arrow] {
   opacity: 0;
-  transition: opacity var(--cine-duration) var(--cine-ease-out);
+  transition:
+    opacity var(--cine-duration) var(--cine-ease-out),
+    transform var(--cine-duration) var(--cine-ease-spring),
+    box-shadow var(--cine-duration) var(--cine-ease-out);
 }
 
 .cine-rail-shell:hover [data-rail-arrow],
 .cine-rail-shell:focus-within [data-rail-arrow] {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .cine-rail-shell [data-rail-arrow]:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 20px rgba(255, 255, 255, 0.12);
+  }
 }
 
 @media (hover: none) {
@@ -277,6 +299,12 @@
   .cine-lift:hover,
   .cine-lift:focus-visible {
     transform: none;
+    box-shadow: var(--cine-shadow-card);
+  }
+
+  .cine-btn-hero:hover,
+  .cine-slide-dot:hover {
+    transform: none;
   }
 
   .cine-media {
@@ -324,6 +352,42 @@
     var(--surface-tertiary) 75%
   );
   background-size: 200% 100%;
+}
+
+/* ─── Hero Slide Dot ─── */
+.cine-slide-dot {
+  transition: transform 160ms var(--cine-ease-spring);
+}
+
+@media (hover: hover) {
+  .cine-slide-dot:hover {
+    transform: scaleY(1.4);
+  }
+}
+
+.cine-slide-dot-bar {
+  transition:
+    width var(--cine-duration) var(--cine-ease-out),
+    background var(--cine-duration),
+    box-shadow var(--cine-duration) var(--cine-ease-out);
+}
+
+/* ─── Hero Button ─── */
+.cine-btn-hero {
+  transition:
+    transform var(--cine-duration) var(--cine-ease-spring),
+    box-shadow var(--cine-duration) var(--cine-ease-out);
+}
+
+@media (hover: hover) {
+  .cine-btn-hero:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  }
+}
+
+.cine-btn-hero:active {
+  transform: translateY(0) scale(0.98);
 }
 
 /* ─── Auth Page — Movie Universe ─── */

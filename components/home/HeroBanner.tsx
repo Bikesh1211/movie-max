@@ -180,6 +180,7 @@ export function HeroBanner() {
                 size="lg"
                 radius="sm"
                 leftSection={<Play size={20} fill="currentColor" />}
+                className="cine-btn-hero"
                 styles={{
                   root: { background: "white", color: "#08080c", paddingInline: 28 },
                 }}
@@ -193,6 +194,7 @@ export function HeroBanner() {
                 radius="sm"
                 variant="default"
                 leftSection={<Info size={20} />}
+                className="cine-btn-hero"
                 styles={{
                   root: {
                     background: "rgba(109,109,110,0.7)",
@@ -241,9 +243,8 @@ function SlideDot({
       aria-current={active ? "true" : undefined}
       aria-label={`Show ${slide.title}`}
       onClick={onSelect}
+      className="cine-slide-dot"
       style={{
-        // A 4px bar reads as premium but is impossible to tap, so the
-        // button pads it out to a 24px target and stays transparent.
         display: "block",
         padding: "10px 0",
         border: "none",
@@ -252,13 +253,13 @@ function SlideDot({
       }}
     >
       <Box
+        className="cine-slide-dot-bar"
         style={{
           height: 4,
           width: active ? 40 : 20,
           borderRadius: 999,
           background: active ? "white" : "rgba(255,255,255,0.35)",
-          transition:
-            "width var(--cine-duration) var(--cine-ease-out), background var(--cine-duration)",
+          boxShadow: active ? "0 0 8px rgba(255,255,255,0.4)" : "none",
         }}
       />
     </Box>
