@@ -10,6 +10,10 @@ export interface TMDBMovieListItem {
   overview: string;
   genre_ids: number[];
   adult: boolean;
+  /** Only present on discover endpoints. */
+  revenue?: number;
+  /** Only present on discover endpoints. */
+  budget?: number;
 }
 
 export interface TMDBGenre {

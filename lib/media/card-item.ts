@@ -26,6 +26,8 @@ export interface MediaCardItem {
   overview: string | null;
   subtitle: string | null;
   genreIds: number[];
+  revenue?: number;
+  budget?: number;
 }
 
 function yearOf(date: string | null | undefined): string | null {
@@ -45,6 +47,8 @@ export function movieToCardItem(movie: TMDBMovieListItem): MediaCardItem {
     overview: movie.overview || null,
     subtitle: null,
     genreIds: movie.genre_ids ?? [],
+    revenue: movie.revenue,
+    budget: movie.budget,
   };
 }
 
