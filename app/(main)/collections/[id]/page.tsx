@@ -83,7 +83,7 @@ export default function CollectionDetailPage() {
         </Box>
       )}
 
-      <Box maw={1200} mx="auto" py="md" px="md" style={backdrop ? { marginTop: -80, position: "relative", zIndex: 1 } : {}}>
+      <Box maw={1200} mx="auto" py="md" px="var(--cine-gutter)" style={backdrop ? { marginTop: -80, position: "relative", zIndex: 1 } : {}}>
         <Group gap="sm" mb="lg">
           <Box
             style={{

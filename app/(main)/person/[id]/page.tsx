@@ -132,7 +132,7 @@ export default function PersonDetailsPage() {
     return (
       <Box>
         <Box style={{ height: 300, background: "var(--mantine-color-cineSphereDark-2)" }} />
-        <Box maw={1280} mx="auto" px="md" py="xl">
+        <Box maw={1280} mx="auto" px="var(--cine-gutter)" py="xl">
           <Stack gap="md">
             {[60, 80, 40, 90, 50].map((w, i) => (
               <SkeletonBar key={i} width={w} />
@@ -298,7 +298,7 @@ export default function PersonDetailsPage() {
       </Box>
 
       {/* Content */}
-      <Box maw={1280} mx="auto" px="md" py="xl">
+      <Box maw={1280} mx="auto" px="var(--cine-gutter)" py="xl">
         <Stack>
 
           {/* Known For */}

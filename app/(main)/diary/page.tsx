@@ -167,7 +167,7 @@ export default function DiaryPage() {
 
   return (
     <Box>
-      <Box px="md" pt="lg" pb="sm">
+      <Box px="var(--cine-gutter)" pt="lg" pb="sm">
         <Group gap="sm" mb={2}>
           <BookMarked size={22} color="var(--mantine-color-violet-5)" />
           <Text size="xl" fw={700} c="white">
@@ -179,7 +179,7 @@ export default function DiaryPage() {
         </Text>
       </Box>
 
-      <Box px="md" pb="sm">
+      <Box px="var(--cine-gutter)" pb="sm">
         <Paper
           p="md"
           radius="lg"
@@ -265,7 +265,7 @@ export default function DiaryPage() {
       </Box>
 
       {groups.length === 0 ? (
-        <Box px="md">
+        <Box px="var(--cine-gutter)">
           <Paper
             p="xl"
             radius="lg"
@@ -293,7 +293,7 @@ export default function DiaryPage() {
           </Paper>
         </Box>
       ) : (
-        <Box px="md" pb="xl">
+        <Box px="var(--cine-gutter)" pb="xl">
           {groups.map(([label, items]) => (
             <Box key={label} mb="md">
               <Group gap={8} mb="sm">

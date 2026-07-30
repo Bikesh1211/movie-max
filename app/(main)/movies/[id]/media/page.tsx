@@ -30,7 +30,7 @@ export default function MovieMediaPage() {
   const posters = imagesData?.posters ?? [];
 
   return (
-    <Box maw={960} mx="auto" px="md" py="lg">
+    <Box maw={960} mx="auto" px="var(--cine-gutter)" py="lg">
       <Group mb="lg">
         <Link
           href={`/movies/${id}`}

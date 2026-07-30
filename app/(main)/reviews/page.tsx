@@ -200,7 +200,7 @@ export default function ReviewsPage() {
   return (
     <Box mih="100dvh" style={{ background: "var(--mantine-color-body)" }}>
       <Tabs value={activeTab} onChange={(v) => setActiveTab(v || "youtuber")}>
-        <Box px="md" pt="md" pb={0}>
+        <Box px="var(--cine-gutter)" pt="md" pb={0}>
           <Tabs.List grow>
             <Tabs.Tab
               value="youtuber"
@@ -222,7 +222,7 @@ export default function ReviewsPage() {
           {!selectedMovie ? (
             <>
               {/* search input */}
-              <Box px="md" pt="sm" pb="sm">
+              <Box px="var(--cine-gutter)" pt="sm" pb="sm">
                 <Box
                   style={{
                     position: "relative",
@@ -295,7 +295,7 @@ export default function ReviewsPage() {
               </Box>
 
               {/* movie grid */}
-              <Box px="md" pb="xl">
+              <Box px="var(--cine-gutter)" pb="xl">
                 {loading ? (
                   <SimpleGrid
                     cols={{ base: 2, xs: 3, sm: 4, md: 5, lg: 6 }}
@@ -629,7 +629,7 @@ export default function ReviewsPage() {
               )}
 
               {/* content area */}
-              <Box px="md" pb="xl">
+              <Box px="var(--cine-gutter)" pb="xl">
                 {/* header row */}
                 <Group justify="space-between" mt="md" mb="sm">
                   <Group gap={6}>
@@ -816,7 +816,7 @@ export default function ReviewsPage() {
 
         {/* ── Community Reviews tab ── */}
         <Tabs.Panel value="community">
-          <Box px="md" pt="md" pb="xl">
+          <Box px="var(--cine-gutter)" pt="md" pb="xl">
             <ReviewsFeedTab />
           </Box>
         </Tabs.Panel>

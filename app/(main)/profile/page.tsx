@@ -293,7 +293,7 @@ export default function ProfilePage() {
     return (
       <Box maw={960} mx="auto">
         <Box style={{ height: 240, background: "var(--mantine-color-cineSphereDark-2)" }} />
-        <Box px="md" style={{ marginTop: -60 }}>
+        <Box px="var(--cine-gutter)" style={{ marginTop: -60 }}>
           <Paper p="lg" radius="lg" style={{ background: "var(--mantine-color-cineSphereDark-1)" }}>
             <Stack gap="md">
               {[60, 80, 40].map((w, i) => (
@@ -324,7 +324,7 @@ export default function ProfilePage() {
         <Box style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, var(--mantine-color-body) 0%, transparent 60%)" }} />
       </Box>
 
-      <Box px="md" style={{ marginTop: -60, position: "relative", zIndex: 1 }}>
+      <Box px="var(--cine-gutter)" style={{ marginTop: -60, position: "relative", zIndex: 1 }}>
         <Paper p="lg" radius="lg" style={{ background: "var(--mantine-color-cineSphereDark-1)" }}>
           <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
             <Avatar

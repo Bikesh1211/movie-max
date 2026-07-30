@@ -305,10 +305,10 @@ export default function MovieDetailsPage() {
     return (
       <Box>
         <Box style={{ height: "60vh", minHeight: 400, background: "var(--mantine-color-cineSphereDark-2)" }} />
-        <Box maw={1280} mx="auto" px="md" py="xl">
+        <Box maw={1280} mx="auto" px="var(--cine-gutter)" py="xl">
           <Stack gap="md">
-            {[60, 80, 40, 90, 50].map((w, i) => (
-              <SkeletonBar key={i} width={w} />
+            {[60, 80, 40, 90, 50].map((width) => (
+              <SkeletonBar key={width} width={width} />
             ))}
           </Stack>
         </Box>

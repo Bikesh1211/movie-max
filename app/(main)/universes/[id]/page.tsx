@@ -52,7 +52,7 @@ export default function UniverseDetailPage() {
 
   if (loading) {
     return (
-      <Box maw={1200} mx="auto" py="md" px="md">
+      <Box maw={1200} mx="auto" py="md" px="var(--cine-gutter)">
         <Text c="dimmed">Loading...</Text>
       </Box>
     );
@@ -60,7 +60,7 @@ export default function UniverseDetailPage() {
 
   if (!universe) {
     return (
-      <Box maw={1200} mx="auto" py="md" px="md">
+      <Box maw={1200} mx="auto" py="md" px="var(--cine-gutter)">
         <Text c="dimmed">Universe not found</Text>
       </Box>
     );
@@ -88,7 +88,7 @@ export default function UniverseDetailPage() {
         </Box>
       )}
 
-      <Box maw={1200} mx="auto" py="md" px="md" style={banner ? { marginTop: -80, position: "relative", zIndex: 1 } : {}}>
+      <Box maw={1200} mx="auto" py="md" px="var(--cine-gutter)" style={banner ? { marginTop: -80, position: "relative", zIndex: 1 } : {}}>
         <Group gap="sm" mb="lg">
           <Box
             style={{
