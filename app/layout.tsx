@@ -1,7 +1,9 @@
 import "@mantine/core/styles.css";
+import "@mantine/notifications/styles.css";
 import "./globals.css";
 
 import { ColorSchemeScript, MantineProvider } from "@mantine/core";
+import { Notifications } from "@mantine/notifications";
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Geist_Mono, Instrument_Serif, Inter } from "next/font/google";
@@ -82,6 +84,12 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         <ClerkProvider localization={localization}>
           <MantineProvider theme={theme} defaultColorScheme="dark">
+            <Notifications
+              position="top-right"
+              zIndex={11_000}
+              autoClose={6_000}
+              limit={4}
+            />
             <QueryProvider>
               {children}
             </QueryProvider>

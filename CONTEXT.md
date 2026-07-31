@@ -27,10 +27,10 @@
 
 ## Streaming
 
-- **Stream Source**: Third-party free embed aggregators (VidSrc, Embed.su, 2Embed, MultiEmbed). Not licensed streaming. The UI presents as a premium OTT experience regardless of source.
+- **Stream Source**: Third-party free embed aggregators (2Embed, SuperEmbed, VidLink, VidSrc, Embed.su, MultiEmbed). Not licensed streaming. The UI presents as a premium OTT experience regardless of source.
 - **Stream Player**: Full-viewport video player (`components/streaming/StreamPlayer.tsx`). Opening covers the whole screen and requests browser fullscreen; the request needs a user gesture, so it is attempted but never depended on. Supports movie and TV. Configurable provider chain via `lib/streaming/config.ts`.
-- **Provider Chain**: Default: VidSrc → Embed.su → 2Embed → MultiEmbed. Configurable via `NEXT_PUBLIC_STREAMING_FALLBACK_ORDER` env var. Custom provider via `NEXT_PUBLIC_STREAMING_CUSTOM_URL`.
-- **Auto-fallback**: If the current provider doesn't load within 8 seconds, automatically tries the next provider. If all fail, shows "All sources unavailable" with a Retry button.
+- **Provider Chain**: Default: 2Embed → SuperEmbed → VidLink → VidSrc → Embed.su → MultiEmbed. Configurable via `NEXT_PUBLIC_STREAMING_FALLBACK_ORDER` env var. Custom provider via `NEXT_PUBLIC_STREAMING_CUSTOM_URL`.
+- **Auto-fallback**: If the current provider doesn't load within 8 seconds, automatically tries the next provider and shows a "Source unavailable" toast (source can be changed from the dropdown in the player chrome). If all fail, shows "All sources unavailable" with a Retry button.
 - **Manual Provider Switcher**: Dropdown in the player top-left to manually switch between available streaming sources.
 - **Preconnect**: Streaming domains preconnected via `<link rel="preconnect">` for faster iframe load.
 - **TMDB Watch Providers**: Flatrate providers from TMDB's `/watch/providers` endpoint surfaced as action chips in the hero area and as logos in the Overview tab.

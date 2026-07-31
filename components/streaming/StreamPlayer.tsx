@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { ActionIcon, Box, Button, Group, Menu, Text } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -18,6 +19,7 @@ import {
   ListVideo,
   Maximize,
   Minimize,
+  TriangleAlert,
   X,
 } from "lucide-react";
 import { getStreamingConfig } from "@/lib/streaming/config";
@@ -129,6 +131,35 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
       () => {},
     );
 
+    /**
+     * A provider that didn't answer within `FALLBACK_TIMEOUT`. Tell the
+     * viewer the source dropped and roll to the next one. They can still
+     * switch sources manually from the dropdown in the player chrome.
+     */
+    const handleSourceTimeout = useCallback(
+      (index: number, s?: number, e?: number) => {
+        const failed = config.providers[index];
+        const next = config.providers[index + 1];
+        if (failed) {
+          notifications.show({
+            id: `source-fallback-${index}-${Date.now()}`,
+            title: "Source unavailable",
+            message: next
+              ? `${failed.name} didn't load. Switching to ${next.name}…`
+              : `${failed.name} didn't load.`,
+            color: "orange",
+            icon: <TriangleAlert size={18} />,
+            autoClose: 6_000,
+            withCloseButton: true,
+          });
+        }
+        // Carry the episode through, or the fallback provider would
+        // silently drop back to episode 1.
+        if (loadingRef.current) tryProviderRef.current(index + 1, s, e);
+      },
+      [config.providers],
+    );
+
     const tryProvider = useCallback(
       (index: number, s?: number, e?: number) => {
         if (index >= config.providers.length) {
@@ -143,12 +174,10 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
         if (iframeRef.current) iframeRef.current.src = buildSrc(index, s, e);
         clearFallback();
         fallbackRef.current = setTimeout(() => {
-          // Carry the episode through, or the fallback provider would
-          // silently drop back to episode 1.
-          if (loadingRef.current) tryProviderRef.current(index + 1, s, e);
+          handleSourceTimeout(index, s, e);
         }, FALLBACK_TIMEOUT);
       },
-      [config.providers.length, buildSrc, clearFallback],
+      [config.providers.length, buildSrc, clearFallback, handleSourceTimeout],
     );
 
     useEffect(() => {
@@ -193,10 +222,10 @@ export const StreamPlayer = forwardRef<StreamPlayerHandle, StreamPlayerProps>(
         if (iframeRef.current) iframeRef.current.src = src;
         clearFallback();
         fallbackRef.current = setTimeout(() => {
-          if (loadingRef.current) tryProvider(1);
+          handleSourceTimeout(0);
         }, FALLBACK_TIMEOUT);
       });
-    }, [buildSrc, clearFallback, tryProvider, requestFullscreen]);
+    }, [buildSrc, clearFallback, handleSourceTimeout, requestFullscreen]);
 
     const handleClose = useCallback(() => {
       void exitFullscreen();
