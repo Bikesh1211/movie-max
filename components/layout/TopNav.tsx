@@ -11,13 +11,14 @@ import {
   Group,
   Menu,
   Text,
-  TextInput,
 } from "@mantine/core";
-import { useDisclosure, useWindowScroll } from "@mantine/hooks";
-import { Bell, ChevronDown, LogOut, Search as SearchIcon, User, X } from "lucide-react";
+import { useDisclosure } from "@mantine/hooks";
+import { Bell, Bookmark, ChevronDown, LogOut, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
+import { NavSearch } from "@/components/search/NavSearch";
+import { useScrollStage } from "@/hooks/useScrollStage";
 import { useSignInModal } from "@/lib/hooks/useSignInModal";
 
 interface NavLink {
@@ -35,25 +36,24 @@ const NAV_LINKS: NavLink[] = [
   { label: "My List", href: "/library", requiresAuth: true },
 ];
 
-/** Below this the header is transparent and floats over the billboard. */
-const SOLID_AFTER = 64;
-
 /**
- * The primary navigation: a full-width header that floats transparently
- * over the billboard and turns solid once the page scrolls, so artwork
- * owns the top of the screen on arrival.
+ * The primary navigation: a full-width header that floats over the
+ * billboard and settles into an opaque bar as the page scrolls, so
+ * artwork owns the top of the screen on arrival.
+ *
+ * It passes through a translucent, blurred stage on the way, which keeps
+ * the transition legible over bright artwork — a straight cut from
+ * transparent to solid reads as a flicker.
  */
 export function TopNav() {
   const pathname = usePathname();
   const router = useRouter();
-  const [{ y }] = useWindowScroll();
+  const stage = useScrollStage();
   const { isSignedIn } = useAuth();
   const { user } = useUser();
   const clerk = useClerk();
   const { openSignIn, signInModal } = useSignInModal();
   const [drawerOpened, { toggle: toggleDrawer, close: closeDrawer }] = useDisclosure(false);
-
-  const solid = y > SOLID_AFTER;
 
   const isActive = useCallback(
     (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href)),
@@ -64,19 +64,7 @@ export function TopNav() {
 
   return (
     <>
-      <Box
-        component="header"
-        style={{
-          position: "fixed",
-          insetInline: 0,
-          top: 0,
-          zIndex: 200,
-          transition: "background-color 320ms ease",
-          background: solid
-            ? "var(--cine-header-solid)"
-            : "linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.35) 50%, transparent 100%)",
-        }}
-      >
+      <Box component="header" className="cine-header" data-stage={stage}>
         <Group
           h="var(--cine-header-height)"
           px="var(--cine-gutter)"
@@ -94,21 +82,7 @@ export function TopNav() {
               aria-label="Open navigation"
             />
 
-            <Text
-              component={Link}
-              href="/"
-              aria-label="CineLinq home"
-              style={{
-                fontFamily: "var(--font-display)",
-                fontSize: "clamp(22px, 2.4vw, 30px)",
-                fontWeight: 700,
-                letterSpacing: "-0.02em",
-                lineHeight: 1,
-                color: "var(--cine-accent)",
-                textDecoration: "none",
-                whiteSpace: "nowrap",
-              }}
-            >
+            <Text component={Link} href="/" aria-label="CineLinq home" className="cine-wordmark">
               CineLinq
             </Text>
 
@@ -119,14 +93,9 @@ export function TopNav() {
                   component={Link}
                   href={link.href}
                   size="sm"
-                  fw={isActive(link.href) ? 700 : 400}
+                  className="cine-nav-link"
+                  data-active={isActive(link.href) || undefined}
                   aria-current={isActive(link.href) ? "page" : undefined}
-                  style={{
-                    color: isActive(link.href) ? "white" : "rgba(255,255,255,0.72)",
-                    textDecoration: "none",
-                    whiteSpace: "nowrap",
-                    transition: "color 160ms ease",
-                  }}
                 >
                   {link.label}
                 </Text>
@@ -152,30 +121,32 @@ export function TopNav() {
 
                 <Menu position="bottom-end" width={200} shadow="lg">
                   <Menu.Target>
-                    <Group gap={6} wrap="nowrap" style={{ cursor: "pointer" }}>
+                    <Group
+                      component="button"
+                      gap={6}
+                      wrap="nowrap"
+                      className="cine-profile-trigger"
+                      aria-label="Account menu"
+                    >
                       <Avatar
                         src={user?.imageUrl}
-                        alt={user?.firstName ?? "Profile"}
+                        alt=""
                         size={32}
                         radius="sm"
                       >
                         <User size={16} />
                       </Avatar>
-                      <ChevronDown size={14} color="white" />
+                      <ChevronDown size={14} aria-hidden />
                     </Group>
                   </Menu.Target>
                   <Menu.Dropdown>
-                    <Menu.Item
-                      component={Link}
-                      href="/profile"
-                      leftSection={<User size={15} />}
-                    >
+                    <Menu.Item component={Link} href="/profile" leftSection={<User size={15} />}>
                       Profile
                     </Menu.Item>
                     <Menu.Item
                       component={Link}
                       href="/library"
-                      leftSection={<SearchIcon size={15} />}
+                      leftSection={<Bookmark size={15} />}
                     >
                       My List
                     </Menu.Item>
@@ -207,9 +178,7 @@ export function TopNav() {
         styles={{ body: { padding: 0 } }}
       >
         <Group justify="space-between" p="md">
-          <Text style={{ fontFamily: "var(--font-display)", fontSize: 24, color: "var(--cine-accent)" }}>
-            CineLinq
-          </Text>
+          <Text className="cine-wordmark">CineLinq</Text>
           <ActionIcon variant="subtle" onClick={closeDrawer} aria-label="Close navigation">
             <X size={20} />
           </ActionIcon>
@@ -226,6 +195,7 @@ export function TopNav() {
             display="block"
             px="md"
             py="sm"
+            aria-current={isActive(link.href) ? "page" : undefined}
             style={{ textDecoration: "none", color: "inherit" }}
           >
             {link.label}
@@ -235,63 +205,5 @@ export function TopNav() {
 
       {signInModal}
     </>
-  );
-}
-
-/** Collapsed to an icon until invoked, the way the rest of the chrome behaves. */
-function NavSearch() {
-  const router = useRouter();
-  const [expanded, setExpanded] = useState(false);
-  const [value, setValue] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (expanded) inputRef.current?.focus();
-  }, [expanded]);
-
-  const submit = useCallback(() => {
-    const term = value.trim();
-    if (!term) return;
-    router.push(`/search?q=${encodeURIComponent(term)}`);
-    setExpanded(false);
-    setValue("");
-  }, [router, value]);
-
-  if (!expanded) {
-    return (
-      <ActionIcon
-        variant="subtle"
-        color="gray.0"
-        aria-label="Search"
-        onClick={() => setExpanded(true)}
-      >
-        <SearchIcon size={20} />
-      </ActionIcon>
-    );
-  }
-
-  return (
-    <TextInput
-      ref={inputRef}
-      value={value}
-      onChange={(event) => setValue(event.currentTarget.value)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") submit();
-        if (event.key === "Escape") setExpanded(false);
-      }}
-      onBlur={() => !value && setExpanded(false)}
-      placeholder="Titles, people, genres"
-      aria-label="Search titles, people and genres"
-      size="sm"
-      leftSection={<SearchIcon size={16} />}
-      styles={{
-        root: { width: "clamp(160px, 26vw, 280px)" },
-        input: {
-          background: "rgba(0,0,0,0.75)",
-          border: "1px solid rgba(255,255,255,0.55)",
-          color: "white",
-        },
-      }}
-    />
   );
 }

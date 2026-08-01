@@ -3,6 +3,7 @@
 import { ActionIcon, Box, Group, Text } from "@mantine/core";
 import { Play, Star, X } from "lucide-react";
 import Link from "next/link";
+import { usePrefetchIntent } from "@/hooks/usePrefetchIntent";
 import type { MediaCardItem } from "@/lib/media/card-item";
 import { tmdbImage } from "@/lib/tmdb/client";
 import { MediaImage } from "@/components/ui/MediaImage";
@@ -51,6 +52,7 @@ export function PosterCard({
   priority = false,
   stretch = false,
 }: PosterCardProps) {
+  const { prefetch, intentProps } = usePrefetchIntent();
   const { width: railWidth, aspectRatio, sizes } = SHAPE[shape];
   const width = stretch ? "100%" : railWidth;
   const isPerson = item.kind === "person";
@@ -73,7 +75,8 @@ export function PosterCard({
       <Box
         component={Link}
         href={item.href}
-        prefetch={false}
+        prefetch={prefetch}
+        {...intentProps}
         aria-label={`${item.title}${item.year ? `, ${item.year}` : ""}`}
         className="cine-lift"
         style={{

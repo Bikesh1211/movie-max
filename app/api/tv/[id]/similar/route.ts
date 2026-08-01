@@ -1,33 +1,45 @@
-import { NextRequest } from "next/server";
-import { successResponse, errorResponse } from "@/lib/api/response";
+import type { NextRequest } from "next/server";
+import { badRequest } from "@/lib/api/response";
+import { cachedJson, cachedErrorJson } from "@/lib/api/cached-response";
+import { tmdbFetch } from "@/lib/tmdb/fetch";
+import type { TMDBTVListItem } from "@/lib/tmdb/types";
 
-const TMDB_BASE = "https://api.themoviedb.org/3";
-const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+const LIMIT = 20;
+const CACHE_SECONDS = 3_600;
 
+/**
+ * Series TMDB considers similar to this one.
+ *
+ * Carries a `title` alias for `name`, as the recommendations endpoint
+ * does, so callers rendering films and television don't have to branch.
+ */
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const { id } = await params;
+  const tvId = Number(id);
+  if (!Number.isInteger(tvId) || tvId <= 0) {
+    return badRequest("Invalid TV id");
+  }
+
   try {
-    const { id } = await params;
-    const tvId = Number(id);
-    if (isNaN(tvId)) return errorResponse("Invalid TV ID", 400);
+    const response = await tmdbFetch(
+      `tv/${tvId}/similar`,
+      { language: "en-US", page: "1" },
+      { revalidate: CACHE_SECONDS },
+    );
+    if (!response.ok) return cachedErrorJson("TMDB error", 502);
 
-    const url = `${TMDB_BASE}/tv/${tvId}/similar?api_key=${API_KEY}&language=en-US&page=1`;
-    const res = await fetch(url);
-    if (!res.ok) return errorResponse("TMDB error", 502);
-
-    const data = await res.json();
-    const results = (data.results || []).slice(0, 12).map((s: any) => ({
-      id: s.id,
-      title: s.name,
-      poster_path: s.poster_path,
-      release_date: s.first_air_date,
-      vote_average: s.vote_average,
+    const payload: { results?: TMDBTVListItem[] } = await response.json();
+    const results = (payload.results ?? []).slice(0, LIMIT).map((show) => ({
+      ...show,
+      title: show.name,
+      release_date: show.first_air_date,
     }));
 
-    return successResponse(results);
+    return cachedJson(results, undefined, CACHE_SECONDS);
   } catch {
-    return errorResponse("Failed to fetch similar TV shows", 500);
+    return cachedErrorJson("Failed to fetch similar shows", 500);
   }
 }

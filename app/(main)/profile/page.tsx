@@ -38,7 +38,7 @@ import { GENRES } from "@/lib/tmdb/genres";
 
 import { VerifiedBadge } from "@/components/shared/VerifiedBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { GridSkeleton } from "@/components/ui/LoadingSkeleton";
+import { GridSkeleton } from "@/components/ui/Skeletons";
 import { XpProgressBar } from "@/components/xp/XpProgressBar";
 import { useCurrentUser, useUserXP } from "@/lib/queries/user";
 

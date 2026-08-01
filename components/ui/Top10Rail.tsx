@@ -2,9 +2,11 @@
 
 import { Box, Group, Title } from "@mantine/core";
 import Link from "next/link";
-import { useCallback, useRef } from "react";
 import { MediaImage } from "@/components/ui/MediaImage";
+import { RailArrow } from "@/components/ui/RailArrow";
 import { useInViewport } from "@/hooks/useInViewport";
+import { usePrefetchIntent } from "@/hooks/usePrefetchIntent";
+import { useRailScroll } from "@/hooks/useRailScroll";
 import type { MediaCardItem } from "@/lib/media/card-item";
 import { useCatalog, type CatalogQuery } from "@/lib/queries/catalog";
 import { tmdbImage } from "@/lib/tmdb/client";
@@ -23,7 +25,7 @@ interface Top10RailProps {
  * screen readers hear "1. Dune" rather than a stray digit.
  */
 export function Top10Rail({ title, query, noGutter = false }: Top10RailProps) {
-  const railRef = useRef<HTMLDivElement>(null);
+  const { railProps, page, atStart, atEnd } = useRailScroll();
   const { ref, isInView } = useInViewport<HTMLDivElement>({
     once: true,
     threshold: 0,
@@ -32,76 +34,67 @@ export function Top10Rail({ title, query, noGutter = false }: Top10RailProps) {
 
   const { items, isLoading } = useCatalog(query, { enabled: isInView, limit: 10 });
 
-  const page = useCallback((direction: -1 | 1) => {
-    const el = railRef.current;
-    if (!el) return;
-    el.scrollBy({ left: direction * el.clientWidth * 0.85, behavior: "smooth" });
-  }, []);
-
-  const handleKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === "ArrowRight") {
-        event.preventDefault();
-        page(1);
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        page(-1);
-      }
-    },
-    [page],
-  );
-
   if (!isLoading && items.length === 0) return null;
+
+  const gutter = noGutter ? 0 : "var(--cine-gutter)";
 
   return (
     <Box
       ref={ref}
       component="section"
       aria-label={title}
+      className="cine-rail-shell"
       style={{ position: "relative", marginBlock: "var(--cine-row-gap)" }}
     >
-      <Group px={noGutter ? 0 : "var(--cine-gutter)"} mb={14}>
-        <Title order={3} style={{ fontFamily: "var(--font-display)" }}>
+      <Group px={gutter} mb={12}>
+        <Title order={2} className="cine-rail-title">
           {title}
         </Title>
       </Group>
 
-      <Box
-        ref={railRef}
-        className="cine-rail"
-        role="group"
-        tabIndex={0}
-        aria-label={`${title} — use left and right arrow keys to scroll`}
-        onKeyDown={handleKeyDown}
-        style={{ paddingInline: noGutter ? 0 : "var(--cine-gutter)", gap: 8 }}
-      >
-        {isLoading
-          ? Array.from({ length: 6 }, (_, index) => (
-              <Box
-                key={index}
-                aria-hidden
-                className="cine-shimmer"
-                style={{
-                  width: "calc(var(--cine-poster-width) * 1.75)",
-                  aspectRatio: "16 / 10",
-                  borderRadius: 8,
-                }}
-              />
-            ))
-          : items.map((item, index) => (
-              <RankedCard key={item.id} item={item} rank={index + 1} />
-            ))}
+      <Box style={{ position: "relative" }}>
+        <RailArrow side="left" disabled={atStart} onClick={() => page(-1)} label={title} />
+        <RailArrow side="right" disabled={atEnd} onClick={() => page(1)} label={title} />
+
+        <Box
+          {...railProps}
+          className="cine-rail"
+          role="group"
+          tabIndex={0}
+          aria-label={`${title} — use left and right arrow keys to scroll`}
+          style={{ paddingInline: gutter, scrollPaddingInline: gutter }}
+        >
+          {isLoading
+            ? Array.from({ length: 6 }, (_, index) => (
+                <Box
+                  key={index}
+                  aria-hidden
+                  className="cine-shimmer"
+                  style={{
+                    width: "calc(var(--cine-poster-width) * 1.75)",
+                    aspectRatio: "16 / 10",
+                    borderRadius: 8,
+                  }}
+                />
+              ))
+            : items.map((item, index) => (
+                <RankedCard key={item.id} item={item} rank={index + 1} />
+              ))}
+        </Box>
       </Box>
     </Box>
   );
 }
 
 function RankedCard({ item, rank }: { item: MediaCardItem; rank: number }) {
+  const { prefetch, intentProps } = usePrefetchIntent();
+
   return (
     <Box
       component={Link}
       href={item.href}
-      prefetch={false}
+      prefetch={prefetch}
+      {...intentProps}
       aria-label={`${rank}. ${item.title}`}
       className="cine-lift"
       style={{

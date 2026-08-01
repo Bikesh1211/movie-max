@@ -47,7 +47,7 @@ export function NextWatchCard({ sourceTitle, recommendations, onDismiss }: NextW
   };
 
   const handleWatchNow = (movieId: number) => {
-    window.location.href = `/movies/${movieId}`;
+    window.location.assign(`/movies/${movieId}`);
   };
 
   const handlePlayTrailer = (trailerKey: string | null) => {

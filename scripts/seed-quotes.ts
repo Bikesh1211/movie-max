@@ -99,7 +99,7 @@ async function seed() {
   console.log(`Fetched ${entries.length} movie entries\n`);
 
   let totalQuotes = 0;
-  let matched = 0;
+  const matched = 0;
   let skipped = 0;
 
   for (const entry of entries) {

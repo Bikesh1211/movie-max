@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 
 interface PosterData {
   src: string;
@@ -20,11 +19,6 @@ const placements = [
 ];
 
 export function FloatingPosters({ posters }: FloatingPostersProps) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   if (posters.length === 0) return null;
 
   return (
@@ -36,10 +30,9 @@ export function FloatingPosters({ posters }: FloatingPostersProps) {
           position: "fixed",
           zIndex: 0,
           pointerEvents: "none",
-          opacity: mounted ? 0.15 : 0,
+          opacity: 0,
           transform: `rotate(${p.rotation}deg) scale(${p.scale})`,
-          transition: `opacity 1s ease${p.floatDelay ? ` ${p.floatDelay}` : ""}`,
-          animation: mounted ? `posterFloat 7s ease-in-out ${p.floatDelay} infinite` : "none",
+          animation: `posterFadeIn 1s ease ${p.floatDelay} forwards, posterFloat 7s ease-in-out ${p.floatDelay} infinite`,
           ["--float-rotation" as string]: `${p.rotation}deg`,
         };
 

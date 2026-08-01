@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { MediaRail } from "@/components/ui/MediaRail";
-import { PosterCard } from "@/components/ui/PosterCard";
+import { TitleCard } from "@/components/ui/TitleCard";
 import type { MediaCardItem } from "@/lib/media/card-item";
 import {
   useContinueWatching,
@@ -32,22 +32,32 @@ function toCardItem(entry: WatchProgressEntry): MediaCardItem {
   };
 }
 
-/**
- * The resume rail. Uses landscape stills so it reads as "pick up where
- * you left off" rather than another poster row, and hides entirely when
- * there's nothing to resume — an empty state here is just noise.
- */
 interface ContinueWatchingRailProps {
   noGutter?: boolean;
 }
 
+/**
+ * The resume rail.
+ *
+ * It uses the same expanding title card as every editorial row — a
+ * different card on the most important row of the page would read as a
+ * different product — with the progress bar and "22 min left" carried
+ * through into it. Hides entirely when there is nothing to resume; an
+ * empty state here is just noise.
+ */
 export function ContinueWatchingRail({ noGutter = false }: ContinueWatchingRailProps) {
   const { entries, isLoading } = useContinueWatching();
   const remove = useRemoveWatchProgress();
 
   const items = useMemo(() => entries.map(toCardItem), [entries]);
 
-  if (!isLoading && entries.length === 0) return null;
+  /*
+   * Nothing is drawn until we know there is something to resume. Showing
+   * a loading row first means every visitor with an empty history — most
+   * of them, and every first-time one — watches the top of the page jump
+   * as it withdraws.
+   */
+  if (isLoading || entries.length === 0) return null;
 
   return (
     <MediaRail
@@ -60,9 +70,8 @@ export function ContinueWatchingRail({ noGutter = false }: ContinueWatchingRailP
         const entry = entries[index];
         if (!entry) return null;
         return (
-          <PosterCard
+          <TitleCard
             item={item}
-            shape="still"
             progress={progressPercent(entry)}
             meta={watchProgressMeta(entry)}
             removeLabel="Remove from Continue Watching"

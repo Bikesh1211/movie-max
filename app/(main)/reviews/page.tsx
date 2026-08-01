@@ -706,7 +706,10 @@ export default function ReviewsPage() {
                     >
                       Edit API Key Restrictions
                     </Text>
-                    <Text size="xs" c="dimmed" mt="md">Under "API restrictions", select "YouTube Data API v3" or set to "None".</Text>
+                    <Text size="xs" c="dimmed" mt="md">
+                      Under &ldquo;API restrictions&rdquo;, select &ldquo;YouTube Data API
+                      v3&rdquo; or set to &ldquo;None&rdquo;.
+                    </Text>
                   </Box>
                 ) : youtubeKeyMissing ? (
                   <Box py="xl" style={{ textAlign: "center" }}>

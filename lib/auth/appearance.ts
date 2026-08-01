@@ -1,3 +1,13 @@
+/**
+ * The interactive state Clerk hands to an element style callback. Clerk
+ * types these as a broad union; only these two flags are read here, and
+ * naming them keeps the file free of `any`.
+ */
+interface ClerkElementState {
+  hovered?: boolean;
+  focused?: boolean;
+}
+
 export const clerkAppearance = {
   variables: {
     colorPrimary: "#7c3aed",
@@ -22,7 +32,7 @@ export const clerkAppearance = {
       width: "100%",
       maxWidth: "100%",
     },
-    socialButtonsBlockButton: (state: any) => ({
+    socialButtonsBlockButton: (state: ClerkElementState) => ({
       background: state.hovered
         ? "rgba(26,26,38,0.85)"
         : "rgba(26,26,38,0.6)",
@@ -36,7 +46,7 @@ export const clerkAppearance = {
         : "none",
       transition: "all 0.2s ease",
     }),
-    formFieldInput: (state: any) => ({
+    formFieldInput: (state: ClerkElementState) => ({
       background: "#1a1a26",
       border: state.focused ? "1px solid #7c3aed" : "1px solid #2a2a3a",
       color: "#f0f0f5",
@@ -47,7 +57,7 @@ export const clerkAppearance = {
       transition: "border-color 0.2s ease, box-shadow 0.2s ease",
     }),
     formFieldLabel: { color: "#f0f0f5" },
-    formButtonPrimary: (state: any) => ({
+    formButtonPrimary: (state: ClerkElementState) => ({
       background: "linear-gradient(135deg, #7c3aed, #ec4899)",
       borderRadius: "9999px",
       fontWeight: 600,

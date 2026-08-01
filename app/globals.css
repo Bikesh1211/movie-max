@@ -2,17 +2,6 @@
 
 /* CineLinq custom theme tokens */
 @theme {
-  --color-surface-primary: #08080c;
-  --color-surface-secondary: #101017;
-  --color-surface-tertiary: #181822;
-  --color-surface-border: #24242f;
-  --color-text-primary: #f0f0f5;
-  --color-text-secondary: #9090a5;
-  --color-text-tertiary: #606075;
-  --color-accent-violet: #8b5cf6;
-  --color-accent-pink: #ec4899;
-  --color-accent-orange: #f97316;
-
   --font-display: "Instrument Serif", "Georgia", serif;
   --font-body: "Inter", system-ui, sans-serif;
 
@@ -20,11 +9,6 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
-
-  --shadow-glow: 0 0 20px rgba(139, 92, 246, 0.3);
-
-  --ease-cine: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -63,6 +47,14 @@
   /* Poster sizing — carousels and grids share one scale */
   --cine-poster-width: clamp(124px, 14vw, 188px);
   --cine-still-width: clamp(220px, 24vw, 320px);
+  --cine-rail-gap: clamp(8px, 0.8vw, 14px);
+
+  /* Hover expansion — the row geometry is derived from these two */
+  --cine-card-expand: 1.5;
+  --cine-card-panel: 116px;
+
+  /* Billboard */
+  --cine-hero-height: clamp(460px, 85vh, 960px);
 
   /* Motion */
   --cine-duration-fast: 140ms;
@@ -118,14 +110,257 @@
   margin-top: calc(var(--cine-header-height) * -1);
 }
 
+/* ─────────────────────────────────────────────────────────────
+   Header
+   ───────────────────────────────────────────────────────────── */
+
+.cine-header {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 200;
+  transition:
+    background-color var(--cine-duration-slow) var(--cine-ease-out),
+    backdrop-filter var(--cine-duration-slow) var(--cine-ease-out),
+    box-shadow var(--cine-duration-slow) var(--cine-ease-out);
+}
+
+/* Floating over artwork: a scrim, not a bar. */
+.cine-header[data-stage="top"] {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.75) 0%,
+    rgba(0, 0, 0, 0.35) 50%,
+    transparent 100%
+  );
+}
+
+/* The intermediate stage — legible over bright artwork mid-scroll. */
+.cine-header[data-stage="lifted"] {
+  background: rgba(8, 8, 12, 0.62);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.cine-header[data-stage="solid"] {
+  background: var(--cine-header-solid);
+  box-shadow: 0 1px 0 var(--cine-hairline);
+}
+
+.cine-wordmark {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--cine-accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cine-nav-link {
+  position: relative;
+  color: rgba(255, 255, 255, 0.72);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--cine-duration-fast) var(--cine-ease-out);
+}
+
+.cine-nav-link[data-active] {
+  color: #fff;
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .cine-nav-link:hover {
+    color: #fff;
+  }
+}
+
+/* A hairline that grows from the centre, rather than a colour swap. */
+.cine-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  right: 50%;
+  bottom: -6px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--cine-accent);
+  transition:
+    left var(--cine-duration) var(--cine-ease-out),
+    right var(--cine-duration) var(--cine-ease-out);
+}
+
+.cine-nav-link[data-active]::after,
+.cine-nav-link:hover::after {
+  left: 0;
+  right: 0;
+}
+
+.cine-profile-trigger {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: #fff;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Header search
+   ───────────────────────────────────────────────────────────── */
+
+.cine-nav-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cine-nav-search-toggle {
+  flex: 0 0 auto;
+}
+
+/*
+ * The field grows out of the icon rather than appearing beside it. Width
+ * is the only animated property, so nothing around it reflows.
+ */
+.cine-nav-search-field {
+  width: 0;
+  overflow: hidden;
+  transition: width var(--cine-duration) var(--cine-ease-out);
+}
+
+.cine-nav-search[data-open] .cine-nav-search-field {
+  width: clamp(180px, 26vw, 300px);
+}
+
+.cine-nav-search-field input {
+  background: rgba(0, 0, 0, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  color: #fff;
+}
+
+.cine-nav-search-field input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.cine-nav-search-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(400px, calc(100vw - var(--cine-gutter) * 2));
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgba(12, 12, 16, 0.97);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--cine-hairline);
+  border-radius: 8px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  padding-block: 4px 8px;
+  animation: cine-drop var(--cine-duration) var(--cine-ease-out);
+}
+
+@keyframes cine-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.cine-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 14px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cine-suggestion[data-highlighted] {
+  background: var(--cine-layer-2);
+}
+
+.cine-suggestion-art {
+  position: relative;
+  width: 40px;
+  height: 58px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--cine-layer-2);
+}
+
+.cine-recent-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 14px 8px;
+}
+
+.cine-recent-term {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding-block: 7px;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cine-recent-term:hover {
+  color: var(--cine-accent-soft);
+}
+
+.cine-search-all {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 11px 14px;
+  border: none;
+  border-top: 1px solid var(--cine-hairline);
+  background: none;
+  color: var(--cine-accent-soft);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cine-search-all:hover {
+  background: var(--cine-layer-1);
+}
+
+/* A button that has to read as a link. */
+.cine-linkish {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.cine-linkish:hover {
+  color: var(--cine-accent-soft);
+}
+
 /* Horizontal rail: snap-scrolled, no visible scrollbar, momentum on iOS */
 .cine-rail {
   display: flex;
-  gap: 12px;
+  gap: var(--cine-rail-gap);
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x proximity;
-  scroll-padding-inline: var(--cine-gutter);
   scrollbar-width: none;
   -ms-overflow-style: none;
   -webkit-overflow-scrolling: touch;
@@ -141,12 +376,54 @@
   flex: 0 0 auto;
 }
 
+/* ─── Row heading ─── */
+
+.cine-rail-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 1.5vw, 1.7rem);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+/*
+ * "See all" is a secondary affordance: it arrives with the arrows when
+ * the row is engaged, rather than competing with the title on every row
+ * of a long page.
+ */
+.cine-rail-seeall {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--cine-accent-soft);
+  text-decoration: none;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition:
+    opacity var(--cine-duration) var(--cine-ease-out),
+    transform var(--cine-duration) var(--cine-ease-out);
+}
+
+.cine-rail-shell:hover .cine-rail-seeall,
+.cine-rail-shell:focus-within .cine-rail-seeall {
+  opacity: 1;
+  transform: none;
+}
+
+/* Nothing to hover on a touch screen — show it outright. */
+@media (hover: none) {
+  .cine-rail-seeall {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Poster lift — transform/opacity only, so it stays on the compositor */
 .cine-lift {
   transition:
     transform var(--cine-duration) var(--cine-ease-spring),
     box-shadow var(--cine-duration) var(--cine-ease-spring);
-  will-change: transform;
   border-radius: 6px;
 }
 
@@ -181,34 +458,283 @@
   transform: scale(1);
 }
 
-/*
- * Title rails reserve vertical room for the hover expansion, then claw
- * it back with matching negative margins — a scroll container clips its
- * own overflow, so the grown card has to fit inside the padding box.
- */
-.cine-rail--titles {
-  padding-block: 40px 128px;
-  margin-block: -40px -128px;
-}
+/* ─────────────────────────────────────────────────────────────
+   Title rows — the hover expansion
 
-/* A hovered row dims its neighbours so the expansion reads clearly */
-@media (hover: hover) {
-  .cine-rail--titles:hover .cine-title-card:not([data-expanded]) {
-    opacity: 0.55;
-  }
+   A card grows in place and pushes its neighbours aside instead of
+   covering them; that displacement is what makes a row read as a
+   shelf rather than a stack. It is driven entirely by sibling
+   selectors keyed off `data-expanded`, so opening a card costs one
+   attribute change and re-renders nothing.
+   ───────────────────────────────────────────────────────────── */
+
+.cine-rail--titles {
+  /* Everything below derives from these three numbers. */
+  --card-height: calc(var(--cine-still-width) * 9 / 16);
+  --grow-x: calc(var(--cine-still-width) * (var(--cine-card-expand) - 1) / 2);
+  --grow-y: calc(var(--card-height) * (var(--cine-card-expand) - 1) / 2);
+  --reserve-bottom: calc(var(--grow-y) + var(--cine-card-panel));
+
+  /*
+   * A scroll container clips its own overflow, so the grown card has
+   * to fit inside the padding box. The matching negative margins hand
+   * the reserved space back to the page.
+   */
+  padding-block: var(--grow-y) var(--reserve-bottom);
+  margin-block: calc(var(--grow-y) * -1) calc(var(--reserve-bottom) * -1);
 }
 
 .cine-title-card {
-  transition: opacity 300ms var(--cine-ease-out);
+  position: relative;
+  width: var(--cine-still-width);
+  z-index: 1;
+  /* Raise instantly on open; drop only once the collapse has finished. */
+  transition:
+    transform var(--cine-duration) var(--cine-ease-out),
+    z-index 0s linear var(--cine-duration);
 }
 
-/* Rail arrows stay out of the way until the rail is hovered or focused */
+.cine-title-card[data-expanded] {
+  z-index: 40;
+  transition:
+    transform var(--cine-duration) var(--cine-ease-out),
+    z-index 0s;
+}
+
+/* Neighbours step aside by exactly half the growth, each way. */
+.cine-title-card[data-expanded] ~ .cine-title-card {
+  transform: translateX(var(--grow-x));
+}
+
+.cine-title-card:has(~ .cine-title-card[data-expanded]) {
+  transform: translateX(calc(var(--grow-x) * -1));
+}
+
+/*
+ * A card at either end of the visible track grows one way only, so all
+ * of the displacement lands on that side — and none on the other.
+ */
+.cine-title-card[data-expanded][data-edge="start"] ~ .cine-title-card {
+  transform: translateX(calc(var(--grow-x) * 2));
+}
+
+.cine-title-card:has(~ .cine-title-card[data-expanded][data-edge="start"]) {
+  transform: none;
+}
+
+.cine-title-card:has(~ .cine-title-card[data-expanded][data-edge="end"]) {
+  transform: translateX(calc(var(--grow-x) * -2));
+}
+
+.cine-title-card[data-expanded][data-edge="end"] ~ .cine-title-card {
+  transform: none;
+}
+
+.cine-title-card-inner {
+  position: relative;
+  transform-origin: center center;
+  transition: transform var(--cine-duration) var(--cine-ease-out);
+}
+
+.cine-title-card[data-expanded] .cine-title-card-inner {
+  transform: scale(var(--cine-card-expand));
+}
+
+.cine-title-card[data-edge="start"] .cine-title-card-inner {
+  transform-origin: left center;
+}
+
+.cine-title-card[data-edge="end"] .cine-title-card-inner {
+  transform-origin: right center;
+}
+
+.cine-title-card-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #141418;
+  color: inherit;
+  text-decoration: none;
+  box-shadow: var(--cine-shadow-card);
+  transition:
+    border-radius var(--cine-duration) var(--cine-ease-out),
+    box-shadow var(--cine-duration) var(--cine-ease-out);
+}
+
+/* Opened, the artwork and the panel below it become one card. */
+.cine-title-card[data-expanded] .cine-title-card-art {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.78);
+}
+
+.cine-title-card-progress {
+  position: absolute;
+  inset-inline: 8px;
+  bottom: 7px;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.32);
+  overflow: hidden;
+}
+
+.cine-title-card-progress > [data-fill] {
+  height: 100%;
+  background: var(--cine-accent);
+}
+
+/*
+ * The info panel hangs below the artwork and is counter-scaled, so its
+ * type renders at native size instead of being blown up — a scaled
+ * 10px label is a blurry 15px label.
+ */
+.cine-title-card-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: calc(100% * var(--cine-card-expand));
+  height: var(--cine-card-panel);
+  padding: 11px 13px;
+  background: #141418;
+  border-end-start-radius: 6px;
+  border-end-end-radius: 6px;
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.78);
+  transform: scale(calc(1 / var(--cine-card-expand))) translateY(-10px);
+  transform-origin: top left;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--cine-duration-fast) var(--cine-ease-out),
+    transform var(--cine-duration-fast) var(--cine-ease-out),
+    visibility 0s linear var(--cine-duration-fast);
+}
+
+.cine-title-card[data-expanded] .cine-title-card-panel {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(calc(1 / var(--cine-card-expand))) translateY(0);
+  transition-delay: 80ms, 80ms, 0s;
+}
+
+.cine-title-card-name {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #fff;
+}
+
+.cine-title-card-meta {
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.cine-title-card-genres {
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* The boxed age/quality chip used across cards and billboards. */
+.cine-cert {
+  padding-inline: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 3px;
+  font-size: 0.9em;
+  line-height: 1.5;
+}
+
+.cine-panel-action {
+  border-color: rgba(255, 255, 255, 0.5) !important;
+  color: #fff !important;
+  transition: transform var(--cine-duration-fast) var(--cine-ease-spring);
+}
+
+.cine-panel-action:hover {
+  border-color: #fff !important;
+  transform: scale(1.12);
+}
+
+.cine-panel-action--primary {
+  background: #fff !important;
+  color: #08080c !important;
+}
+
+/*
+ * Transparent until YouTube reports playback, then a slow cross-fade.
+ * Overscanned so YouTube's own chrome sits outside the crop.
+ */
+.cine-trailer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--cine-duration-slow) var(--cine-ease-out);
+}
+
+.cine-trailer[data-playing] {
+  opacity: 1;
+}
+
+.cine-trailer iframe {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 134%;
+  height: 134%;
+  transform: translate(-50%, -50%);
+  border: 0;
+  pointer-events: none;
+}
+
+/*
+ * The billboard is an arbitrary box, so the 16:9 frame is sized to cover
+ * it — whichever axis binds — and then overscanned by the same factor as
+ * the cards, which is what pushes YouTube's title bar, captions and
+ * watermark outside the visible area.
+ */
+.cine-trailer--hero iframe {
+  width: calc(max(100vw, var(--cine-hero-height) * 16 / 9) * 1.4);
+  height: calc(max(var(--cine-hero-height), 56.25vw) * 1.4);
+}
+
+.cine-title-card-mute {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  transform: scale(calc(1 / var(--cine-card-expand)));
+  transform-origin: bottom right;
+  border-color: rgba(255, 255, 255, 0.6) !important;
+  background: rgba(8, 8, 12, 0.5) !important;
+  color: #fff !important;
+}
+
+.cine-title-card-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  background: rgba(8, 8, 12, 0.75);
+  color: #fff;
+}
+
+/* ─── Row edge controls ─── */
+
+/*
+ * Full-height panels in the page gutter rather than buttons floating
+ * over the artwork — they belong to the row, not to a card.
+ */
 .cine-rail-shell [data-rail-arrow] {
   opacity: 0;
   transition:
     opacity var(--cine-duration) var(--cine-ease-out),
-    transform var(--cine-duration) var(--cine-ease-spring),
-    box-shadow var(--cine-duration) var(--cine-ease-out);
+    background-color var(--cine-duration) var(--cine-ease-out);
 }
 
 .cine-rail-shell:hover [data-rail-arrow],
@@ -216,14 +742,36 @@
   opacity: 1;
 }
 
+.cine-rail-shell [data-rail-arrow][disabled] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cine-rail-shell [data-rail-arrow] svg {
+  transition: transform var(--cine-duration) var(--cine-ease-spring);
+}
+
 @media (hover: hover) {
   .cine-rail-shell [data-rail-arrow]:hover {
-    transform: scale(1.08);
-    box-shadow: 0 0 20px rgba(255, 255, 255, 0.12);
+    background: rgba(8, 8, 12, 0.82);
+  }
+
+  .cine-rail-shell [data-rail-arrow]:hover svg {
+    transform: scale(1.3);
   }
 }
 
 @media (hover: none) {
+  .cine-rail-shell [data-rail-arrow] {
+    display: none;
+  }
+}
+
+/*
+ * Below this the gutter is too narrow to hold a usable target, and
+ * anything wider would hang off the page. Narrow viewports swipe.
+ */
+@media (max-width: 62em) {
   .cine-rail-shell [data-rail-arrow] {
     display: none;
   }
@@ -270,6 +818,14 @@
   opacity: 1;
 }
 
+/*
+ * A reserved block that isn't loading yet — it holds the row's height so
+ * nothing shifts later, without spending an animation on it.
+ */
+.cine-placeholder {
+  background: var(--cine-layer-1);
+}
+
 .cine-shimmer {
   background: linear-gradient(
     90deg,
@@ -310,6 +866,43 @@
   .cine-media {
     opacity: 1;
   }
+
+  /*
+   * The row still opens a card — the information is the point — it just
+   * doesn't grow or shove its neighbours to get there.
+   */
+  .cine-title-card,
+  .cine-title-card[data-expanded] ~ .cine-title-card,
+  .cine-title-card:has(~ .cine-title-card[data-expanded]) {
+    transform: none !important;
+  }
+
+  .cine-title-card[data-expanded] .cine-title-card-inner {
+    transform: none;
+  }
+
+  .cine-title-card-panel {
+    width: 100%;
+    transform: none;
+  }
+
+  .cine-title-card[data-expanded] .cine-title-card-panel {
+    transform: none;
+  }
+
+  .cine-title-card-mute {
+    transform: none;
+  }
+
+  .cine-trailer {
+    display: none;
+  }
+}
+
+@keyframes cine-fade {
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes shimmer {
@@ -332,30 +925,114 @@
   }
 }
 
-@keyframes scaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+/* ─────────────────────────────────────────────────────────────
+   Billboard
+   ───────────────────────────────────────────────────────────── */
+
+.cine-hero {
+  position: relative;
+  height: var(--cine-hero-height);
+  overflow: hidden;
+  /* Lets the first rail ride up into the fade at the bottom. */
+  margin-bottom: calc(var(--cine-row-gap) * -1);
 }
 
-.animate-shimmer {
-  animation: shimmer 1.5s infinite;
-  background: linear-gradient(
-    90deg,
-    var(--surface-tertiary) 25%,
-    var(--surface-border) 50%,
-    var(--surface-tertiary) 75%
-  );
-  background-size: 200% 100%;
+.cine-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      77deg,
+      rgba(8, 8, 12, 0.92) 0%,
+      rgba(8, 8, 12, 0.72) 34%,
+      transparent 62%
+    ),
+    linear-gradient(
+      to top,
+      var(--mantine-color-body) 0%,
+      rgba(8, 8, 12, 0.55) 18%,
+      transparent 52%
+    );
 }
 
-/* ─── Hero Slide Dot ─── */
+.cine-hero-body {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  /*
+   * Bottom padding keeps the copy clear of the row the billboard fades
+   * into; top padding clears the fixed header.
+   */
+  padding: var(--cine-header-height) var(--cine-gutter) clamp(80px, 16vh, 190px);
+}
+
+.cine-hero-eyebrow {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 3px 9px;
+  border-radius: 3px;
+  background: var(--cine-accent-wash);
+  color: var(--cine-accent-soft);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.cine-hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 6vw, 5rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  color: #fff;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.6);
+}
+
+.cine-hero-overview {
+  margin-top: 14px;
+  max-width: 34em;
+  color: var(--mantine-color-gray-3);
+  font-size: 1rem;
+  line-height: 1.65;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5);
+  transition: opacity var(--cine-duration-slow) var(--cine-ease-out);
+}
+
+.cine-hero-overview[data-dimmed] {
+  opacity: 0;
+}
+
+.cine-hero-control {
+  border-color: rgba(255, 255, 255, 0.6) !important;
+  background: rgba(20, 20, 20, 0.5) !important;
+  color: #fff !important;
+  transition: border-color var(--cine-duration-fast) var(--cine-ease-out);
+}
+
+.cine-hero-control:hover {
+  border-color: #fff !important;
+}
+
+/* The flag sits against the scrim's edge, the way broadcast ratings do. */
+.cine-hero-rating-flag {
+  padding: 5px 12px 5px 10px;
+  border-left: 3px solid rgba(255, 255, 255, 0.7);
+  background: rgba(20, 20, 20, 0.5);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+}
+
+/* ─── Hero slide dots ─── */
+
 .cine-slide-dot {
+  display: block;
+  padding: 10px 0;
+  border: none;
+  background: none;
+  cursor: pointer;
   transition: transform 160ms var(--cine-ease-spring);
 }
 
@@ -366,17 +1043,49 @@
 }
 
 .cine-slide-dot-bar {
+  height: 4px;
+  width: 20px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
   transition:
     width var(--cine-duration) var(--cine-ease-out),
     background var(--cine-duration),
     box-shadow var(--cine-duration) var(--cine-ease-out);
 }
 
-/* ─── Hero Button ─── */
+.cine-slide-dot-bar[data-active] {
+  width: 40px;
+  background: #fff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.4);
+}
+
+/* ─── Hero buttons ─── */
+
 .cine-btn-hero {
+  padding-inline: 28px;
   transition:
     transform var(--cine-duration) var(--cine-ease-spring),
-    box-shadow var(--cine-duration) var(--cine-ease-out);
+    box-shadow var(--cine-duration) var(--cine-ease-out),
+    background-color var(--cine-duration) var(--cine-ease-out);
+}
+
+.cine-btn-hero--primary {
+  background: #fff;
+  color: #08080c;
+}
+
+.cine-btn-hero--primary:hover {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.cine-btn-hero--ghost {
+  background: rgba(109, 109, 110, 0.7);
+  border: none;
+  color: #fff;
+}
+
+.cine-btn-hero--ghost:hover {
+  background: rgba(109, 109, 110, 0.5);
 }
 
 @media (hover: hover) {
@@ -400,6 +1109,12 @@
 @keyframes titleShift {
   0%, 100% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
+}
+
+@keyframes posterFadeIn {
+  to {
+    opacity: 0.15;
+  }
 }
 
 @keyframes posterFloat {
@@ -460,25 +1175,4 @@
 .auth-floating-poster--visible {
   opacity: 0.15;
   animation: posterFloat 7s ease-in-out infinite;
-}
-
-
-
-/* ─── Poster Grid Hover ─── */
-.poster-cell:hover .poster-overlay {
-  opacity: 1 !important;
-}
-
-/* ─── Precision Bottom Navigation ─── */
-
-:root {
-  --nav-bar-bg: #ffffff;
-  --nav-bar-divider: rgba(0, 0, 0, 0.08);
-  --nav-active-color: #7c3aed;
-}
-
-[data-mantine-color-scheme="dark"] {
-  --nav-bar-bg: #0a0a0f;
-  --nav-bar-divider: rgba(255, 255, 255, 0.06);
-  --nav-active-color: #a78bfa;
 }

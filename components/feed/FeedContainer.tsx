@@ -3,7 +3,7 @@
 import { Box, Stack } from "@mantine/core";
 
 import { FeedTabs, type FeedTab } from "@/components/feed/FeedTabs";
-import { FeedSkeleton } from "@/components/ui/LoadingSkeleton";
+import { FeedSkeleton } from "@/components/ui/Skeletons";
 
 interface FeedContainerProps {
   activeTab: FeedTab;

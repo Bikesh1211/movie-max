@@ -1,25 +1,39 @@
 "use client";
 
-import { Badge, Box, Button, Group, Text, Title } from "@mantine/core";
+import { ActionIcon, Box, Button, Group, Text, Title } from "@mantine/core";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Info, Play, Star } from "lucide-react";
+import { Info, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MediaImage } from "@/components/ui/MediaImage";
+import { HeroSkeleton } from "@/components/ui/Skeletons";
+import { TrailerPreview } from "@/components/ui/TrailerPreview";
 import type { MediaCardItem } from "@/lib/media/card-item";
 import { useCatalog } from "@/lib/queries/catalog";
+import { useTitlePreview } from "@/lib/queries/preview";
 import { genreNames } from "@/lib/tmdb/genres";
 import { tmdbImage } from "@/lib/tmdb/client";
 
-const ROTATE_MS = 9000;
+const ROTATE_MS = 12_000;
 const SLIDE_COUNT = 6;
+
+/** Long enough to read the title before the artwork gives way to motion. */
+const TRAILER_DELAY_MS = 2_600;
+
+const EASE = [0.22, 1, 0.36, 1] as const;
+
+/** Artwork, then the trailer, then back to artwork once it has run. */
+type TrailerPhase = "artwork" | "playing" | "done";
 
 /**
  * The cinematic entry point to the app: a full-bleed backdrop of a
- * trending title with the primary watch action.
+ * trending title that gives way to its trailer, with the primary watch
+ * action laid over it.
  *
- * Rotation pauses on hover and on keyboard focus, and doesn't run at
- * all when the visitor has asked for reduced motion.
+ * The trailer starts muted and a couple of seconds in — long enough to
+ * take in the title first — and hands back to the artwork when it ends.
+ * Rotation pauses while a trailer is playing, on hover, and on keyboard
+ * focus, and doesn't run at all under reduced motion.
  */
 export function HeroBanner() {
   const { items, isLoading } = useCatalog(
@@ -30,29 +44,54 @@ export function HeroBanner() {
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [phase, setPhase] = useState<TrailerPhase>("artwork");
+  const [phaseSlide, setPhaseSlide] = useState<number | null>(null);
   const reduceMotion = useReducedMotion();
-  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
+
+  // Wrap during render — a shrinking result set must not strand the index.
+  const activeIndex = slides.length ? index % slides.length : 0;
+  const active = slides[activeIndex];
+  const slideId = active?.id ?? null;
+
+  // A new slide is a new trailer. Adjusting during render rather than in
+  // an effect means the billboard never paints one slide's title over
+  // the previous slide's trailer.
+  if (slideId !== phaseSlide) {
+    setPhaseSlide(slideId);
+    setPhase("artwork");
+  }
+
+  const preview = useTitlePreview("movie", active?.id ?? 0, Boolean(active));
+  const trailerKey = preview.data?.trailerKey ?? null;
 
   useEffect(() => {
-    if (slides.length < 2 || paused || reduceMotion) return;
+    if (reduceMotion) return;
+    const timer = setTimeout(
+      () => setPhase((current) => (current === "artwork" ? "playing" : current)),
+      TRAILER_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [slideId, reduceMotion]);
+
+  const playing = phase === "playing" && Boolean(trailerKey);
+  const trailerDone = phase === "done";
+
+  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
+  useEffect(() => {
+    if (slides.length < 2 || paused || playing || reduceMotion) return;
     timer.current = setInterval(
       () => setIndex((current) => (current + 1) % slides.length),
       ROTATE_MS,
     );
     return () => clearInterval(timer.current);
-  }, [slides.length, paused, reduceMotion]);
+  }, [slides.length, paused, playing, reduceMotion]);
 
-  const select = useCallback((next: number) => {
-    setIndex(next);
-  }, []);
+  const replay = useCallback(() => setPhase("playing"), []);
 
-  if (isLoading || slides.length === 0) {
-    return <HeroSkeleton />;
-  }
+  if (isLoading || !active) return <HeroSkeleton />;
 
-  // Wrap during render — a shrinking result set must not strand the index.
-  const activeIndex = index % slides.length;
-  const active = slides[activeIndex];
+  const certification = preview.data?.certification;
 
   return (
     <Box
@@ -63,12 +102,7 @@ export function HeroBanner() {
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
-      style={{
-        position: "relative",
-        height: "clamp(460px, 85vh, 960px)",
-        overflow: "hidden",
-        marginBottom: "calc(var(--cine-row-gap) * -1)",
-      }}
+      className="cine-hero"
     >
       <AnimatePresence mode="sync">
         <motion.div
@@ -76,7 +110,7 @@ export function HeroBanner() {
           initial={{ opacity: 0, scale: reduceMotion ? 1 : 1.05 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: reduceMotion ? 0 : 1.1, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: reduceMotion ? 0 : 1.1, ease: EASE }}
           style={{ position: "absolute", inset: 0 }}
         >
           <MediaImage
@@ -88,87 +122,78 @@ export function HeroBanner() {
         </motion.div>
       </AnimatePresence>
 
-      {/* Two scrims: one grounds the copy, one blends into the first rail. */}
-      <Box
-        aria-hidden
-        style={{
-          position: "absolute",
-          inset: 0,
-          background:
-            "linear-gradient(77deg, rgba(8,8,12,0.92) 0%, rgba(8,8,12,0.72) 34%, transparent 62%), linear-gradient(to top, var(--mantine-color-body) 0%, rgba(8,8,12,0.55) 18%, transparent 52%)",
-        }}
-      />
+      {playing && trailerKey && (
+        <TrailerPreview
+          key={trailerKey}
+          trailerKey={trailerKey}
+          muted={muted}
+          loop={false}
+          onFinished={() => setPhase("done")}
+          className="cine-trailer--hero"
+        />
+      )}
 
-      <Box
-        style={{
-          position: "relative",
-          zIndex: 1,
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "flex-end",
-          gap: 20,
-          // Bottom padding keeps the copy clear of the row that the
-          // billboard fades into; top padding clears the fixed header.
-          padding:
-            "var(--cine-header-height) var(--cine-gutter) clamp(80px, 16vh, 190px)",
-        }}
-      >
+      {/* Two scrims: one grounds the copy, one blends into the first rail. */}
+      <Box aria-hidden className="cine-hero-scrim" />
+
+      <Box className="cine-hero-body">
         <AnimatePresence mode="wait">
           <motion.div
             key={active.id}
             initial={{ opacity: 0, y: reduceMotion ? 0 : 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.5, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reduceMotion ? 0 : 0.5, ease: EASE }}
             style={{ maxWidth: "min(620px, 92%)" }}
           >
-            <Badge
-              variant="light"
-              color="cineSphereViolet"
-              radius="sm"
-              size="sm"
-              mb={16}
-              styles={{ label: { letterSpacing: "0.08em", fontWeight: 700 } }}
-            >
-              TRENDING NOW
-            </Badge>
+            <Text className="cine-hero-eyebrow">Trending Now</Text>
 
-            <Title
-              order={1}
-              c="white"
-              style={{
-                fontFamily: "var(--font-display)",
-                fontSize: "clamp(2.5rem, 6vw, 5rem)",
-                lineHeight: 1.02,
-                letterSpacing: "-0.03em",
-                textShadow: "0 2px 24px rgba(0,0,0,0.6)",
-              }}
-            >
+            <Title order={1} className="cine-hero-title">
               {active.title}
             </Title>
 
-            <Group gap="sm" mt={14} align="center">
-              {active.rating && (
-                <Group gap={5} align="center">
-                  <Star size={15} fill="var(--cine-gold)" color="var(--cine-gold)" />
-                  <Text size="sm" fw={700} c="white">
-                    {active.rating.toFixed(1)}
-                  </Text>
-                </Group>
-              )}
+            <Group gap="sm" mt={14} align="center" wrap="wrap">
+              {active.rating ? (
+                <Text size="sm" fw={700} c="var(--cine-accent-soft)">
+                  {Math.round(active.rating * 10)}% match
+                </Text>
+              ) : null}
               {active.year && (
-                <Text size="sm" c="gray.4">
+                <Text size="sm" c="gray.3">
                   {active.year}
                 </Text>
               )}
-              <Text size="sm" c="gray.4">
-                {genreNames(active.genreIds).join(" · ")}
+              {certification && (
+                <Text span size="sm" c="gray.3" className="cine-cert">
+                  {certification}
+                </Text>
+              )}
+              {preview.data?.lengthLabel && (
+                <Text size="sm" c="gray.3">
+                  {preview.data.lengthLabel}
+                </Text>
+              )}
+              <Text span size="xs" fw={700} c="gray.4" className="cine-cert">
+                HD
               </Text>
             </Group>
 
+            {active.genreIds.length > 0 && (
+              <Text size="sm" c="gray.5" mt={8}>
+                {genreNames(active.genreIds, 3).join("  ·  ")}
+              </Text>
+            )}
+
+            {/*
+              * The synopsis steps aside once the trailer takes over — two
+              * things competing for attention is one too many.
+              */}
             {active.overview && (
-              <Text size="md" c="gray.3" mt={14} lineClamp={3} style={{ lineHeight: 1.65 }}>
+              <Text
+                className="cine-hero-overview"
+                data-dimmed={playing || undefined}
+                lineClamp={3}
+              >
                 {active.overview}
               </Text>
             )}
@@ -180,10 +205,7 @@ export function HeroBanner() {
                 size="lg"
                 radius="sm"
                 leftSection={<Play size={20} fill="currentColor" />}
-                className="cine-btn-hero"
-                styles={{
-                  root: { background: "white", color: "#08080c", paddingInline: 28 },
-                }}
+                className="cine-btn-hero cine-btn-hero--primary"
               >
                 Play
               </Button>
@@ -194,15 +216,7 @@ export function HeroBanner() {
                 radius="sm"
                 variant="default"
                 leftSection={<Info size={20} />}
-                className="cine-btn-hero"
-                styles={{
-                  root: {
-                    background: "rgba(109,109,110,0.7)",
-                    border: "none",
-                    color: "white",
-                    paddingInline: 28,
-                  },
-                }}
+                className="cine-btn-hero cine-btn-hero--ghost"
               >
                 More Info
               </Button>
@@ -210,18 +224,55 @@ export function HeroBanner() {
           </motion.div>
         </AnimatePresence>
 
-        {slides.length > 1 && (
-          <Group gap={8} aria-label="Choose a featured title">
-            {slides.map((slide, slideIndex) => (
-              <SlideDot
-                key={slide.id}
-                slide={slide}
-                active={slideIndex === activeIndex}
-                onSelect={() => select(slideIndex)}
-              />
-            ))}
-          </Group>
-        )}
+        <Group justify="space-between" align="flex-end" wrap="nowrap" mt={26}>
+          {slides.length > 1 ? (
+            <Group gap={8} aria-label="Choose a featured title">
+              {slides.map((slide, slideIndex) => (
+                <SlideDot
+                  key={slide.id}
+                  slide={slide}
+                  active={slideIndex === activeIndex}
+                  onSelect={() => setIndex(slideIndex)}
+                />
+              ))}
+            </Group>
+          ) : (
+            <span />
+          )}
+
+          {trailerKey && (
+            <Group gap={10} wrap="nowrap">
+              {trailerDone ? (
+                <ActionIcon
+                  onClick={replay}
+                  size={40}
+                  radius="xl"
+                  variant="outline"
+                  aria-label="Replay trailer"
+                  className="cine-hero-control"
+                >
+                  <RotateCcw size={18} />
+                </ActionIcon>
+              ) : (
+                <ActionIcon
+                  onClick={() => setMuted((current) => !current)}
+                  size={40}
+                  radius="xl"
+                  variant="outline"
+                  aria-label={muted ? "Unmute trailer" : "Mute trailer"}
+                  aria-pressed={!muted}
+                  className="cine-hero-control"
+                >
+                  {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                </ActionIcon>
+              )}
+
+              {certification && (
+                <Text className="cine-hero-rating-flag">{certification}</Text>
+              )}
+            </Group>
+          )}
+        </Group>
       </Box>
     </Box>
   );
@@ -244,55 +295,8 @@ function SlideDot({
       aria-label={`Show ${slide.title}`}
       onClick={onSelect}
       className="cine-slide-dot"
-      style={{
-        display: "block",
-        padding: "10px 0",
-        border: "none",
-        background: "none",
-        cursor: "pointer",
-      }}
     >
-      <Box
-        className="cine-slide-dot-bar"
-        style={{
-          height: 4,
-          width: active ? 40 : 20,
-          borderRadius: 999,
-          background: active ? "white" : "rgba(255,255,255,0.35)",
-          boxShadow: active ? "0 0 8px rgba(255,255,255,0.4)" : "none",
-        }}
-      />
-    </Box>
-  );
-}
-
-function HeroSkeleton() {
-  return (
-    <Box
-      aria-hidden
-      style={{
-        position: "relative",
-        height: "clamp(460px, 85vh, 960px)",
-        background: "var(--cine-layer-1)",
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "flex-end",
-        padding: "0 var(--cine-gutter) clamp(80px, 16vh, 190px)",
-      }}
-    >
-      <Box className="cine-shimmer" style={{ height: 22, width: 130, borderRadius: 6 }} />
-      <Box
-        className="cine-shimmer"
-        style={{ height: 56, width: "min(520px, 70%)", borderRadius: 8, marginTop: 18 }}
-      />
-      <Box
-        className="cine-shimmer"
-        style={{ height: 14, width: "min(600px, 80%)", borderRadius: 4, marginTop: 18 }}
-      />
-      <Box
-        className="cine-shimmer"
-        style={{ height: 44, width: 260, borderRadius: 999, marginTop: 28 }}
-      />
+      <Box className="cine-slide-dot-bar" data-active={active || undefined} />
     </Box>
   );
 }

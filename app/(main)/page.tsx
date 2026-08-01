@@ -1,5 +1,6 @@
 import { Box } from "@mantine/core";
 import { HeroBanner } from "@/components/home/HeroBanner";
+import { BecauseYouWatchedRail } from "@/components/home/BecauseYouWatchedRail";
 import { ContinueWatchingRail } from "@/components/home/ContinueWatchingRail";
 import { CatalogRail } from "@/components/ui/CatalogRail";
 import { Top10Rail } from "@/components/ui/Top10Rail";
@@ -17,6 +18,7 @@ export default function HomePage() {
 
       {/* Above the editorial rows on purpose — resuming beats browsing. */}
       <ContinueWatchingRail noGutter />
+      <BecauseYouWatchedRail noGutter />
 
       {HOME_ROWS.map((row, index) => (
         <Box key={row.id}>

@@ -20,7 +20,7 @@ export async function filterTMDBResults<T extends TMDBResult>(
     .map((r) => r.id)
     .filter(Boolean);
 
-  let certMap: Record<number, string | null> = {};
+  const certMap: Record<number, string | null> = {};
 
   if (movieIds.length > 0) {
     try {

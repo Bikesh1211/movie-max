@@ -1,33 +1,40 @@
-import { NextRequest } from "next/server";
-import { successResponse, errorResponse } from "@/lib/api/response";
+import type { NextRequest } from "next/server";
+import { badRequest } from "@/lib/api/response";
+import { cachedJson, cachedErrorJson } from "@/lib/api/cached-response";
+import { tmdbFetch } from "@/lib/tmdb/fetch";
+import type { TMDBMovieListItem } from "@/lib/tmdb/types";
 
-const TMDB_BASE = "https://api.themoviedb.org/3";
-const API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+const LIMIT = 20;
+const CACHE_SECONDS = 3_600;
 
+/**
+ * Films TMDB considers similar by genre, keywords and cast.
+ *
+ * Whole list items, matching the recommendations endpoint — rails need
+ * `backdrop_path` and `genre_ids`, and two routes feeding the same
+ * component shouldn't return different shapes.
+ */
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const { id } = await params;
+  const movieId = Number(id);
+  if (!Number.isInteger(movieId) || movieId <= 0) {
+    return badRequest("Invalid movie id");
+  }
+
   try {
-    const { id } = await params;
-    const movieId = Number(id);
-    if (isNaN(movieId)) return errorResponse("Invalid movie ID", 400);
+    const response = await tmdbFetch(
+      `movie/${movieId}/similar`,
+      { language: "en-US", page: "1" },
+      { revalidate: CACHE_SECONDS },
+    );
+    if (!response.ok) return cachedErrorJson("TMDB error", 502);
 
-    const url = `${TMDB_BASE}/movie/${movieId}/similar?api_key=${API_KEY}&language=en-US&page=1`;
-    const res = await fetch(url);
-    if (!res.ok) return errorResponse("TMDB error", 502);
-
-    const data = await res.json();
-    const results = (data.results || []).slice(0, 12).map((m: any) => ({
-      id: m.id,
-      title: m.title,
-      poster_path: m.poster_path,
-      release_date: m.release_date,
-      vote_average: m.vote_average,
-    }));
-
-    return successResponse(results);
+    const payload: { results?: TMDBMovieListItem[] } = await response.json();
+    return cachedJson((payload.results ?? []).slice(0, LIMIT), undefined, CACHE_SECONDS);
   } catch {
-    return errorResponse("Failed to fetch similar movies", 500);
+    return cachedErrorJson("Failed to fetch similar movies", 500);
   }
 }

@@ -1,4 +1,5 @@
 import { tmdbFetch } from "@/lib/tmdb/fetch";
+import type { TMDBMovieListItem } from "@/lib/tmdb/types";
 import { FloatingPosters } from "@/components/auth/FloatingPosters";
 import { Box, Center, Title } from "@mantine/core";
 
@@ -11,12 +12,13 @@ async function getTrendingPosters(): Promise<Poster[]> {
   try {
     const res = await tmdbFetch("trending/movie/week", { language: "en-US" });
     const data = await res.json();
-    return (data.results ?? [])
-      .filter((m: any) => m.poster_path)
+    const results: TMDBMovieListItem[] = data.results ?? [];
+    return results
+      .filter((movie) => movie.poster_path)
       .slice(0, 5)
-      .map((m: any) => ({
-        src: `https://image.tmdb.org/t/p/w500${m.poster_path}`,
-        title: m.title,
+      .map((movie) => ({
+        src: `https://image.tmdb.org/t/p/w500${movie.poster_path}`,
+        title: movie.title,
       }));
   } catch {
     return [];

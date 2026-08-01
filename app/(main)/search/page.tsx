@@ -15,29 +15,14 @@ import { Clock, Search as SearchIcon, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-
 import { MediaGrid } from "@/components/ui/MediaGrid";
 import { MediaRail } from "@/components/ui/MediaRail";
-import {
-  toCardItems,
-  type MediaCardItem,
-  type MediaKind,
-} from "@/lib/media/card-item";
+import type { MediaCardItem, MediaKind } from "@/lib/media/card-item";
 import { useCatalog } from "@/lib/queries/catalog";
+import { useRecentSearches } from "@/lib/queries/recent-searches";
 import { useSearch } from "@/lib/queries/search";
-import {
-  addRecentSearch,
-  clearRecentSearches,
-  listRecentSearches,
-  removeRecentSearch,
-} from "@/lib/search/recent-searches";
-import type {
-  TMDBMovieListItem,
-  TMDBMultiSearchResult,
-  TMDBSearchPersonResult,
-  TMDBTVListItem,
-} from "@/lib/tmdb/types";
+import { groupForKind, groupResults } from "@/lib/search/suggestions";
+import type { TMDBMultiSearchResult } from "@/lib/tmdb/types";
 
 const FILTERS = [
   { label: "All", value: "all" },
@@ -48,33 +33,6 @@ const FILTERS = [
 
 type Filter = (typeof FILTERS)[number]["value"];
 
-const RECENT_SEARCHES_KEY = ["recent-searches"] as const;
-
-const GROUP_LABELS: Record<MediaKind, string> = {
-  movie: "Movies",
-  tv: "TV Shows",
-  person: "People",
-};
-
-/** Splits `search/multi` results into one normalised list per kind. */
-function groupResults(results: TMDBMultiSearchResult[]) {
-  const movies: TMDBMovieListItem[] = [];
-  const shows: TMDBTVListItem[] = [];
-  const people: TMDBSearchPersonResult[] = [];
-
-  for (const result of results) {
-    if (result.media_type === "movie") movies.push(result);
-    else if (result.media_type === "tv") shows.push(result);
-    else if (result.media_type === "person") people.push(result);
-  }
-
-  return [
-    { kind: "movie" as const, items: toCardItems(movies, "movie") },
-    { kind: "tv" as const, items: toCardItems(shows, "tv") },
-    { kind: "person" as const, items: toCardItems(people, "person") },
-  ].filter((group) => group.items.length > 0);
-}
-
 export default function SearchPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -84,22 +42,7 @@ export default function SearchPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [debouncedQuery] = useDebouncedValue(query.trim(), 280);
 
-  // Recent searches live in localStorage. Reading them through the
-  // query cache keeps the first client render identical to the server's
-  // and gives every writer one place to publish updates.
-  const queryClient = useQueryClient();
-  const { data: recent = [] } = useQuery({
-    queryKey: RECENT_SEARCHES_KEY,
-    queryFn: async () => listRecentSearches(),
-    staleTime: Infinity,
-  });
-
-  const publishRecent = useCallback(
-    (terms: string[]) => {
-      queryClient.setQueryData(RECENT_SEARCHES_KEY, terms);
-    },
-    [queryClient],
-  );
+  const recent = useRecentSearches();
 
   const { data: rawResults, isLoading } = useSearch(debouncedQuery, filter);
   const { items: trendingItems } = useCatalog(
@@ -108,27 +51,16 @@ export default function SearchPage() {
   );
 
   // Persist the term once it has settled and actually matched something.
+  const { add: rememberSearch } = recent;
   useEffect(() => {
     if (debouncedQuery.length < 2 || isLoading || !rawResults?.length) return;
-    publishRecent(addRecentSearch(debouncedQuery));
-  }, [debouncedQuery, isLoading, rawResults, publishRecent]);
+    rememberSearch(debouncedQuery);
+  }, [debouncedQuery, isLoading, rawResults, rememberSearch]);
 
   const groups = useMemo(() => {
     const results = (rawResults ?? []) as TMDBMultiSearchResult[];
     if (filter === "all") return groupResults(results);
-    const kind = filter satisfies MediaKind;
-    return [
-      {
-        kind,
-        items: toCardItems(
-          results as unknown as
-            | TMDBMovieListItem[]
-            | TMDBTVListItem[]
-            | TMDBSearchPersonResult[],
-          kind,
-        ),
-      },
-    ].filter((group) => group.items.length > 0);
+    return groupForKind(results, filter satisfies MediaKind);
   }, [rawResults, filter]);
 
   const totalResults = groups.reduce((sum, group) => sum + group.items.length, 0);
@@ -200,7 +132,7 @@ export default function SearchPage() {
 
       {!hasQuery && (
         <Box maw={880} mx="auto" mt={48}>
-          {recent.length > 0 && (
+          {recent.terms.length > 0 && (
             <Box mb={48}>
               <Group justify="space-between" mb="md">
                 <Group gap={8}>
@@ -213,14 +145,14 @@ export default function SearchPage() {
                   variant="subtle"
                   size="compact-sm"
                   color="gray"
-                  onClick={() => publishRecent(clearRecentSearches())}
+                  onClick={recent.clear}
                 >
                   Clear all
                 </Button>
               </Group>
 
               <Group gap={10}>
-                {recent.map((term) => (
+                {recent.terms.map((term) => (
                   <Group
                     key={term}
                     gap={4}
@@ -255,7 +187,7 @@ export default function SearchPage() {
                       radius="xl"
                       size="sm"
                       aria-label={`Remove ${term} from recent searches`}
-                      onClick={() => publishRecent(removeRecentSearch(term))}
+                      onClick={() => recent.remove(term)}
                     >
                       <X size={13} />
                     </ActionIcon>
@@ -314,7 +246,7 @@ export default function SearchPage() {
                   mb="lg"
                   style={{ fontFamily: "var(--font-display)" }}
                 >
-                  {GROUP_LABELS[group.kind]}
+                  {group.label}
                   <Text component="span" c="dimmed" size="md" ml={10}>
                     {group.items.length}
                   </Text>

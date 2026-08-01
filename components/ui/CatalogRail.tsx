@@ -44,18 +44,19 @@ export function CatalogRail({
     rootMargin: "800px 0px",
   });
 
-  const { items, isLoading } = useCatalog(query, {
-    enabled: eager || isInView,
-    limit,
-  });
+  const enabled = eager || isInView;
+  const { items, isLoading } = useCatalog(query, { enabled, limit });
 
   return (
-    <Box ref={ref} style={{ minHeight: 1 }}>
+    // No minHeight here: the rail reserves its own full height while
+    // pending, so the page is as tall on first paint as it will ever be.
+    <Box ref={ref}>
       <MediaRail
         title={title}
         description={description}
         items={items}
         loading={isLoading}
+        placeholder={!enabled}
         shape={shape}
         variant={variant}
         href={href}

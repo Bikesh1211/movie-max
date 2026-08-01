@@ -114,6 +114,12 @@ export const HOME_ROWS: HomeRow[] = [
     href: "/genres/878",
   },
   {
+    id: "animation",
+    title: "Animation",
+    query: { kind: "movie", genre: 16 },
+    href: "/genres/16",
+  },
+  {
     id: "anime",
     title: "Anime",
     description: "Japanese animation, subtitled and dubbed",

@@ -1,26 +1,20 @@
-import { Container, Skeleton, Stack, Group } from "@mantine/core";
+import { Box } from "@mantine/core";
+import { HeroSkeleton, RailRowSkeleton } from "@/components/ui/Skeletons";
 
+/**
+ * The shell every route inside the app falls back to.
+ *
+ * It mirrors the home page's own geometry — billboard, then rows — so a
+ * navigation resolves as a dissolve into content rather than a jump from
+ * one layout to a different one.
+ */
 export default function MainLoading() {
   return (
-    <Container size="xl" py="lg">
-      <Stack gap="lg">
-        <Group gap="md">
-          <Skeleton height={36} width={160} radius="sm" />
-          <Skeleton height={36} width={120} radius="sm" />
-          <Skeleton height={36} width={140} radius="sm" />
-        </Group>
-        <Skeleton height={220} radius="md" />
-        <Stack gap="xs">
-          <Skeleton height={14} width="90%" />
-          <Skeleton height={14} width="75%" />
-          <Skeleton height={14} width="85%" />
-        </Stack>
-        <Group gap="md">
-          <Skeleton height={180} width="32%" radius="md" />
-          <Skeleton height={180} width="32%" radius="md" />
-          <Skeleton height={180} width="32%" radius="md" />
-        </Group>
-      </Stack>
-    </Container>
+    <Box component="main" className="cine-full-bleed" pb={40}>
+      <HeroSkeleton />
+      {Array.from({ length: 3 }, (_, index) => (
+        <RailRowSkeleton key={index} />
+      ))}
+    </Box>
   );
 }
